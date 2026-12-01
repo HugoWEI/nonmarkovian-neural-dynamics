@@ -62,20 +62,18 @@ style(ax, "(a) Comparison with QuTiP")
 ax.set_ylim(0.004, 8000); ax.set_xlim(8000, 1.2e6)
 ax.legend(frameon=False, loc="lower right")
 
-# ---- right: end-to-end, same GMRES, one thread, medians -----------------
+# ---- (b) end-to-end, same GMRES, one thread, medians (revision run) -------
 ax = axes[1]
-F = json.loads((HERE / "results" / "laptop_final_2026-11-28.json").read_text())
-cases = F["cases"]
-x = [c["unknowns"] for c in cases]
-base = [c.get("package_steadystate_s", c["full_gmres_end_to_end_s"]) for c in cases]
-ax.plot(x, base, "-o", color=BASE, lw=2, ms=8, mec="white", mew=1.5,
-        label="HierarchicalEOM.jl steadystate (GMRES, full)")
-ax.plot(x, [c["eliminated_end_to_end_s"] for c in cases], "-o", color=OURS, lw=2, ms=8,
-        mec="white", mew=1.5, label="HEOMTierElimination.jl (same GMRES)")
-for c, b in zip(cases, base):
-    s_ = b / c["eliminated_end_to_end_s"]
-    ax.text(c["unknowns"], c["eliminated_end_to_end_s"] / 2.0, f"{s_:.1f}×",
-            color=INK, fontsize=9, ha="center", va="top")
+F = json.loads((HERE / "results" / "laptop_revision_2026-12-01.json").read_text())["cases"]
+x = [c["unknowns"] for c in F]
+full = [c["full"]["median_s"] for c in F]
+red = [c["reduced"]["median_s"] for c in F]
+ax.plot(x, full, "-o", color=BASE, lw=2, ms=8, mec="white", mew=1.5,
+        label="HierarchicalEOM.jl default GMRES, full")
+ax.plot(x, red, "-o", color=OURS, lw=2, ms=8, mec="white", mew=1.5,
+        label="HEOMTierElimination.jl (same GMRES)")
+for xi, f, r in zip(x, full, red):
+    ax.text(xi, r / 2.0, f"{f / r:.1f}×", color=INK, fontsize=9, ha="center", va="top")
 style(ax, "(b) Comparison with HierarchicalEOM.jl")
 ax.set_ylim(0.03, 2000); ax.set_xlim(6e4, 6e6)
 ax.legend(frameon=False, loc="upper left")

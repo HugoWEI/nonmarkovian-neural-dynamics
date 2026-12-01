@@ -44,8 +44,8 @@ of solver. For a spinful Anderson impurity, the reduced direct solve
 reproduces the full hierarchy to relative errors of $10^{-13}$ or better, with
 up to 25 times less fill-in and speed-ups of up to about 90 over a direct
 solve of the full system on the same machine. With the same unpreconditioned GMRES and
-tolerances, it accelerates HierarchicalEOM.jl's default steady-state solver
-by factors of 5.1 to 14.2, and by 4.9 at $3.9\times10^{6}$ unknowns. With a
+tolerances as HierarchicalEOM.jl's default steady-state solver, it is faster
+by factors of 5.4 to 13.6, and by 3.7 at $3.9\times10^{6}$ unknowns. With a
 block-Jacobi preconditioner, which alone reduces the iteration count about
 fivefold, the advantage of the reduction falls to a factor of 1.0 to 1.5; in a
 reimplementation of the preconditioned normal-equation solver of Kaspar and
@@ -474,49 +474,49 @@ both methods, so that the comparison measures the algorithm rather than the
 parallelisation.
 
 \begin{table}[h]
-\centering\small
-\setlength{\tabcolsep}{5pt}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{rrrrrrrr}
 \toprule
-$N_k$ & $n$ & unknowns & \texttt{steadystate} & full GMRES & reduced & iterations & speed-up\\
+$N_k$ & $n$ & unknowns & full GMRES & reduced & iterations & speed-up & peak memory\\
 \midrule
-7 & 3 & 87{,}824 $\to$ 8{,}464 & 2.27 s & 2.45 s & 0.16 s & 165 $\to$ 107 & 14.2\\
-5 & 4 & 207{,}216 $\to$ 37{,}200 & 5.68 s & 5.73 s & 0.84 s & 166 $\to$ 144 & 6.8\\
-7 & 4 & 663{,}184 $\to$ 87{,}824 & 21.95 s & 21.94 s & 3.62 s & 177 $\to$ 155 & 6.1\\
-5 & 5 & 887{,}280 $\to$ 207{,}216 & 87.0 s & 93.0 s & 16.9 s & 184 $\to$ 165 & 5.1\\
-7 & 5 & 3{,}885{,}200 $\to$ 663{,}184 & --- & 477.7 s & 97.3 s & 288 $\to$ 255 & 4.9\\
+7 & 3 & 87{,}824 $\to$ 8{,}464 & 1.90 (1.88--2.06) s & 0.14 (0.14--1.80) s & 165 $\to$ 107 & 13.6 & 0.88 / 0.77 GB\\
+5 & 4 & 207{,}216 $\to$ 37{,}200 & 5.35 (5.26--6.44) s & 0.82 (0.81--2.55) s & 166 $\to$ 144 & 6.5 & 1.24 / 1.07 GB\\
+7 & 4 & 663{,}184 $\to$ 87{,}824 & 21.3 (21.1--21.4) s & 3.91 (3.78--5.81) s & 177 $\to$ 155 & 5.4 & 2.70 / 1.56 GB\\
+5 & 5 & 887{,}280 $\to$ 207{,}216 & 44.7 (42.7--46.6) s & 7.98 (7.66--11.6) s & 184 $\to$ 165 & 5.6 & 3.57 / 2.07 GB\\
+7 & 5 & 3{,}885{,}200 $\to$ 663{,}184 & 154 (151--154) s & 41.8 (39.7--42.8) s & 288 $\to$ 255 & 3.7 & 8.57 / 7.07 GB\\
 \bottomrule
 \end{tabular}
-\caption{End-to-end stationary solves on one thread of the local machine, medians of five
-(first two rows) or three runs. \texttt{steadystate}: HierarchicalEOM.jl's
-default; full GMRES: the same algorithm with Krylov.jl; reduced: the same GMRES on
-the reduced system, applied matrix-free. The speed-up is relative to
-\texttt{steadystate}, and to full GMRES in the last row, where both use restarts
-every 100 iterations and \texttt{steadystate} was not run. Where an exact
-reference exists, all solutions give occupations within $10^{-11}$ of it;
-otherwise the full and reduced solutions agree to $\le 2\times10^{-12}$.
-Iteration counts are from an earlier run with identical settings.}
+\caption{End-to-end stationary solves on one thread of the local machine
+(medians of three to five runs, range in parentheses), each solve in its own
+process. Full GMRES: HierarchicalEOM.jl's default algorithm (GMRES,
+Krylov.jl, $\mathrm{rtol} = 10^{-12}$, $\mathrm{atol} = 10^{-14}$) on the full
+hierarchy; reduced: the same GMRES on the reduced system, applied matrix-free;
+both restart every 100 iterations in the last row. Peak memory: peak resident
+set of the process (full / reduced), including the generator and the
+HierarchicalEOM.jl data structures. All solutions have
+$\|\Lc y\|_\infty$ between $1.4\times10^{-13}$ and $2.8\times10^{-13}$.
+Iteration counts of the reduced solves are from an earlier run with identical
+settings. The maximum of the reduced runs is the first repeat in each
+process.}
 \label{tab:julia}
 \end{table}
 
 The reduced solve is faster at every size (Table~\ref{tab:julia},
-Fig.~\ref{fig:speed}), by factors of 5 to 14 end to end, and by 4.9 at
-$3.9\times10^6$ unknowns. Iteration counts are also lower on the reduced
-system. Repeated runs vary by up to about 20\% for the full solves and by a few
-per cent for the reduced ones. A repetition of these runs in separate
-processes, which records the full residual and the peak memory of each solve,
-gives peak resident memory of
-0.88 and 0.77\,GB ($N_k = 7$, $n = 3$), 1.24 and 0.91\,GB ($N_k = 5$,
-$n = 4$), and 2.72 and 1.56\,GB ($N_k = 7$, $n = 4$) for the full and reduced
-solves respectively, 3.57 and 2.07\,GB ($N_k = 5$, $n = 5$), and 7.07\,GB for
-the reduced solve at $N_k = 7$, $n = 5$, where the full solve is
-\pending{pending}; all residuals lie between $1.4\times10^{-13}$ and
-$2.8\times10^{-13}$.
-These process peaks include the generator and the HierarchicalEOM.jl data
-structures, which are common to both methods. At $663{,}184$ unknowns, the occupation
-$\langle n_\uparrow\rangle$ obtained with the direct variant agrees with that of the independent Python
-implementation, built on QuTiP's generator, to $7\times10^{-14}$, against
-$\sim 10^{-11}$ for the GMRES solutions.
+Fig.~\ref{fig:speed}(b)), by factors of 5.4 to 13.6 up to $8.9\times10^{5}$
+unknowns and by 3.7 at $3.9\times10^6$ unknowns, and it needs fewer
+iterations. In an earlier series of the same runs, the full GMRES solve
+reproduced the time of the package's own \texttt{steadystate} function to
+within 10 per cent. The timings in Table~\ref{tab:julia} were taken with the
+Windows power mode set to best performance, partly on battery with processor
+throttling disabled; a calibration run gave the same timing on battery and on
+mains. An earlier series in the default balanced mode was slower by up to a
+factor of two and more variable, and gave speed-ups between 4.9 and 14.2. The
+reduction lowers the peak memory of the process by 12 to 42\%. At $663{,}184$ unknowns, the
+occupation $\langle n_\uparrow\rangle$ obtained with the direct variant agrees
+with that of the independent Python implementation, built on QuTiP's
+generator, to $7\times10^{-14}$, against $\sim 10^{-11}$ for the GMRES
+solutions.
 
 \begin{figure}[!tbp]
 \centering
@@ -525,9 +525,9 @@ $\sim 10^{-11}$ for the GMRES solutions.
 hierarchy size. (a) Comparison with the QuTiP direct solver on the local
 machine, median times over three measurements; the QuTiP run for the system
 with $207{,}216$ unknowns was stopped after 25 minutes. (b) Comparison with
-HierarchicalEOM.jl using identical, unpreconditioned GMRES settings,
-single-threaded, local machine, medians over three to five measurements; at
-the largest size the reference is GMRES applied directly to the full system.
+HierarchicalEOM.jl's default, unpreconditioned GMRES on the full system, with
+identical settings on the reduced system, single-threaded, local machine,
+medians over three to five measurements (Table~\ref{tab:julia}).
 (c) Iterative solvers on the cloud virtual machine (Table~\ref{tab:iterative}):
 GMRES without (solid) and with (dashed) block-Jacobi preconditioning, and the
 preconditioned normal-equation iteration of Kaspar and Thoss (dotted), each on
@@ -904,7 +904,7 @@ Hermitian system Hamiltonian, and shown that the dimension falls by a factor
 approaching $K/n$. Sparse direct and matrix-free implementations within QuTiP
 and HierarchicalEOM.jl reproduce the full stationary hierarchy to residuals at
 rounding level, reduce LU fill-in by up to a factor of 25, and accelerate
-unpreconditioned GMRES by factors of 5 to 14 for systems of up to
+unpreconditioned GMRES by factors of 3.7 to 13.6 for systems of up to
 $3.9\times10^{6}$ unknowns. With block-Jacobi preconditioning, the additional
 gain from the reduction is smaller, a factor of up to 1.5 in our tests. The
 reduction holds for non-diagonal Hamiltonians and in a biased two-lead
