@@ -516,16 +516,25 @@ $\langle n_\uparrow\rangle$ obtained with the direct variant agrees with that of
 implementation, built on QuTiP's generator, to $7\times10^{-14}$, against
 $\sim 10^{-11}$ for the GMRES solutions.
 
-\begin{figure}[t]
+\begin{figure}[!tbp]
 \centering
 \includegraphics[width=\linewidth]{speed_comparison.pdf}
 \caption{Computation time for the stationary solution as a function of
-hierarchy size on the local machine. (a) Comparison with the QuTiP direct
-solver, median computation times over three measurements; the QuTiP run for the system with $207{,}216$ unknowns was stopped after
-25 minutes. (b) Comparison with HierarchicalEOM.jl using identical GMRES
-settings, with single-threaded execution and median computation times over
-three to five measurements. At the largest hierarchy size, the reference is
-GMRES applied directly to the full system.}
+hierarchy size. (a) Comparison with the QuTiP direct solver on the local
+machine, median times over three measurements; the QuTiP run for the system
+with $207{,}216$ unknowns was stopped after 25 minutes. (b) Comparison with
+HierarchicalEOM.jl using identical, unpreconditioned GMRES settings,
+single-threaded, local machine, medians over three to five measurements; at
+the largest size the reference is GMRES applied directly to the full system.
+(c) Iterative solvers on the cloud virtual machine (Table~\ref{tab:iterative}):
+GMRES without (solid) and with (dashed) block-Jacobi preconditioning, and the
+preconditioned normal-equation iteration of Kaspar and Thoss (dotted), each on
+the full (orange) and reduced (blue) system; times include all setup. The
+rightmost point is reduced preconditioned GMRES at $663{,}184$ unknowns.
+(d) Speed-up of the reduced over the full sparse direct solve for the four
+models of this work (Tables~\ref{tab:accuracy}, \ref{tab:nondiag}
+and~\ref{tab:transport}; two-lead transport at $V = 0.1$\,meV), cloud virtual
+machine.}
 \label{fig:speed}
 \end{figure}
 
@@ -584,7 +593,7 @@ $5\times10^{-10}$.}
 \label{tab:iterative}
 \end{table}
 
-Three conclusions follow. First, without preconditioning, the reduction
+Three conclusions follow (see also Fig.~\ref{fig:speed}(c)). First, without preconditioning, the reduction
 shortens each GMRES iteration by factors of 3.2, 13 and 4.9, close to the
 dimension ratios $R = 3.6$, 10.4 and 5.6, and also lowers the iteration
 count, by 11--46\%; combined, it accelerates the solve by factors of 2.7, 11
@@ -624,7 +633,7 @@ with on-site energies $-U/2$ and interaction $U = 1$\,meV, the same interdot ter
 spin on each side has $d = 16$, so that each eliminated block is a dense
 $256\times256$ matrix. In every case the deepest-tier block couples no two
 ADOs, as assumed in (A1), and is not diagonal in the occupation basis.
-Table~\ref{tab:nondiag} compares direct solves of the full and reduced systems.
+Table~\ref{tab:nondiag} and Fig.~\ref{fig:speed}(d) compare direct solves of the full and reduced systems.
 The reduced solutions agree with the full ones to relative errors of
 $3\times10^{-14}$ or better, with residuals below $2\times10^{-16}$, and the
 stationary currents agree to all printed digits. For $d = 16$, inverting the
