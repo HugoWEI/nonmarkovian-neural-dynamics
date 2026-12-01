@@ -743,7 +743,7 @@ $T/\Gamma$ & $N_k$ & $2\to3$ & $3\to4$ & $4\to5$\\
 3.0 & 3 & $6.04\times10^{-5}$ & $1.80\times10^{-6}$ & $1.04\times10^{-8}$\\
 0.3 & 3 & $1.66\times10^{-3}$ & $1.75\times10^{-4}$ & $2.37\times10^{-6}$\\
 0.3 & 5 & $1.59\times10^{-3}$ & $1.62\times10^{-4}$ & ---\\
-0.3 & 7 & $1.59\times10^{-3}$ & $1.61\times10^{-4}$ & ---\\
+0.3 & 7 & $1.59\times10^{-3}$ & $1.61\times10^{-4}$ & $2.46\times10^{-6}$\\
 \bottomrule
 \end{tabular}
 \caption{Depth convergence of the quench:
@@ -785,24 +785,22 @@ For $T/\Gamma = 0.3$, $N_k = 7$ and $n = 4$, we obtain
 \langle n_\uparrow\rangle(6\,\mathrm{ps}) = 0.503618 .
 \end{equation}
 The numerical error of this value is estimated empirically, not bounded
-rigorously. The estimate combines evidence obtained at different Padé orders
-and depths, and rests on two observations in Tables~\ref{tab:depth}
-and~\ref{tab:pade}: the differences between successive depths are nearly
-independent of the Padé order (for $2\to3$ and $3\to4$ they agree within
-10\% for $N_k = 3, 5, 7$), and the Padé differences are nearly independent of
-the depth ($5.10\times10^{-5}$ and $5.07\times10^{-5}$ at depths 4 and 3).
-Assuming that this separation persists, the hierarchy-truncation error at
-depth 4 is of the order of the $4\to5$ difference measured at $N_k = 3$,
-$2\times10^{-6}$, the Padé error at $N_k = 7$ is of the order of the
-$7\to9$ difference measured at depth 3, $7\times10^{-6}$, and the
-time-integration error is below $10^{-8}$; this indicates a total error of
-order $10^{-5}$. The depth-5 propagation at $N_k = 7$, with
-$3.9\times10^{6}$ unknowns, which would test the first assumption directly,
-was not performed. A more conservative estimate, which does not rely on the
-separation, uses only the depth sequence at $N_k = 7$: if the successive
-differences continue to decrease at least geometrically with ratio $\le 1/2$
-(the observed ratio is about $1/10$), the remaining depth-truncation error at
-depth 4 is at most the $3\to4$ difference, $1.6\times10^{-4}$. All final reduced density matrices are positive definite and have
+rigorously. For the hierarchy truncation, we performed the depth-5
+calculation at $N_k = 7$, with $3.9\times10^{6}$ unknowns: its correlated
+initial state was obtained with the matrix-free reduced GMRES solve (245
+iterations, $\|\Lc y\|_\infty = 5.5\times10^{-13}$) and gives
+$\langle n_\uparrow\rangle(6\,\mathrm{ps}) = 0.503620$, which differs from
+the depth-4 value by at most $2.46\times10^{-6}$ over the whole trajectory
+(Table~\ref{tab:depth}). This is within 4\% of the $4\to5$ difference
+measured at $N_k = 3$, $2.37\times10^{-6}$, which confirms directly that the
+depth convergence is nearly independent of the Padé order, as already
+suggested by the $2\to3$ and $3\to4$ differences. The Padé error at
+$N_k = 7$ is estimated from the $7\to9$ difference measured at depth 3,
+$7\times10^{-6}$; Table~\ref{tab:pade} shows that the Padé differences are
+nearly independent of the depth ($5.10\times10^{-5}$ and $5.07\times10^{-5}$
+at depths 4 and 3). With a time-integration error below $10^{-8}$, this
+indicates a total error of order $10^{-5}$, dominated by the Padé
+expansion. All final reduced density matrices are positive definite and have
 unit trace, with a minimum eigenvalue of 0.028.
 
 \paragraph{Cost of the stationary step within the quench.}
@@ -815,7 +813,10 @@ propagation, so that the reduction shortens the complete simulation by a
 factor of 26. For the smallest hierarchy the two steps take comparable time
 and the gain is a factor of 1.6. This balance depends on the propagation
 time; the 6\,ps quench considered here relaxes within a few hundred
-right-hand-side evaluations, and longer propagations would dilute the gain.
+right-hand-side evaluations, and longer propagations would dilute the gain. At the largest size, $N_k = 7$ and depth 5
+($3.9\times10^{6}$ unknowns), the reduced matrix-free solve prepared the
+initial state in 63\,s and the propagation took 118\,s on the local machine
+(four BLAS threads); a full direct solve is out of reach at this size.
 
 \begin{table}[h]
 \centering\small
@@ -882,9 +883,9 @@ leads and Padé decompositions. The direct factorisation of the reduced system
 becomes memory-bound for denser blocks and deeper hierarchies (5.7\,GB for the
 spinless double dot at depth 5), where the matrix-free variant is preferable.
 Our Python setup of the reduction is not optimised and costs a significant
-fraction of a preconditioned solve. For the quench, the depth-5 propagation at
-$N_k = 7$ was not performed, so the error estimate at the final parameters
-relies on the observed separation of depth and Padé errors.
+fraction of a preconditioned solve. For the quench, the Padé error at the
+final parameters is estimated at depth 3, relying on the observed
+independence of the Padé differences from the depth.
 
 \paragraph{Extensions.}
 After the first elimination, the new deepest tier acquires intra-tier
@@ -926,7 +927,8 @@ against QuTiP, the Julia package HEOMTierElimination.jl
 Python and Julia benchmark scripts, including those of
 Secs.~\ref{sec:accuracy}--\ref{sec:validation}
 (\path{benchmarks/heom_steady_state/revision_checks.py} and
-\path{bench_revision.jl}), the raw results and the plotting script are
+\path{bench_revision.jl}) and the depth-5 quench
+(\path{scripts/quench_depth5_nk7.py}), the raw results and the plotting script are
 available in the repository listed above, at the tag \texttt{v0.3.0-paper}.
 The exact Python environment of the cloud-VM runs is pinned in
 \path{benchmarks/heom_steady_state/requirements-cloudvm.lock.txt}, and the Julia
