@@ -13,10 +13,7 @@
 # Use the pinned environment next to this file so that the exact versions are
 # archived in Manifest.toml:
 #   cd benchmarks/heom_steady_state
-#   julia --project=julia_env -e 'using Pkg;
-#       Pkg.add([PackageSpec(name="HierarchicalEOM", version="2.17.0"),
-#                PackageSpec(name="Krylov", version="0.10.12"), PackageSpec(name="JSON")]);
-#       Pkg.develop(path="../../julia/HEOMTierElimination")'
+#   julia --project=julia_env setup_julia_env.jl
 #   git add julia_env/Project.toml julia_env/Manifest.toml
 # Then, from benchmarks/heom_steady_state (PowerShell):
 #   foreach ($c in "7,3","5,4","7,4","5,5") { foreach ($m in "full","reduced") {
