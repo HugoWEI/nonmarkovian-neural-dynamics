@@ -597,7 +597,7 @@ def cmd_quench(quick):
 
 def cmd_memory(quick):
     """Peak memory of the direct solves (re-measured with malloc_trim, see header)."""
-    plan = [(3, 3, True), (3, 4, True), (7, 3, True), (5, 4, False), (7, 4, False)]
+    plan = [(3, 3, True), (3, 4, True), (7, 3, True), (5, 4, False)]
     out = dict(env=env_info(), cases=[])
     for nk, depth, do_full in (plan[:1] if quick else plan):
         solver, nup, _ = bench.build(nk, depth)

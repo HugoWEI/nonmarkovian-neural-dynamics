@@ -1,0 +1,56 @@
+{
+ "env": {
+  "machine": "Linux-6.18.44-fc-v1045-x86_64-with-glibc2.39",
+  "processor": "x86_64",
+  "cores": 2,
+  "python": "3.13.18",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "qutip": "5.3.1",
+  "OPENBLAS_NUM_THREADS": "1",
+  "date": "2026-12-01"
+ },
+ "T_over_Gamma": 0.3,
+ "t_final_ps": 6.0,
+ "integrator": "DOP853 rtol=1e-10 atol=1e-12",
+ "cases": [
+  {
+   "Nk": 3,
+   "depth": 3,
+   "unknowns": 11152,
+   "init_reduced_s": 0.0559719650000261,
+   "init_full_s": 0.15960085000006075,
+   "propagation_s": 0.11772316300039165,
+   "rhs_evaluations": 419,
+   "workflow_speedup": 1.5966136540098315
+  },
+  {
+   "Nk": 3,
+   "depth": 4,
+   "unknowns": 40272,
+   "init_reduced_s": 0.5238683289999244,
+   "init_full_s": 5.260458096000093,
+   "propagation_s": 0.6892019100000653,
+   "rhs_evaluations": 557,
+   "workflow_speedup": 4.90462943918634
+  },
+  {
+   "Nk": 7,
+   "depth": 3,
+   "unknowns": 87824,
+   "init_reduced_s": 0.6611001500000384,
+   "init_full_s": 67.01311392799971,
+   "propagation_s": 2.0138165319999644,
+   "rhs_evaluations": 446,
+   "workflow_speedup": 25.805263739425737
+  },
+  {
+   "Nk": 5,
+   "depth": 4,
+   "unknowns": 207216,
+   "init_reduced_s": 11.780965345999903,
+   "propagation_s": 6.784478057000342,
+   "rhs_evaluations": 557
+  }
+ ]
+}

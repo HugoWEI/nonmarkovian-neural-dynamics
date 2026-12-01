@@ -9,11 +9,13 @@
 \usepackage{booktabs}
 \usepackage[hidelinks]{hyperref}
 \usepackage[font=small,labelfont=bf]{caption}
+\usepackage{xcolor}
+\newcommand{\pending}[1]{\textcolor{red}{[#1]}}
 
 \newcommand{\Lc}{\mathcal{L}}
 \newcommand{\tr}{\operatorname{Tr}}
 
-\title{\bfseries Accelerating stationary hierarchical equations of motion\\
+\title{\bfseries\Large Accelerating stationary hierarchical equations of motion\\[2pt]
 through matrix-free Schur-complement reduction}
 \author{Hugo Wei\thanks{Student, Diplôme d'Ingénieur (Master of Engineering) programme, CentraleSupélec, Université Paris-Saclay.}\\[3pt]
 \small Independent researcher, Paris, France\\
@@ -28,23 +30,30 @@ through matrix-free Schur-complement reduction}
 \noindent
 The stationary solution of the hierarchical equations of motion (HEOM)
 provides the initial condition for quenches from correlated system--bath
-equilibrium and is the central computational task in steady-state transport
-calculations, yet it requires solving a linear system whose size grows combinatorially with hierarchy depth. We show that
-this system can be reduced exactly. In a truncated hierarchy the deepest-tier auxiliary density operators
-couple only to the preceding tier, so the corresponding submatrix of the generator is block diagonal and,
-for impurity Hamiltonians diagonal in the occupation basis, itself diagonal. At stationarity this tier
-can therefore be removed by a Schur complement, which introduces no additional
-approximation to the truncated stationary system. For
-fermionic baths the deepest tier holds between 72\% and 90\% of all auxiliary
-density operators (ADOs) in the cases studied here, so the number of unknowns
-in the stationary linear system is reduced by a factor of 3.6 to 10.4. For a spinful Anderson impurity with Lorentzian leads at
-$T/\Gamma = 0.3$, the reconstructed stationary solutions agree with QuTiP's
-direct solver to within $2\times10^{-13}$ in the maximum norm, while reducing
-the solve time by up to a factor of about 160 on a two-core virtual machine. Applied matrix-free with the same Krylov solver and tolerances, and timed end to
-end, it accelerates the default steady-state solver of HierarchicalEOM.jl by
-factors of 5.1 to 14.2, with comparable accuracy in the impurity occupation, on a
-single thread of a local machine (medians of
-repeated runs), and an equivalent solver by 4.9 at $3.9\times10^{6}$ unknowns.
+equilibrium and is the central task in steady-state transport calculations,
+yet it requires solving a linear system whose size grows combinatorially with
+the hierarchy depth. Building on established highest-tier closure
+techniques, we formulate their stationary application as an exact
+Schur-complement reduction of the finite HEOM generator, prove that the
+eliminated block is invertible for any finite-dimensional Hermitian system
+Hamiltonian, and show that the number of unknowns falls by a factor that
+approaches $K/n$ for $K$ bath exponents at depth $n$. We develop sparse direct
+and matrix-free iterative implementations for QuTiP and HierarchicalEOM.jl and
+quantify the benefit of the dimensional reduction while controlling the choice
+of solver. For a spinful Anderson impurity, the reduced direct solve
+reproduces the full hierarchy to relative errors of $10^{-13}$ or better, with
+up to 25 times less fill-in and speed-ups of up to about 90 over a direct
+solve of the full system on the same machine. With the same unpreconditioned GMRES and
+tolerances, it accelerates HierarchicalEOM.jl's default steady-state solver
+by factors of 5.1 to 14.2, and by 4.9 at $3.9\times10^{6}$ unknowns. With a
+block-Jacobi preconditioner, which alone reduces the iteration count about
+fivefold, the advantage of the reduction falls to a factor of 1.0 to 1.5; in a
+reimplementation of the preconditioned normal-equation solver of Kaspar and
+Thoss, it reduces the iteration count by a factor of 2 to 5. The reduction is
+validated on a double quantum dot with a non-diagonal Hamiltonian and on
+steady-state currents in a biased two-lead geometry, including the exact
+Landauer limit, and shortens a complete correlated-quench simulation by up to
+a factor of 26.
 \end{abstract}
 
 \section{Introduction}
@@ -344,12 +353,16 @@ The cloud virtual machine was equipped with a two-core Intel Xeon processor at
 NumPy 2.5.3, SciPy 1.18.1 and QuTiP 5.3.1, with OpenBLAS restricted to one
 thread.
 
-Reported computation times exclude the construction of the HEOM generator and,
-for the Julia implementation, just-in-time compilation. The QuTiP comparison
-reports medians of three measurements on both machines. The HierarchicalEOM.jl comparison includes the computational cost of the
-reduction, the stationary solve and the reconstruction of the full hierarchy.
-Reported times are medians of three to five measurements, with garbage
-collection performed before each.
+All reported end-to-end times include the reduction (splitting the
+generator and inverting the deepest-tier blocks), the stationary solve and the
+reconstruction of the full hierarchy, and exclude the construction of the HEOM
+generator and, for the Julia implementation, just-in-time compilation, which
+is triggered by a warm-up solve on a small case. Reported times are medians of
+three to five measurements, with garbage collection performed before each;
+where the dispersion matters we also give the range (minimum to maximum).
+Peak memory is the increase of the resident set during the solve, measured in
+a separate process for each solve, over a baseline in which the generator is
+already resident; in all variants the full generator stays in memory.
 
 \subsection{Comparison with the QuTiP direct solver}
 
@@ -385,6 +398,62 @@ solutions are $\le 1.2\times10^{-13}$; where only the
 reduced solve completes, the residual $\|\Lc y\|$ is below $10^{-14}$.}
 \label{tab:qutip}
 \end{table}
+
+\subsection{Accuracy, memory and fill-in}\label{sec:accuracy}
+
+Agreement in the impurity occupation does not establish agreement across all
+ADOs, and equal solver tolerances do not guarantee equal forward errors. For
+every solution we therefore report the residual of the full reconstructed
+hierarchy, $\|\Lc y\|_\infty$, the relative residual
+$\|\Lc y\|_\infty / (\|\Lc\|_\infty \|y\|_\infty)$, the trace error
+$|\tr\rho_{\mathbf{0}} - 1|$ and, where a reference exists, the relative
+error of the full vector, $\|y - y_{\mathrm{ref}}\|_2/\|y_{\mathrm{ref}}\|_2$.
+Table~\ref{tab:accuracy} compares sparse direct (SuperLU) solves of the full
+and the reduced systems on the cloud virtual machine. Both reach residuals at
+the level of rounding, $\|\Lc y\|_\infty \le 3\times10^{-15}$, and trace
+errors below $2\times10^{-16}$; the two full vectors agree to a relative error
+of at most $6\times10^{-13}$. The reduction also lowers the peak memory of the
+direct solve, by factors of 3.2, 4.6 and 16.
+
+\begin{table}[h]
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{rrrrrrrrr}
+\toprule
+& & & \multicolumn{2}{c}{time (median, range)} & \multicolumn{2}{c}{LU nonzeros} & \multicolumn{2}{c}{peak memory}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+$N_k$ & $n$ & unknowns & full & reduced & full & reduced & full & reduced\\
+\midrule
+3 & 3 & 11{,}152 & 0.147 (0.142--0.167) s & 0.052 (0.051--0.055) s & $1.6\times10^{6}$ & $2.2\times10^{5}$ & 74 MiB & 23 MiB\\
+3 & 4 & 40{,}272 & 5.23 (5.04--6.36) s & 0.55 (0.49--0.61) s & $2.0\times10^{7}$ & $3.5\times10^{6}$ & 765 MiB & 165 MiB\\
+7 & 3 & 87{,}824 & 69.5 (67.5--76.3) s & 0.77 (0.75--0.80) s & $8.2\times10^{7}$ & $3.3\times10^{6}$ & 3133 MiB & 195 MiB\\
+5 & 4 & 207{,}216 & --- & 12.6 (11.0--15.0) s & --- & $3.5\times10^{7}$ & --- & 1480 MiB\\
+7 & 4 & 663{,}184 & --- & 4.86 s$^{*}$ & --- & --- & --- & ---\\
+\bottomrule
+\end{tabular}
+\caption{Sparse direct solves of the full and reduced systems on the cloud
+virtual machine (SuperLU through SciPy, one BLAS thread, five repeats; one
+repeat at $663{,}184$ unknowns). Residuals $\|\Lc y\|_\infty$: full
+$\le 2.7\times10^{-15}$, reduced $\le 7.6\times10^{-16}$; relative errors of
+the reduced full vector against the full solve: $1.4\times10^{-14}$,
+$8.8\times10^{-14}$ and $6.2\times10^{-13}$. Peak memory: increase of the
+resident set during the solve, the generator being already resident
+(1.4--35\,MiB). $^{*}$The reduced direct factorisation at $663{,}184$ unknowns
+exceeded the memory available in the current environment; the value given is
+for block-Jacobi-preconditioned reduced GMRES (46 iterations,
+$\|\Lc y\|_\infty = 6.5\times10^{-14}$, occupation within $5\times10^{-14}$ of
+the direct-solve reference of Table~\ref{tab:qutip}).}
+\label{tab:accuracy}
+\end{table}
+
+The speed-up of the direct solve exceeds the dimension ratio $R$ because the
+factorisation of the reduced matrix produces much less fill-in: the number of
+nonzeros in the LU factors falls by factors of 7.3, 5.7 and 25 in the three
+cases where both complete, compared with $R = 5.1$, 3.6 and 10.4. The
+explicit Schur complement $S$ is denser than the block $A$ it replaces
+(for $N_k = 7$, $n = 3$, $4.3\times10^{5}$ nonzeros against
+$6.0\times10^{5}$ in the full generator), but the elimination of most of the
+unknowns before factorisation outweighs this.
 
 \subsection{Comparison with HierarchicalEOM.jl}
 
@@ -434,7 +503,15 @@ The reduced solve is faster at every size (Table~\ref{tab:julia},
 Fig.~\ref{fig:speed}), by factors of 5 to 14 end to end, and by 4.9 at
 $3.9\times10^6$ unknowns. Iteration counts are also lower on the reduced
 system. Repeated runs vary by up to about 20\% for the full solves and by a few
-per cent for the reduced ones. At $663{,}184$ unknowns, the occupation
+per cent for the reduced ones. A repetition of these runs in separate
+processes, which records the full residual and the peak memory of each solve,
+gives $\|\Lc y\|_\infty$ between $1.4\times10^{-13}$ and $2.8\times10^{-13}$
+for both the full and the reduced GMRES solutions, and peak resident memory of
+0.88 and 0.77\,GB ($N_k = 7$, $n = 3$), 1.24 and 0.91\,GB ($N_k = 5$,
+$n = 4$), and 2.72\,GB and \pending{pending} ($N_k = 7$, $n = 4$) for the full
+and reduced solves respectively; the larger cases are \pending{pending}.
+These process peaks include the generator and the HierarchicalEOM.jl data
+structures, which are common to both methods. At $663{,}184$ unknowns, the occupation
 $\langle n_\uparrow\rangle$ obtained with the direct variant agrees with that of the independent Python
 implementation, built on QuTiP's generator, to $7\times10^{-14}$, against
 $\sim 10^{-11}$ for the GMRES solutions.
@@ -451,6 +528,184 @@ three to five measurements. At the largest hierarchy size, the reference is
 GMRES applied directly to the full system.}
 \label{fig:speed}
 \end{figure}
+
+\subsection{Preconditioning and the solver of Kaspar and Thoss}\label{sec:iterative}
+
+The comparison with HierarchicalEOM.jl uses that package's default, an
+unpreconditioned GMRES. To separate the effect of the reduction from that of
+preconditioning, and to compare with the closest specialised solver, we ran
+six iterative variants with SciPy on the cloud virtual machine
+(Table~\ref{tab:iterative}): GMRES (restart 100, $\mathrm{rtol} = 10^{-12}$)
+on the full and on the reduced system, each without and with a block-Jacobi
+preconditioner, and the iteration of Kaspar and Thoss~\cite{KasparThoss2021}.
+The block-Jacobi preconditioner inverts the local $d^2\times d^2$ block of
+each ADO, with the identity for $\rho_{\mathbf{0}}$, whose local block
+$-i\Lc_S$ is singular; this is the preconditioner of
+Ref.~\cite{KasparThoss2021}. For the reduced system, its blocks are the
+diagonal blocks of $S$, which include the contribution of $BD^{-1}C$. No
+implementation of Ref.~\cite{KasparThoss2021} is publicly available, and their
+solver operates on coupled matrix equations in the system Hilbert space. We
+therefore reimplemented its algorithm on the Liouville-space generator:
+conjugate gradients on the normal equations with the same block preconditioner,
+applied to the full hierarchy and, as in their method, to the hierarchy closed
+by the time-derivative truncation, which is our reduced system. The
+reimplementation reproduces the algorithm, not their code or its per-iteration
+cost, and was run to a relative residual of $10^{-10}$. All times include the
+setup of the reduction and of the preconditioner.
+
+\begin{table}[h]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrr}
+\toprule
+& $N_k = 3$, $n = 4$ & $N_k = 7$, $n = 3$ & $N_k = 5$, $n = 4$\\
+& $40{,}272 \to 11{,}152$ & $87{,}824 \to 8{,}464$ & $207{,}216 \to 37{,}200$\\
+\midrule
+GMRES, full & 1.22 s (195) & 6.18 s (249) & 14.2 s (248)\\
+GMRES, reduced & 0.45 s (173) & 0.56 s (134) & 2.87 s (189)\\
+GMRES + block Jacobi, full & 0.30 s (52) & 0.71 s (48) & 1.97 s (49)\\
+GMRES + block Jacobi, reduced & 0.29 s (46) & 0.48 s (33) & 1.43 s (46)\\
+CGNE + block Jacobi, full & 2.19 s (1107) & 12.8 s (3023) & 40.0 s (2365)\\
+CGNE + block Jacobi, reduced (Kaspar--Thoss) & 1.51 s (538) & 2.29 s (567) & 18.5 s (974)\\
+\midrule
+time per GMRES iteration, full / reduced & 6.2 / 1.9 ms & 24.8 / 1.9 ms & 57.4 / 11.7 ms\\
+peak memory of GMRES, full / reduced & 71 / 23 MiB & 148 / 20 MiB & 342 / 71 MiB\\
+\bottomrule
+\end{tabular}
+\caption{Iterative stationary solvers on the cloud virtual machine (SciPy, one
+BLAS thread). Times include the setup of the reduction (0.11, 0.31 and
+0.66\,s) and of the preconditioner; iteration counts in parentheses. All
+GMRES solutions have $\|\Lc y\|_\infty \le 4\times10^{-13}$ and relative
+forward errors between $4\times10^{-13}$ and $4\times10^{-11}$ against the
+exact solution; the solutions of CGNE (conjugate gradients on the normal
+equations) have
+$\|\Lc y\|_\infty \le 2\times10^{-11}$ and forward errors up to
+$5\times10^{-10}$.}
+\label{tab:iterative}
+\end{table}
+
+Three conclusions follow. First, without preconditioning, the reduction
+shortens each GMRES iteration by factors of 3.2, 13 and 4.9, close to the
+dimension ratios $R = 3.6$, 10.4 and 5.6, and also lowers the iteration
+count, by 11--46\%; combined, it accelerates the solve by factors of 2.7, 11
+and 5.0, consistent with the HierarchicalEOM.jl results. Second, the
+block-Jacobi preconditioner alone has a larger effect, reducing the
+iteration count of the full system about fivefold; applied to both systems, it
+leaves the reduction a smaller advantage of 1.0, 1.5 and 1.4 in total time,
+because the per-iteration savings are partly offset by the setup of the
+reduction, which our Python implementation does not optimise. Third, in our
+reimplementation, the Kaspar--Thoss iteration benefits from the closure, as
+reported in Ref.~\cite{KasparThoss2021}: it needs 2.1 to 5.3 times fewer
+iterations and is 1.5 to 5.6 times faster on the reduced system. On these
+problems, however, preconditioned GMRES converges in far fewer iterations
+than conjugate gradients on the normal equations, whose convergence is
+governed by the squared condition number, and is faster by factors of 4.8 to
+13 on the reduced system. The reductions in vector length and in Krylov
+memory are independent of the preconditioner. The speed-ups reported in
+Table~\ref{tab:julia} are relative to the unpreconditioned default of
+HierarchicalEOM.jl; against a block-Jacobi-preconditioned full solve they
+would be smaller.
+
+\section{Validation beyond the impurity benchmark}\label{sec:validation}
+
+\subsection{Non-diagonal system Hamiltonian}
+
+To test the elimination where $D$ is block diagonal but not diagonal, we
+consider a serial double quantum dot with interdot hopping,
+\begin{equation}
+H_S = \sum_{i=1,2}\varepsilon_i n_i + t\,(d_1^\dagger d_2 + d_2^\dagger d_1)
++ U_{12}\, n_1 n_2 ,
+\end{equation}
+with $\varepsilon_{1,2} = \pm0.1$\,meV, $t = 0.2$\,meV and
+$U_{12} = 0.5$\,meV, dot~1 coupled to a left and dot~2 to a right Lorentzian
+lead ($\Gamma = 0.1$\,meV, $W = 5$\,meV, $T/\Gamma = 0.3$) at bias
+$\mu_{L,R} = \pm0.05$\,meV. The spinless model has $d = 4$; a spinful variant
+with on-site energies $-U/2$ and interaction $U = 1$\,meV, the same interdot terms and one lead per
+spin on each side has $d = 16$, so that each eliminated block is a dense
+$256\times256$ matrix. In every case the deepest-tier block couples no two
+ADOs, as assumed in (A1), and is not diagonal in the occupation basis.
+Table~\ref{tab:nondiag} compares direct solves of the full and reduced systems.
+The reduced solutions agree with the full ones to relative errors of
+$3\times10^{-14}$ or better, with residuals below $2\times10^{-16}$, and the
+stationary currents agree to all printed digits. For $d = 16$, inverting the
+$256\times256$ blocks dominates the cost of the reduction at depth 2
+(0.80 of 0.93\,s for $N_k = 1$, 2.05 of 2.38\,s for $N_k = 2$), but remains
+far cheaper than the full factorisation. Because all blocks share the
+eigenbasis of $\Lc_S$ (Lemma), this cost could be reduced further by
+transforming once to that basis, in which every block is diagonal.
+For the spinless model at depth 5, the direct factorisation of the reduced
+system has $1.5\times10^{8}$ nonzeros and needs 5.7\,GB, which indicates that
+for denser blocks and deeper hierarchies the matrix-free iterative variant is
+preferable.
+
+\begin{table}[h]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{rrrrrrrrr}
+\toprule
+$d$ & $N_k$ & $n$ & unknowns & full & reduced & speed-up & peak memory full/red. & rel.\ error\\
+\midrule
+4 & 3 & 3 & 11{,}152 $\to$ 2{,}192 & 0.59 s & 0.11 s & 5.4 & 149/38 MiB & $7.7\times10^{-15}$\\
+4 & 3 & 4 & 40{,}272 $\to$ 11{,}152 & 58.8 s & 4.2 s & 14 & 2158/515 MiB & $2.9\times10^{-14}$\\
+4 & 3 & 5 & 110{,}160 $\to$ 40{,}272 & --- & 252 s & --- & ---/5707 MiB & ---\\
+16 & 1 & 2 & 35{,}072 $\to$ 4{,}352 & 2.57 s & 0.93 s & 2.8 & 444/261 MiB & $2.8\times10^{-14}$\\
+16 & 1 & 3 & 178{,}432 $\to$ 35{,}072 & --- & 24.9 s & --- & ---/1745 MiB & ---\\
+16 & 2 & 2 & 77{,}056 $\to$ 6{,}400 & 44.4 s & 2.38 s & 19 & 2247/597 MiB & $2.2\times10^{-14}$\\
+\bottomrule
+\end{tabular}
+\caption{Serial double quantum dot (non-diagonal $H_S$): sparse direct solves of
+the full and reduced systems, cloud virtual machine, single runs. Rel.\ error:
+relative error of the reconstructed full vector against the full solve.
+Residuals $\|\Lc y\|_\infty \le 2\times10^{-16}$ for all reduced solutions.}
+\label{tab:nondiag}
+\end{table}
+
+\subsection{Steady-state transport}
+
+The benchmarks above use one reservoir per spin. To demonstrate the reduction
+in a transport calculation, we couple each spin of the Anderson impurity of
+Sec.~\ref{sec:model} to a left and a right lead with
+$\Gamma_L = \Gamma_R = \Gamma/2$ and chemical potentials $\mu_{L,R} = \pm V/2$,
+so that $K = 8(N_k+1)$. The particle current into lead $\alpha$ is obtained
+from the first-tier ADOs~\cite{Lambert2023}.
+
+For $U = 0$ the hierarchy closes exactly at depth 2, and the current can be
+compared with the exact Landauer result for the same Lorentzian leads. At
+$V = 0.1$\,meV and $\varepsilon = 0$, the HEOM current differs from it by
+$2.1\times10^{-3}$, $2.1\times10^{-4}$ and $3.2\times10^{-5}$ (relative) for
+$N_k = 3$, 5 and 7, converging with the Padé order, while particle conservation,
+$|I_L + I_R|/|I_L|$, holds to $6\times10^{-16}$.
+
+For the interacting impurity ($U = 1$\,meV, $\varepsilon = -U/2$,
+$N_k = 3$), Table~\ref{tab:transport} gives the stationary current at
+several biases and depths. Where the full system can be solved, the reduced
+and full currents agree to $5\times10^{-16}$\,ps$^{-1}$ and the full vectors to
+a relative error of $10^{-13}$, while the reduction is about 120 times faster
+at depth 3 (0.7\,s against 72--84\,s). The impurity occupation stays at
+$\langle n_\sigma\rangle = 1/2$, as required by particle--hole symmetry. At
+$U/\Gamma = 10$ the current is far from converged at depth 3: it changes by a
+factor of about two between depths 2 and 3. Depth 4, with $663{,}184$ unknowns,
+is solved only in reduced form, with block-Jacobi-preconditioned GMRES, in 5--6\,s per bias point (48--56 iterations, $\|\Lc y\|_\infty \le 1.4\times10^{-13}$); there the current changes by a further 3--10\%. The successive differences decrease by a factor of 5 to 7 per tier, so depth 5 or more would be needed for percent-level convergence at this coupling, a regime in which the full direct solve is no longer feasible on this machine.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{rrrrr}
+\toprule
+$V$ (meV) & depth 2 & depth 3 & depth 4 & full vs reduced (depth 3)\\
+\midrule
+0.05 & $4.705\times10^{-4}$ & $9.343\times10^{-4}$ & $8.496\times10^{-4}$ & $5\times10^{-16}$\\
+0.1 & $9.484\times10^{-4}$ & $1.742\times10^{-3}$ & $1.601\times10^{-3}$ & $8\times10^{-16}$\\
+0.2 & $1.957\times10^{-3}$ & $3.023\times10^{-3}$ & $2.843\times10^{-3}$ & $1\times10^{-17}$\\
+0.4 & $4.472\times10^{-3}$ & $5.505\times10^{-3}$ & $5.361\times10^{-3}$ & $3\times10^{-16}$\\
+\bottomrule
+\end{tabular}
+\caption{Stationary particle current $I$ (electrons\,ps$^{-1}$) through the
+interacting Anderson impurity under symmetric bias, $N_k = 3$, $T/\Gamma = 0.3$.
+Depths 2 and 3: full and reduced direct solves; depth 4 ($663{,}184$
+unknowns): reduced, matrix-free GMRES with block-Jacobi preconditioning. Last
+column: absolute difference between the full and reduced currents at depth 3.}
+\label{tab:transport}
+\end{table}
 
 \section{Application to a low-temperature quench}\label{sec:reference}
 
@@ -539,6 +794,36 @@ differences continue to decrease at least geometrically with ratio $\le 1/2$
 depth 4 is at most the $3\to4$ difference, $1.6\times10^{-4}$. All final reduced density matrices are positive definite and have
 unit trace, with a minimum eigenvalue of 0.028.
 
+\paragraph{Cost of the stationary step within the quench.}
+Table~\ref{tab:workflow} compares, on the cloud virtual machine, the time to
+prepare the correlated initial state with that of the subsequent 6\,ps
+propagation (DOP853, $\mathrm{rtol} = 10^{-10}$). Without the reduction, the
+direct stationary solve dominates the workflow as soon as the hierarchy is
+moderately large: at $87{,}824$ unknowns it takes 67\,s, against 2.0\,s for the
+propagation, so that the reduction shortens the complete simulation by a
+factor of 26. For the smallest hierarchy the two steps take comparable time
+and the gain is a factor of 1.6. This balance depends on the propagation
+time; the 6\,ps quench considered here relaxes within a few hundred
+right-hand-side evaluations, and longer propagations would dilute the gain.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{rrrrrrr}
+\toprule
+$N_k$ & $n$ & unknowns & initial state, full & initial state, reduced & propagation & workflow speed-up\\
+\midrule
+3 & 3 & 11{,}152 & 0.16 s & 0.056 s & 0.12 s & 1.6\\
+3 & 4 & 40{,}272 & 5.26 s & 0.52 s & 0.69 s & 4.9\\
+7 & 3 & 87{,}824 & 67.0 s & 0.66 s & 2.01 s & 26\\
+5 & 4 & 207{,}216 & --- & 11.8 s & 6.78 s & ---\\
+\bottomrule
+\end{tabular}
+\caption{Cost of the correlated quench on the cloud virtual machine: sparse
+direct stationary solve of the full or reduced system at $\mu = 0$, and
+propagation of the full hierarchy for 6\,ps at $\mu = 0.05$\,meV. Single runs.}
+\label{tab:workflow}
+\end{table}
+
 \begin{figure}[t]
 \centering
 \includegraphics[trim=0 0 275bp 0,clip,width=0.8\linewidth]{tier_elimination_convergence.pdf}
@@ -550,54 +835,71 @@ unit trace, with a minimum eigenvalue of 0.028.
 \section{Discussion}\label{sec:discussion}
 
 The reduction can be incorporated into existing HEOM implementations using the
-tier indices of the ADOs and the block structure of the generator. It is
-compatible with other approaches to reducing the computational cost of HEOM,
-including optimised bath decompositions, importance-based pruning and
-preconditioning. Its computational advantage is particularly relevant when the
-number of bath exponents is large relative to the hierarchy depth.
+tier indices of the ADOs and the block structure of the generator, and it is
+compatible with other ways of reducing the cost of HEOM, including optimised
+bath decompositions and importance-based pruning (provided that pruning
+removes ADOs without adding same-tier couplings). Its benefit has three
+distinct sources, which the benchmarks separate. For sparse direct solvers,
+it eliminates most unknowns before factorisation and reduces fill-in by
+factors that exceed the dimension ratio $R \approx K/n$; this is the largest
+effect we observe. For Krylov solvers, it shortens every vector, and with it
+the cost of orthogonalisation and the memory of the Krylov basis, by up to
+$R$, and lowers the iteration count moderately. It does not change the cost
+of a matrix--vector product. Its advantage is therefore largest when $K \gg n$
+and when the solver is unpreconditioned or direct.
 
-\paragraph{Relation to the solver of Kaspar and Thoss.}
-The closure introduced by Kaspar and Thoss~\cite{KasparThoss2021} yields the
-same reduced system at stationarity. The two approaches differ primarily in
-their numerical representation and choice of linear solver. Kaspar and Thoss
-formulate the HEOM as coupled matrix equations in the system Hilbert space and
-solve the corresponding normal equations using preconditioned conjugate
-gradients. In the present work, the reduction is applied directly to the
-generators constructed by QuTiP and HierarchicalEOM.jl, retaining the original
-linear solver to assess the computational effect of the dimensional reduction.
-A direct performance comparison with their implementation was not performed.
-The combination of deepest-tier elimination with the preconditioning strategy
-of Ref.~\cite{KasparThoss2021} warrants further investigation.
+\paragraph{Relation to existing stationary solvers.}
+At stationarity, the closure of Refs.~\cite{Hou2015,KasparThoss2021} yields
+the same reduced system, and the present work does not claim the elimination
+itself. It differs from Ref.~\cite{KasparThoss2021} in its numerical
+representation: the reduction is applied as a Schur complement of the
+Liouville-space generators built by QuTiP and HierarchicalEOM.jl, solved with
+sparse LU or matrix-free GMRES, rather than as coupled matrix equations solved
+by preconditioned conjugate gradients on the normal equations. In our
+reimplementation, both solvers benefit from the closure; preconditioned GMRES
+converges in far fewer iterations on these problems. The self-consistent
+iteration of Zhang \emph{et al.}~\cite{Zhang2017} and the solvers of
+HEOM-QUICK2~\cite{HEOMQUICK2} could likewise be applied to the reduced
+system; we have not benchmarked them, as we found no public implementation.
+Block-Jacobi preconditioning, which is inexpensive and available in any
+framework, is a larger single improvement for the impurity problems studied
+here than the reduction, and the two combine.
 
-The numerical benchmarks are restricted to a single-orbital Anderson impurity
-model and the solver configurations described in Sec.~\ref{sec:bench}. The
-performance of the reduction with alternative preconditioners and in more
-general system--bath configurations remains to be investigated. For the quench
-considered in Sec.~\ref{sec:reference}, the estimate of the hierarchy truncation
-error is obtained from the depth-5 calculation at Padé order 3; a depth-5
-propagation at $N_k = 7$ was not performed. Future work will consider the
-application of the reduction to steady-state transport calculations in a
-two-lead geometry.
+\paragraph{Limitations.}
+The benchmarks cover single- and two-orbital impurity models with Lorentzian
+leads and Padé decompositions. The direct factorisation of the reduced system
+becomes memory-bound for denser blocks and deeper hierarchies (5.7\,GB for the
+spinless double dot at depth 5), where the matrix-free variant is preferable.
+Our Python setup of the reduction is not optimised and costs a significant
+fraction of a preconditioned solve. For the quench, the depth-5 propagation at
+$N_k = 7$ was not performed, so the error estimate at the final parameters
+relies on the observed separation of depth and Padé errors.
+
+\paragraph{Extensions.}
+After the first elimination, the new deepest tier acquires intra-tier
+couplings through $BD^{-1}C$, so a recursive elimination is no longer
+block-diagonal; exploiting this induced structure with approximate inverses
+or as a preconditioner is a natural next step. The conditioning of the
+trace-normalised reduced system and its dependence on temperature, bath decay
+rates and depth, and a systematic scaling analysis in $K$, $n$ and $d$, are
+left for future work.
 
 \section{Conclusion}
 
-We have shown that the deepest tier of a truncated HEOM hierarchy can be
-eliminated exactly at stationarity through a Schur complement. The
-block-diagonal structure of the corresponding submatrix of the HEOM generator
-enables an efficient implementation of this reduction, particularly for
-fermionic hierarchies with a large number of bath exponents.
-
-We have implemented the reduction using both sparse direct factorisation and
-matrix-free iterative methods within the QuTiP and HierarchicalEOM.jl
-frameworks. For the Anderson impurity model studied here, the dimension of the
-stationary system is reduced by factors of 3.6 to 10.4. Numerical benchmarks
-demonstrate speed-ups of up to 159 for completed direct solver comparisons and between 4.9 and
-14.2 for GMRES, for systems containing up to 3.9 million unknowns.
-
-The results establish the computational benefit of deepest-tier elimination
-without introducing additional approximation to the stationary HEOM problem.
-The applicability of the method is further illustrated by the initialisation
-of a low-temperature quench from correlated system--bath equilibrium.
+Building on the established highest-tier closure, we have formulated the
+exact stationary elimination of the deepest HEOM tier as a Schur complement of
+the finite generator, proved that the eliminated block is invertible for any
+Hermitian system Hamiltonian, and shown that the dimension falls by a factor
+approaching $K/n$. Sparse direct and matrix-free implementations within QuTiP
+and HierarchicalEOM.jl reproduce the full stationary hierarchy to residuals at
+rounding level, reduce LU fill-in by up to a factor of 25, and accelerate
+unpreconditioned GMRES by factors of 5 to 14 for systems of up to
+$3.9\times10^{6}$ unknowns. With block-Jacobi preconditioning, the additional
+gain from the reduction is smaller, a factor of up to 1.5 in our tests. The
+reduction holds for non-diagonal Hamiltonians and in a biased two-lead
+geometry, where it reproduces stationary currents to machine precision, and
+it removes the stationary step as the bottleneck of correlated-quench
+simulations.
 
 \paragraph{Use of AI tools.}
 Generative AI tools (Anthropic's Claude and OpenAI's ChatGPT) were used to help
