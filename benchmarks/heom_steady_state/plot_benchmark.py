@@ -104,14 +104,14 @@ VARIANTS = [  # (key, colour, line style, marker, label)
     ("reduced+BJ", OURS, "--", "s", "GMRES + block Jacobi, reduced"),
     ("CGNE+BJ full (Kaspar-Thoss, no closure)", BASE, ":", "^", "CGNE + block Jacobi, full"),
     ("CGNE+BJ reduced (Kaspar-Thoss, with closure)", OURS, ":", "^",
-     "CGNE + block Jacobi, reduced (Kaspar–Thoss)"),
+     "CGNE + block Jacobi, reduced (Kaspar–Thoss alg., our impl.)"),
 ]
 for key, col, ls, mk, lab in VARIANTS:
     xs, ys = list(x), [total(c, key) for c in IT]
     if key == "reduced+BJ":            # largest case: reduced only (direct full infeasible)
         xs.append(A74["unknowns"]); ys.append(A74["seconds"])
     ax.plot(xs, ys, ls, marker=mk, color=col, lw=2, ms=7, mec="white", mew=1.2, label=lab)
-style(ax, "(c) Preconditioning and Kaspar–Thoss (cloud VM)")
+style(ax, "(c) Preconditioning; Kaspar–Thoss algorithm (cloud VM)")
 ax.set_xlim(3e4, 1e6); ax.set_ylim(0.1, 2000)
 from matplotlib.ticker import NullFormatter
 ax.xaxis.set_minor_formatter(NullFormatter())

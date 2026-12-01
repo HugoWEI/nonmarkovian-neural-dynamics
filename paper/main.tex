@@ -41,7 +41,8 @@ approaches $K/n$ for $K$ bath exponents at depth $n$. We develop sparse direct
 and matrix-free iterative implementations for QuTiP and HierarchicalEOM.jl and
 quantify the benefit of the dimensional reduction while controlling the choice
 of solver. For a spinful Anderson impurity, the reduced direct solve
-reproduces the full hierarchy to relative errors of $10^{-13}$ or better, with
+reproduces the full hierarchy to relative errors of at most
+$6.2\times10^{-13}$, with
 up to 25 times less fill-in and speed-ups of up to about 90 over a direct
 solve of the full system on the same machine. With the same unpreconditioned GMRES and
 tolerances as HierarchicalEOM.jl's default steady-state solver, it is faster
@@ -49,11 +50,12 @@ by factors of 5.4 to 13.6, and by 3.7 at $3.9\times10^{6}$ unknowns. With a
 block-Jacobi preconditioner, which alone reduces the iteration count about
 fivefold, the advantage of the reduction falls to a factor of 1.0 to 1.5; in a
 reimplementation of the preconditioned normal-equation solver of Kaspar and
-Thoss, it reduces the iteration count by a factor of 2 to 5. The reduction is
+Thoss's algorithm (not their original code), it reduces the iteration count by
+a factor of 2 to 5. The reduction is
 validated on a double quantum dot with a non-diagonal Hamiltonian and on
 steady-state currents in a biased two-lead geometry, including the exact
-Landauer limit, and shortens a complete correlated-quench simulation by up to
-a factor of 26.
+Landauer limit, and shortens the complete correlated-quench simulations
+tested here by factors of 1.6 to 26.
 \end{abstract}
 
 \section{Introduction}
@@ -360,9 +362,16 @@ generator and, for the Julia implementation, just-in-time compilation, which
 is triggered by a warm-up solve on a small case. Reported times are medians of
 three to five measurements, with garbage collection performed before each;
 where the dispersion matters we also give the range (minimum to maximum).
-Peak memory is the increase of the resident set during the solve, measured in
-a separate process for each solve, over a baseline in which the generator is
-already resident; in all variants the full generator stays in memory.
+Two memory measures are used, and they are not comparable with each other.
+For the Python solves on the cloud virtual machine
+(Tables~\ref{tab:accuracy}, \ref{tab:iterative} and~\ref{tab:nondiag}), we
+report the \emph{incremental} peak memory: the increase of the resident set
+during the solve over a baseline in which the generator is already resident,
+measured in a separate process for each solve. For the Julia solves on the
+local machine (Table~\ref{tab:julia}), we report the \emph{total} peak
+resident memory of the process, which also includes the generator, the
+HierarchicalEOM.jl data structures and the Julia runtime. In all variants the
+full generator stays in memory.
 
 \subsection{Comparison with the QuTiP direct solver}
 
@@ -412,8 +421,8 @@ Table~\ref{tab:accuracy} compares sparse direct (SuperLU) solves of the full
 and the reduced systems on the cloud virtual machine. Both reach residuals at
 the level of rounding, $\|\Lc y\|_\infty \le 3\times10^{-15}$, and trace
 errors below $2\times10^{-16}$; the two full vectors agree to a relative error
-of at most $6\times10^{-13}$. The reduction also lowers the peak memory of the
-direct solve, by factors of 3.2, 4.6 and 16.
+of at most $6\times10^{-13}$. The reduction also lowers the incremental peak
+memory of the direct solve, by factors of 3.2, 4.6 and 16.
 
 \begin{table}[h]
 \centering\footnotesize
@@ -436,8 +445,8 @@ virtual machine (SuperLU through SciPy, one BLAS thread, five repeats; one
 repeat at $663{,}184$ unknowns). Residuals $\|\Lc y\|_\infty$: full
 $\le 2.7\times10^{-15}$, reduced $\le 7.6\times10^{-16}$; relative errors of
 the reduced full vector against the full solve: $1.4\times10^{-14}$,
-$8.8\times10^{-14}$ and $6.2\times10^{-13}$. Peak memory: increase of the
-resident set during the solve, the generator being already resident
+$8.8\times10^{-14}$ and $6.2\times10^{-13}$. Peak memory: incremental, i.e.\
+the increase of the resident set during the solve, the generator being already resident
 (1.4--35\,MiB). $^{*}$The reduced direct factorisation at $663{,}184$ unknowns
 exceeded the memory available in the current environment; the value given is
 for block-Jacobi-preconditioned reduced GMRES (46 iterations,
@@ -492,9 +501,11 @@ $N_k$ & $n$ & unknowns & full GMRES & reduced & iterations & speed-up & peak mem
 process. Full GMRES: HierarchicalEOM.jl's default algorithm (GMRES,
 Krylov.jl, $\mathrm{rtol} = 10^{-12}$, $\mathrm{atol} = 10^{-14}$) on the full
 hierarchy; reduced: the same GMRES on the reduced system, applied matrix-free;
-both restart every 100 iterations in the last row. Peak memory: peak resident
-set of the process (full / reduced), including the generator and the
-HierarchicalEOM.jl data structures. All solutions have
+both restart every 100 iterations in the last row. Peak memory: total peak
+resident set of the process (full / reduced), including the generator, the
+HierarchicalEOM.jl data structures and the Julia runtime, and therefore not
+comparable with the incremental values of Tables~\ref{tab:accuracy}
+and~\ref{tab:iterative}. All solutions have
 $\|\Lc y\|_\infty$ between $1.4\times10^{-13}$ and $2.8\times10^{-13}$.
 Iteration counts of the reduced solves are from an earlier run with identical
 settings. The maximum of the reduced runs is the first repeat in each
@@ -512,7 +523,9 @@ Windows power mode set to best performance, partly on battery with processor
 throttling disabled; a calibration run gave the same timing on battery and on
 mains. An earlier series in the default balanced mode was slower by up to a
 factor of two and more variable, and gave speed-ups between 4.9 and 14.2. The
-reduction lowers the peak memory of the process by 12 to 42\%. At $663{,}184$ unknowns, the
+reduction lowers the total peak memory of the process by 12 to 42\%; the
+part common to both methods (generator and data structures) limits this
+relative saving. At $663{,}184$ unknowns, the
 occupation $\langle n_\uparrow\rangle$ obtained with the direct variant agrees
 with that of the independent Python implementation, built on QuTiP's
 generator, to $7\times10^{-14}$, against $\sim 10^{-11}$ for the GMRES
@@ -531,7 +544,8 @@ medians over three to five measurements (Table~\ref{tab:julia}).
 (c) Iterative solvers on the cloud virtual machine (Table~\ref{tab:iterative}):
 GMRES without (solid) and with (dashed) block-Jacobi preconditioning, and the
 preconditioned normal-equation iteration of Kaspar and Thoss (dotted), each on
-the full (orange) and reduced (blue) system; times include all setup. The
+the full (orange) and reduced (blue) system, in our reimplementation, not
+the original code; times include all setup. The
 rightmost point is reduced preconditioned GMRES at $663{,}184$ unknowns.
 (d) Speed-up of the reduced over the full sparse direct solve for the four
 models of this work (Tables~\ref{tab:accuracy}, \ref{tab:nondiag}
@@ -560,8 +574,13 @@ therefore reimplemented its algorithm on the Liouville-space generator:
 conjugate gradients on the normal equations with the same block preconditioner,
 applied to the full hierarchy and, as in their method, to the hierarchy closed
 by the time-derivative truncation, which is our reduced system. The
-reimplementation reproduces the algorithm, not their code or its per-iteration
-cost, and was run to a relative residual of $10^{-10}$. All times include the
+reimplementation reproduces the algorithm, not their code: their solver works
+on the system-Hilbert-space matrix equations, with its own data layout and
+optimisation, so its per-iteration cost, and possibly its iteration count, may
+differ from ours. Our CGNE runs were stopped at a relative residual of
+$10^{-10}$. All comparisons involving CGNE below therefore concern the
+algorithm as reimplemented here, not the performance of the original
+implementation. All times include the
 setup of the reduction and of the preconditioner.
 
 \begin{table}[h]
@@ -576,15 +595,17 @@ GMRES, full & 1.22 s (195) & 6.18 s (249) & 14.2 s (248)\\
 GMRES, reduced & 0.45 s (173) & 0.56 s (134) & 2.87 s (189)\\
 GMRES + block Jacobi, full & 0.30 s (52) & 0.71 s (48) & 1.97 s (49)\\
 GMRES + block Jacobi, reduced & 0.29 s (46) & 0.48 s (33) & 1.43 s (46)\\
-CGNE + block Jacobi, full & 2.19 s (1107) & 12.8 s (3023) & 40.0 s (2365)\\
-CGNE + block Jacobi, reduced (Kaspar--Thoss) & 1.51 s (538) & 2.29 s (567) & 18.5 s (974)\\
+CGNE + block Jacobi, full$^{\dagger}$ & 2.19 s (1107) & 12.8 s (3023) & 40.0 s (2365)\\
+CGNE + block Jacobi, reduced$^{\dagger}$ & 1.51 s (538) & 2.29 s (567) & 18.5 s (974)\\
 \midrule
 time per GMRES iteration, full / reduced & 6.2 / 1.9 ms & 24.8 / 1.9 ms & 57.4 / 11.7 ms\\
-peak memory of GMRES, full / reduced & 71 / 23 MiB & 148 / 20 MiB & 342 / 71 MiB\\
+incremental peak memory of GMRES, full / reduced & 71 / 23 MiB & 148 / 20 MiB & 342 / 71 MiB\\
 \bottomrule
 \end{tabular}
 \caption{Iterative stationary solvers on the cloud virtual machine (SciPy, one
-BLAS thread). Times include the setup of the reduction (0.11, 0.31 and
+BLAS thread). $^{\dagger}$Algorithm of Kaspar and Thoss (on the reduced
+system) and its unclosed counterpart, in our reimplementation, not their
+original code. Times include the setup of the reduction (0.11, 0.31 and
 0.66\,s) and of the preconditioner; iteration counts in parentheses. All
 GMRES solutions have $\|\Lc y\|_\infty \le 4\times10^{-13}$ and relative
 forward errors between $4\times10^{-13}$ and $4\times10^{-11}$ against the
@@ -610,8 +631,11 @@ reported in Ref.~\cite{KasparThoss2021}: it needs 2.1 to 5.3 times fewer
 iterations and is 1.5 to 5.6 times faster on the reduced system. On these
 problems, however, preconditioned GMRES converges in far fewer iterations
 than conjugate gradients on the normal equations, whose convergence is
-governed by the squared condition number, and is faster by factors of 4.8 to
-13 on the reduced system. The reductions in vector length and in Krylov
+governed by the squared condition number, and is faster than our CGNE
+reimplementation by factors of 4.8 to 13 on the reduced system. The
+iteration counts reflect the algorithms; the time ratios also reflect our
+implementation of CGNE and should not be read as speed-ups over the original
+code of Ref.~\cite{KasparThoss2021}. The reductions in vector length and in Krylov
 memory are independent of the preconditioner. The speed-ups reported in
 Table~\ref{tab:julia} are relative to the unpreconditioned default of
 HierarchicalEOM.jl; against a block-Jacobi-preconditioned full solve they
@@ -654,7 +678,7 @@ preferable.
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{rrrrrrrrr}
 \toprule
-$d$ & $N_k$ & $n$ & unknowns & full & reduced & speed-up & peak memory full/red. & rel.\ error\\
+$d$ & $N_k$ & $n$ & unknowns & full & reduced & speed-up & incr.\ peak memory full/red. & rel.\ error\\
 \midrule
 4 & 3 & 3 & 11{,}152 $\to$ 2{,}192 & 0.59 s & 0.11 s & 5.4 & 149/38 MiB & $7.7\times10^{-15}$\\
 4 & 3 & 4 & 40{,}272 $\to$ 11{,}152 & 58.8 s & 4.2 s & 14 & 2158/515 MiB & $2.9\times10^{-14}$\\
@@ -838,9 +862,10 @@ propagation of the full hierarchy for 6\,ps at $\mu = 0.05$\,meV. Single runs.}
 
 \begin{figure}[t]
 \centering
-\includegraphics[trim=0 0 275bp 0,clip,width=0.8\linewidth]{tier_elimination_convergence.pdf}
+\includegraphics[width=0.9\linewidth]{tier_elimination_convergence.pdf}
 \caption{(a) Low-temperature quench for increasing depth, $N_k = 7$.
-(b) Maximum change between successive depths.}
+(b) Maximum change between successive depths (Table~\ref{tab:depth}); the
+$4\to5$ point at $N_k = 7$ is the $3.9\times10^{6}$-unknown calculation.}
 \label{fig:conv}
 \end{figure}
 
@@ -868,8 +893,10 @@ representation: the reduction is applied as a Schur complement of the
 Liouville-space generators built by QuTiP and HierarchicalEOM.jl, solved with
 sparse LU or matrix-free GMRES, rather than as coupled matrix equations solved
 by preconditioned conjugate gradients on the normal equations. In our
-reimplementation, both solvers benefit from the closure; preconditioned GMRES
-converges in far fewer iterations on these problems. The self-consistent
+reimplementation of their algorithm, both solvers benefit from the closure,
+and preconditioned GMRES converges in far fewer iterations on these
+problems; we did not have access to their optimised implementation, whose
+performance may differ. The self-consistent
 iteration of Zhang \emph{et al.}~\cite{Zhang2017} and the solvers of
 HEOM-QUICK2~\cite{HEOMQUICK2} could likewise be applied to the reduced
 system; we have not benchmarked them, as we found no public implementation.
@@ -909,9 +936,11 @@ unpreconditioned GMRES by factors of 3.7 to 13.6 for systems of up to
 $3.9\times10^{6}$ unknowns. With block-Jacobi preconditioning, the additional
 gain from the reduction is smaller, a factor of up to 1.5 in our tests. The
 reduction holds for non-diagonal Hamiltonians and in a biased two-lead
-geometry, where it reproduces stationary currents to machine precision, and
-it removes the stationary step as the bottleneck of correlated-quench
-simulations.
+geometry, where it reproduces stationary currents to machine precision. In
+the correlated quenches tested here (6\,ps propagations of the Anderson
+impurity with up to $8.8\times10^{4}$ unknowns for which the full direct
+solve completes), it removes the stationary step as the bottleneck of the
+simulation; for longer propagations, the relative gain decreases.
 
 \paragraph{Use of AI tools.}
 Generative AI tools (Anthropic's Claude and OpenAI's ChatGPT) were used to help
