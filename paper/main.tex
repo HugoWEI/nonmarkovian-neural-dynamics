@@ -508,8 +508,10 @@ processes, which records the full residual and the peak memory of each solve,
 gives $\|\Lc y\|_\infty$ between $1.4\times10^{-13}$ and $2.8\times10^{-13}$
 for both the full and the reduced GMRES solutions, and peak resident memory of
 0.88 and 0.77\,GB ($N_k = 7$, $n = 3$), 1.24 and 0.91\,GB ($N_k = 5$,
-$n = 4$), and 2.72\,GB and \pending{pending} ($N_k = 7$, $n = 4$) for the full
-and reduced solves respectively; the larger cases are \pending{pending}.
+$n = 4$), and 2.72 and 1.56\,GB ($N_k = 7$, $n = 4$) for the full and reduced
+solves respectively, and 2.07\,GB for the reduced solve at $N_k = 5$, $n = 5$;
+the full solve at that size and both solves at $N_k = 7$, $n = 5$ are
+\pending{pending}.
 These process peaks include the generator and the HierarchicalEOM.jl data
 structures, which are common to both methods. At $663{,}184$ unknowns, the occupation
 $\langle n_\uparrow\rangle$ obtained with the direct variant agrees with that of the independent Python
