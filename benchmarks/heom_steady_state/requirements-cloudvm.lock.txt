@@ -1,0 +1,7 @@
+# Exact Python environment of the cloud-VM runs (Python 3.13.18, OPENBLAS_NUM_THREADS=1),
+# used for bench_repeats.py and revision_checks.py.
+# Install with: pip install -r requirements-cloudvm.lock.txt
+numpy==2.5.3
+scipy==1.18.1
+qutip==5.3.1
+packaging==26.3

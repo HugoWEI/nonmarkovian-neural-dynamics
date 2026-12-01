@@ -13,8 +13,8 @@
 \newcommand{\Lc}{\mathcal{L}}
 \newcommand{\tr}{\operatorname{Tr}}
 
-\title{\bfseries Exact deepest-tier elimination for stationary\\
-hierarchical equations of motion}
+\title{\bfseries Accelerating stationary hierarchical equations of motion\\
+through matrix-free Schur-complement reduction}
 \author{Hugo Wei\thanks{Student, Diplôme d'Ingénieur (Master of Engineering) programme, CentraleSupélec, Université Paris-Saclay.}\\[3pt]
 \small Independent researcher, Paris, France\\
 \small \href{mailto:hugo.wei.pro@gmail.com}{\texttt{hugo.wei.pro@gmail.com}}\\
@@ -69,44 +69,55 @@ benchmarked against exact HEOM~\cite{Cao2025,Cao2026}. Closing the hierarchy
 with a terminator, an approximation to the effect of the discarded tiers, dates
 back to the early HEOM literature~\cite{TanimuraWolynes1991,IshizakiTanimura2005};
 a recent analysis shows that Schur-complement-type terminators converge
-spectrally to the full HEOM~\cite{Vadimov2026}. Closest to the present work,
-Hou \emph{et al.} proposed truncating the hierarchy by using the time
-derivatives of the highest-tier ADOs~\cite{Hou2015}, and Kaspar and Thoss used
-this idea in an iterative steady-state solver for fermionic transport, setting
-the time derivative of the $n$th tier to zero and inserting its solution into
-the equations of tier $n-1$~\cite{KasparThoss2021}.
+spectrally to the full HEOM~\cite{Vadimov2026}.
 
-This paper concerns a narrower but frequent task: computing the stationary
-state of a hierarchy that has already been truncated at depth $n$. This state
-provides the initial condition for quenches from correlated system--bath
-equilibrium, and in steady-state transport calculations it is the central
-computational task, from which currents and other observables are then read
-off. The benchmarks below use one reservoir per spin rather than a two-lead
-transport geometry. The application of the method to steady-state transport
-calculations is left for future work. We make two contributions.
+The stationary state of the hierarchy is a central quantity in its own right:
+it is the initial condition for quenches from correlated system--bath
+equilibrium, and in steady-state transport calculations currents and other
+observables are read off from it. Several specialised stationary solvers exist.
+Zhang \emph{et al.}\ introduced a self-consistent, blocked Jacobi iteration
+that sets the time derivatives of all ADOs to zero and updates them tier by
+tier~\cite{Zhang2017}. Hou \emph{et al.}\ proposed closing the hierarchy by
+setting the time derivative of the highest-tier ADOs to zero~\cite{Hou2015}.
+Kaspar and Thoss combined this closure with a preconditioned conjugate-gradient
+method on the normal equations, formulated as coupled matrix equations in the
+system Hilbert space, and showed that the closure reduces memory, condition
+number and iteration counts for steady-state transport~\cite{KasparThoss2021};
+their Secs.~3.3 and~4.4 are the closest precedent for the present work. The
+HEOM-QUICK2 program provides stationary solvers based on transpose-free
+quasi-minimal residual and block-Jacobi iterations, together with
+time-derivative and adiabatic hierarchy terminators~\cite{HEOMQUICK2}.
+
+The elimination of the deepest tier at stationarity is therefore established.
+This paper is a computational-methods contribution built on it. We formulate
+the stationary application of the highest-tier closure as an exact
+Schur-complement reduction of the finite HEOM generator, develop sparse direct
+and matrix-free iterative implementations compatible with two widely used
+open-source HEOM frameworks, and quantify the computational benefit of the
+dimensional reduction while controlling the choice of linear solver.
+Specifically:
 \begin{enumerate}
-\item We state and prove that this elimination of the deepest tier, which
-  as a truncation of the dynamics is an approximation, introduces no
-  additional approximation to the truncated stationary HEOM system, beyond the
-  depth truncation and the Padé expansion already made. For the model studied here the eliminated block is
-  exactly diagonal, and the deepest tier contains most of the hierarchy
-  (Sec.~\ref{sec:method}).
-\item We benchmark the reduction against QuTiP~\cite{Lambert2023} and against
-  HierarchicalEOM.jl~\cite{Huang2023}, using the same Krylov solver and
-  tolerances for both sides of the latter comparison, up to
-  $3.9\times10^{6}$ unknowns (Sec.~\ref{sec:bench}).
+\item We state the reduction as a Schur complement of the generator, with
+  explicit assumptions, and prove that the eliminated block is invertible for
+  any finite-dimensional Hermitian system Hamiltonian
+  (Sec.~\ref{sec:method}). Diagonality of the Hamiltonian in the occupation
+  basis is an implementation convenience, not a requirement. We give the
+  asymptotic dimension ratio $K/n$ for $K$ bath exponents at depth $n$.
+\item We provide sparse direct and matrix-free implementations for QuTiP and
+  HierarchicalEOM.jl and benchmark them against QuTiP's direct solver, against
+  HierarchicalEOM.jl's default solver with the same Krylov method and
+  tolerances, and against a reimplementation of the preconditioned
+  normal-equation iteration of Kaspar and Thoss, reporting full residuals,
+  forward errors, peak memory and iteration counts (Sec.~\ref{sec:bench}).
+\item We validate the reduction beyond the occupation-diagonal impurity, on a
+  serial double quantum dot with interdot hopping, and in a two-lead transport
+  geometry, where stationary currents are compared with full solves and, for
+  $U = 0$, with the exact Landauer current (Sec.~\ref{sec:validation}).
 \end{enumerate}
-
-As an application of the method, we also compute a low-temperature quench of
-the Anderson impurity model from correlated equilibrium and examine its
-numerical convergence with respect to hierarchy depth and Padé order
+As an application, we compute a low-temperature quench of the Anderson impurity
+model from correlated equilibrium, examine its numerical convergence, and
+measure how much of the total simulation cost the stationary step represents
 (Sec.~\ref{sec:reference}).
-
-Building on the elimination procedure introduced in
-Refs.~\cite{Hou2015,KasparThoss2021}, the present work establishes its exactness
-for the stationary problem, identifies the structural properties that enable
-efficient computation, and evaluates its numerical performance through
-open-source implementations in two widely used HEOM frameworks.
 
 \section{Model and hierarchy}\label{sec:model}
 
@@ -168,7 +179,7 @@ the stationary hierarchy, which describes the correlated system--bath
 equilibrium, rather than from a product state, retains the system--bath
 correlations present before the quench.
 
-\section{Exact elimination of the deepest tier}\label{sec:method}
+\section{Schur-complement reduction of the stationary hierarchy}\label{sec:method}
 
 \subsection{Reduction}
 
@@ -177,89 +188,142 @@ and $x$ those of tiers $0,\dots,n-1$:
 \begin{equation}
 \Lc = \begin{pmatrix} A & B \\ C & D \end{pmatrix}.
 \end{equation}
-By Eq.~\eqref{eq:heom}, a tier-$n$ ADO couples upward to tier $n-1$ (block $C$),
-and would couple downward to tier $n+1$, which the truncation removes. ADOs of
-the same tier are not coupled to each other. Hence $D$ contains only the local
-term $-(i\Lc_S + \sum_{k\in\mathbf{j}}\gamma_k)$ of each tier-$n$ ADO, and is
-block diagonal with $d^2\times d^2$ blocks.
+We make the following assumptions, which hold for the standard HEOM of
+Eq.~\eqref{eq:heom} as built by QuTiP and HierarchicalEOM.jl.
+\begin{enumerate}
+\item[(A1)] The hierarchy is truncated at depth $n$ by discarding all ADOs of
+  tier $n+1$ and above, and no terminator, Lindblad term or other correction is
+  added to the equations of tier $n$. Then a tier-$n$ ADO couples only to
+  itself and to tier $n-1$; ADOs of the same tier are not coupled to each
+  other.
+\item[(A2)] The system Hamiltonian $H_S$ is Hermitian, finite-dimensional
+  ($\dim = d$) and time independent.
+\item[(A3)] Every bath exponent has $\operatorname{Re}\gamma_k > 0$.
+\end{enumerate}
+By (A1), $D$ contains only the local terms of the tier-$n$ ADOs and is block
+diagonal, $D = \bigoplus_{\mathbf{j}} D_{\mathbf{j}}$, with $d^2\times d^2$
+blocks
+\begin{equation}
+D_{\mathbf{j}} = -\big(i\Lc_S + g_{\mathbf{j}}\big), \qquad
+g_{\mathbf{j}} = \sum_{k\in\mathbf{j}} \gamma_k .
+\end{equation}
+
+\paragraph{Lemma.} Under (A1)--(A3), every block $D_{\mathbf{j}}$ is invertible,
+and $\|D_{\mathbf{j}}^{-1}\|_2 \le 1/\operatorname{Re} g_{\mathbf{j}}$.
+
+\emph{Proof.} Let $H_S = \sum_a E_a |a\rangle\langle a|$. The operators
+$|a\rangle\langle b|$ form an orthonormal basis of the Liouville space with
+the Hilbert--Schmidt inner product, and
+$\Lc_S |a\rangle\langle b| = (E_a - E_b)|a\rangle\langle b|$. Hence
+$D_{\mathbf{j}}$ is diagonal in this basis, with eigenvalues
+$-i(E_a - E_b) - g_{\mathbf{j}}$, and is a normal operator. Each eigenvalue
+has real part $-\operatorname{Re} g_{\mathbf{j}} < 0$ by (A3), since
+$\mathbf{j}$ is non-empty for $n \ge 1$. A normal operator with no zero
+eigenvalue is invertible, and the norm of its inverse is the reciprocal of
+the smallest eigenvalue modulus, which is at least
+$\operatorname{Re} g_{\mathbf{j}}$. $\square$
+
+\smallskip
+When $H_S$ is diagonal in the occupation basis, as for the Anderson impurity
+used below, the eigenbasis is the occupation basis and $D$ is diagonal in the
+generator's native basis. Otherwise each block is inverted as a dense
+$d^2\times d^2$ matrix, or after a single change of basis to the eigenbasis of
+$H_S$. The bound of the Lemma concerns the eliminated blocks only; it does not
+by itself establish that the reduced system is better conditioned than the
+full one.
 
 At stationarity, the second block row of Eq.~\eqref{eq:stationary} gives
-$Cx + Du = 0$. Provided that $D$ is invertible, which holds whenever each of its
-diagonal blocks is, we obtain $u = -D^{-1}Cx$. Substitution into the first block
+$Cx + Du = 0$, hence $u = -D^{-1}Cx$. Substitution into the first block
 row yields the reduced stationary system
 \begin{equation}
-S x \equiv \left(A - B D^{-1} C\right) x = 0, \qquad \tr \rho_{\mathbf{0}} = 1 .
+S x \equiv \left(A - B D^{-1} C\right) x = 0, \qquad \tr \rho_{\mathbf{0}} = 1 ,
 \label{eq:schur}
 \end{equation}
-The stationary solution of the original depth-$n$ hierarchy is then recovered
-as $y = (x, -D^{-1}Cx)$.
-
-When $H_S$ is diagonal in the occupation basis, as here, $\Lc_S$ is diagonal in
-the corresponding Liouville basis, and $D$ is diagonal with entries
-$-\big(i(E_a - E_b) + \sum_{k\in\mathbf{j}}\gamma_k\big)$. Their real parts are
-strictly negative, so $D$ is invertible. For a general
-system, $D$ remains block diagonal with $d^2\times d^2$ blocks, allowing its
-inverse to be applied independently to each block.
+and the stationary solution of the original depth-$n$ hierarchy is recovered
+as $y = (x, -D^{-1}Cx)$. The trace condition involves only $\rho_{\mathbf{0}}$,
+which belongs to $x$ for $n\ge1$, so it carries over unchanged. No
+approximation is introduced beyond the depth truncation and the bath
+expansion already made: the reduced and full systems have the same solution.
 
 During time evolution, $\dot u$ is generally nonzero, and the stationary
-reduction cannot be applied directly to the dynamical equations. Algebraically, the reduced
+reduction does not apply to the dynamical equations. Algebraically, the reduced
 operator $S$ coincides with the generator of the depth-$(n-1)$ hierarchy closed
 by the time-derivative truncation of Refs.~\cite{Hou2015,KasparThoss2021},
 and with a Schur-complement-type terminator in the sense of
 Ref.~\cite{Vadimov2026} whose tail block is known exactly rather than
-approximated.
+approximated. Used for dynamics, this closure is an approximation; for the
+stationary problem it reproduces the depth-$n$ solution exactly.
+
+\subsection{Dimensional reduction}
 
 For a fermionic hierarchy with $K$ bath exponents, tier $k$ contains
-$\binom{K}{k}$ ADOs. Eliminating the deepest tier therefore reduces the number
-of unknowns by a factor
+$\binom{K}{k}$ ADOs, so eliminating the deepest tier divides the number of
+unknowns by
 \begin{equation}
-\frac{\sum_{k\le n}\binom{K}{k}}{\sum_{k<n}\binom{K}{k}} .
+R(K,n) = \frac{\sum_{k\le n}\binom{K}{k}}{\sum_{k<n}\binom{K}{k}}
+\;\xrightarrow[K\to\infty]{}\; \frac{\binom{K}{n}}{\binom{K}{n-1}}
+= \frac{K-n+1}{n} \sim \frac{K}{n}
+\label{eq:ratio}
 \end{equation}
-Since consecutive tiers differ in size by the factor $(K-n+1)/n$, the deepest
-tier holds most of the hierarchy when $K \gg n$, as in the low-temperature cases
-studied here. Table~\ref{tab:count} summarises the hierarchy sizes considered
-in this work, for which the reduction factor ranges from 3.6 to 10.4.
+at fixed depth $n$. The reduction is therefore largest for many bath exponents
+and shallow hierarchies, the typical low-temperature situation, and the simple
+rule $R \approx K/n$ already describes the cases studied here
+(Table~\ref{tab:count}). The dimensional reduction is not the computational
+speed-up. For a sparse direct solver the cost is governed by the fill-in of
+the factorisation, which the reduction changes in a problem-dependent way
+(Sec.~\ref{sec:accuracy}). For a Krylov solver, the matrix--vector product with
+$S$ costs about as much as one with $\Lc$, and only the vector operations and
+the iteration count change (Sec.~\ref{sec:solve}).
 
 \begin{table}[h]
 \centering\small
-\begin{tabular}{rrrrrr}
+\begin{tabular}{rrrrrrrr}
 \toprule
-$N_k$ & depth $n$ & $K$ & ADOs & deepest-tier share & unknowns: full $\to$ reduced\\
+$N_k$ & depth $n$ & $K$ & ADOs & deepest-tier share & unknowns: full $\to$ reduced & $R$ & $K/n$\\
 \midrule
-3 & 3 & 16 & 697 & 80\% & 11{,}152 $\to$ 2{,}192\\
-3 & 4 & 16 & 2{,}517 & 72\% & 40{,}272 $\to$ 11{,}152\\
-7 & 3 & 32 & 5{,}489 & 90\% & 87{,}824 $\to$ 8{,}464\\
-5 & 4 & 24 & 12{,}951 & 82\% & 207{,}216 $\to$ 37{,}200\\
-7 & 4 & 32 & 41{,}449 & 87\% & 663{,}184 $\to$ 87{,}824\\
-5 & 5 & 24 & 55{,}455 & 77\% & 887{,}280 $\to$ 207{,}216\\
-7 & 5 & 32 & 242{,}825 & 83\% & 3{,}885{,}200 $\to$ 663{,}184\\
+3 & 3 & 16 & 697 & 80\% & 11{,}152 $\to$ 2{,}192 & 5.1 & 5.3\\
+3 & 4 & 16 & 2{,}517 & 72\% & 40{,}272 $\to$ 11{,}152 & 3.6 & 4.0\\
+7 & 3 & 32 & 5{,}489 & 90\% & 87{,}824 $\to$ 8{,}464 & 10.4 & 10.7\\
+5 & 4 & 24 & 12{,}951 & 82\% & 207{,}216 $\to$ 37{,}200 & 5.6 & 6.0\\
+7 & 4 & 32 & 41{,}449 & 87\% & 663{,}184 $\to$ 87{,}824 & 7.6 & 8.0\\
+5 & 5 & 24 & 55{,}455 & 77\% & 887{,}280 $\to$ 207{,}216 & 4.3 & 4.8\\
+7 & 5 & 32 & 242{,}825 & 83\% & 3{,}885{,}200 $\to$ 663{,}184 & 5.9 & 6.4\\
 \bottomrule
 \end{tabular}
 \caption{Hierarchy sizes. $K = 4(N_k+1)$ is the number of bath exponents, and
-each ADO carries $d^2 = 16$ unknowns.}
+each ADO carries $d^2 = 16$ unknowns. $R$ is the exact ratio of
+Eq.~\eqref{eq:ratio} and $K/n$ its asymptotic form.}
 \label{tab:count}
 \end{table}
 
-\subsection{Solving the reduced system}
+\subsection{Solving the reduced system}\label{sec:solve}
 
 The reduced system can be solved in two ways. The first is a sparse direct
-factorisation of $S$, which is, however, denser than
-the corresponding block of $\Lc$, because $BD^{-1}C$ couples tier-$(n-1)$ ADOs
-that share a deepest-tier neighbour. Alternatively, a Krylov method needs only
+factorisation of $S$. The matrix $S$ itself is denser than the corresponding
+block $A$ of $\Lc$, because $BD^{-1}C$ couples tier-$(n-1)$ ADOs that share a
+deepest-tier neighbour, but it is much smaller than $\Lc$, and its
+factorisation produces far less fill-in than that of the full generator
+(Sec.~\ref{sec:accuracy}). Alternatively, a Krylov method needs only
 products $Sx$, which we evaluate without forming $S$:
 \begin{equation}
 Sx = Ax - B\big(D^{-1}(Cx)\big).
 \label{eq:matfree}
 \end{equation}
 One such product costs about as much as one product with $\Lc$, since $A$, $B$ and
-$C$ are sub-blocks of $\Lc$ and $D^{-1}$ is diagonal. The vectors on which the
-Krylov method operates are, however, 3.6 to 10.4 times shorter. In the generalised minimal residual (GMRES) method, the
+$C$ are sub-blocks of $\Lc$ and $D^{-1}$ is block diagonal (diagonal for the
+impurity model). In this matrix-free form the full generator remains resident
+in memory, as it does for the unreduced solve, and no additional matrix is
+stored. The vectors on which the Krylov method operates are, however, $R$
+times shorter. In the generalised minimal residual (GMRES) method, the
 orthogonalisation of each new vector against the previous ones costs
-$\mathcal{O}(jN)$ at iteration $j$ for vectors of length $N$, and for the
-hierarchies considered here, with $\mathcal{O}(10^2)$ iterations and roughly ten
-nonzeros per row, this term is comparable to or larger than the matrix--vector
-product. The reduction in vector length therefore lowers the computational cost of
-orthogonalisation in GMRES.
+$\mathcal{O}(jN)$ at iteration $j$ for vectors of length $N$, and the Krylov
+basis of $m$ vectors occupies $mN$ complex numbers. For the hierarchies
+considered here, with $\mathcal{O}(10^2)$ iterations and roughly ten
+nonzeros per row, the orthogonalisation is comparable to or larger than the
+matrix--vector product. The reduction therefore lowers the cost of each
+iteration and the memory of the Krylov basis by up to the factor $R$, while
+the number of iterations depends on the spectrum of $S$ and is measured
+separately (Sec.~\ref{sec:iterative}).
 
 \section{Benchmarks}\label{sec:bench}
 
@@ -454,13 +518,25 @@ For $T/\Gamma = 0.3$, $N_k = 7$ and $n = 4$, we obtain
 \begin{equation}
 \langle n_\uparrow\rangle(6\,\mathrm{ps}) = 0.503618 .
 \end{equation}
-Based on the convergence results in Tables~\ref{tab:depth} and~\ref{tab:pade},
-we estimate the numerical uncertainty to be of order $10^{-5}$, with
-contributions of approximately $2\times10^{-6}$ from hierarchy truncation,
-$7\times10^{-6}$ from the Padé expansion and less than $10^{-8}$ from time
-integration; this estimate is empirical rather than a rigorous bound. The
-hierarchy truncation error is estimated from the depth-5 calculation at
-$N_k = 3$. All final reduced density matrices are positive definite and have
+The numerical error of this value is estimated empirically, not bounded
+rigorously. The estimate combines evidence obtained at different Padé orders
+and depths, and rests on two observations in Tables~\ref{tab:depth}
+and~\ref{tab:pade}: the differences between successive depths are nearly
+independent of the Padé order (for $2\to3$ and $3\to4$ they agree within
+10\% for $N_k = 3, 5, 7$), and the Padé differences are nearly independent of
+the depth ($5.10\times10^{-5}$ and $5.07\times10^{-5}$ at depths 4 and 3).
+Assuming that this separation persists, the hierarchy-truncation error at
+depth 4 is of the order of the $4\to5$ difference measured at $N_k = 3$,
+$2\times10^{-6}$, the Padé error at $N_k = 7$ is of the order of the
+$7\to9$ difference measured at depth 3, $7\times10^{-6}$, and the
+time-integration error is below $10^{-8}$; this indicates a total error of
+order $10^{-5}$. The depth-5 propagation at $N_k = 7$, with
+$3.9\times10^{6}$ unknowns, which would test the first assumption directly,
+was not performed. A more conservative estimate, which does not rely on the
+separation, uses only the depth sequence at $N_k = 7$: if the successive
+differences continue to decrease at least geometrically with ratio $\le 1/2$
+(the observed ratio is about $1/10$), the remaining depth-truncation error at
+depth 4 is at most the $3\to4$ difference, $1.6\times10^{-4}$. All final reduced density matrices are positive definite and have
 unit trace, with a minimum eigenvalue of 0.028.
 
 \begin{figure}[t]
@@ -533,13 +609,16 @@ takes full responsibility for the content of this paper.
 {\sloppy The Python implementation
 (\path{src/nonmarkovian_neural_dynamics/tier_elimination.py}) with its unit tests
 against QuTiP, the Julia package HEOMTierElimination.jl
-(\path{julia/HEOMTierElimination/}) with its tests, the convergence scripts, the
-Python and Julia benchmark scripts, the raw results and the plotting script
-(\path{benchmarks/heom_steady_state/}) are available in the repository listed
-above, at the tag \texttt{v0.2.2-paper}. Python dependencies are declared in
-\path{pyproject.toml} and Julia dependencies in the package
-\path{Project.toml}; no Julia \path{Manifest.toml} was archived, and exact
-package versions are those listed in Sec.~\ref{sec:bench}.\par}
+(\path{julia/HEOMTierElimination/}) with its tests, the convergence scripts, all
+Python and Julia benchmark scripts, including those of
+Secs.~\ref{sec:accuracy}--\ref{sec:validation}
+(\path{benchmarks/heom_steady_state/revision_checks.py} and
+\path{bench_revision.jl}), the raw results and the plotting script are
+available in the repository listed above, at the tag \texttt{v0.3.0-paper}.
+The exact Python environment of the cloud-VM runs is pinned in
+\path{benchmarks/heom_steady_state/requirements-cloudvm.lock.txt}, and the Julia
+environment, including its \path{Manifest.toml}, in
+\path{benchmarks/heom_steady_state/julia_env/}.\par}
 
 \begin{thebibliography}{99}
 \small
@@ -559,6 +638,8 @@ package versions are those listed in Sec.~\ref{sec:bench}.\par}
 \bibitem{IshizakiTanimura2005} A.~Ishizaki and Y.~Tanimura, ``Quantum dynamics of system strongly coupled to low-temperature colored noise bath: Reduced hierarchy equations approach,'' J.\ Phys.\ Soc.\ Jpn.\ \textbf{74}, 3131 (2005).
 \bibitem{Hou2015} D.~Hou, S.~Wang, R.~Wang, L.~Ye, R.~Xu, X.~Zheng, and Y.~Yan, ``Improving the efficiency of hierarchical equations of motion approach and application to coherent dynamics in Aharonov--Bohm interferometers,'' J.\ Chem.\ Phys.\ \textbf{142}, 104112 (2015).
 \bibitem{KasparThoss2021} C.~Kaspar and M.~Thoss, ``Efficient steady-state solver for the hierarchical equations of motion approach: Formulation and application to charge transport through nanosystems,'' J.\ Phys.\ Chem.\ A \textbf{125}, 5190 (2021).
+\bibitem{Zhang2017} H.-D.~Zhang, Q.~Qiao, R.-X.~Xu, X.~Zheng, and Y.~Yan, ``Efficient steady-state solver for hierarchical quantum master equations,'' J.\ Chem.\ Phys.\ \textbf{147}, 044105 (2017).
+\bibitem{HEOMQUICK2} D.~Zhang, L.~Ye, J.~Cao, Y.~Wang, R.-X.~Xu, X.~Zheng, and Y.~Yan, ``HEOM-QUICK2: A general-purpose simulator for fermionic many-body open quantum systems---An update,'' WIREs Comput.\ Mol.\ Sci.\ \textbf{14}, e1727 (2024).
 \bibitem{Vadimov2026} V.~Vadimov, ``On truncations of hierarchical equations of motion for finite-dimensional systems,'' arXiv:2604.22568.
 \bibitem{Lambert2023} N.~Lambert, T.~Raheja, S.~Cross, P.~Menczel, S.~Ahmed, A.~Pitchford, D.~Burgarth, and F.~Nori, ``QuTiP-BoFiN: A bosonic and fermionic numerical hierarchical-equations-of-motion library with applications in light-harvesting, quantum control, and single-molecule electronics,'' Phys.\ Rev.\ Research \textbf{5}, 013181 (2023).
 \bibitem{Krylov2023} A.~Montoison and D.~Orban, ``Krylov.jl: A Julia basket of hand-picked Krylov methods,'' J.\ Open Source Softw.\ \textbf{8}, 5187 (2023).
