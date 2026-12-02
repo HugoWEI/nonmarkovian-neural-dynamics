@@ -1,0 +1,126 @@
+\subsection{Two-level preconditioning}\label{sec:bench-twolevel}
+
+Table~\ref{tab:twolevel} compares the two-level preconditioner with block
+Jacobi under identical conditions: the same generators, the zero-preserving
+sector inverses of Sec.~\ref{sec:leakage} everywhere, the stopping rule
+$\|e_0 - S_Ex\|_2 \le 10^{-12}$, GMRES with restart 100 and at most 5000
+iterations, residual correction with at most 200 steps, one BLAS thread, and a
+fresh process for every run. Besides the Anderson impurity, it includes two
+models on which block Jacobi struggles: the spinful double dot of
+Sec.~\ref{sec:validation} with a pairing term ($0.15$\,meV) and a transverse
+field ($0.1$\,meV), which leave only fermion parity conserved, and a bosonic
+chain of four spins with nearest-neighbour $\sigma_z\sigma_z$ coupling and
+local fields, whose end spins are coupled through $\sigma_z$ to Drude--Lorentz
+baths (reorganisation energy $\lambda$, cut-off 1, temperature 0.5, one
+Matsubara term; $d = 16$). The runs were made on the local machine, several
+cases concurrently with one process each; the methods of a case were
+interleaved, so that comparisons within a case are controlled, and the
+largest Anderson case was repeated alone. Memory is the incremental peak, as
+in Sec.~\ref{sec:accuracy}.
+
+\begin{table}[h]
+\centering\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lrcccccc}
+\toprule
+model & unknowns & full + BJ & red.\ + BJ & \textbf{two-level (0,0)} & refine, $m = 0$ & $m = 1$ & $m = 2$\\
+\midrule
+parity dot, $n = 2$ & 35{,}072 & fails & 4.8 s (472) & \textbf{0.47 s} (10) & 0.47 s (10) & 1.25 s (5) & 3.3 s (4)\\
+parity dot, $n = 3$ & 178{,}432 & fails & fails & \textbf{9.1 s} (8) & 9.0 s (8) & 76 s (4) & 365 s (3)\\
+bosons, $\lambda = 0.1$ & 32{,}256 & fails & fails & \textbf{37 s} (7) & 38 s (7) & 98 s (4) & 175 s (3)\\
+bosons, $\lambda = 0.5$ & 32{,}256 & fails & fails & \textbf{40 s} (15) & 41 s (15) & 126 s (8) & 216 s (6)\\
+Anderson, $N_k = 5$, $n = 4$ & 207{,}216 & 1.90 s (40) & 0.55 s (38) & \textbf{0.39 s} (6) & 0.37 s (7) & 0.56 s (4) & 1.02 s (3)\\
+Anderson, $N_k = 7$, $n = 4$ & 663{,}184 & 5.8 s (41) & 1.71 s (39) & \textbf{1.17 s} (6) & 1.17 s (7) & 1.71 s (4) & 3.74 s (3)\\
+\midrule
+\multicolumn{2}{l}{peak memory (Anderson $663{,}184$)} & 657 MiB & 424 MiB & 467 MiB & 467 MiB & 733 MiB & 1770 MiB\\
+\multicolumn{2}{l}{peak memory (parity, $n = 3$)} & 1.5 GiB & 2.2 GiB & 1.9 GiB & 1.9 GiB & 4.7 GiB & 7.0 GiB\\
+\bottomrule
+\end{tabular}
+\caption{Block-Jacobi and two-level preconditioning (parity dot: parity-only
+double dot; bosons: bosonic chain), local machine (SciPy, one
+BLAS thread; medians of three runs, one run for failures and for the order-2
+methods at $178{,}432$ unknowns). Times include the reduction and the
+preconditioner setup; iterations (GMRES) or steps (residual correction) in
+parentheses. ``Fails'': no convergence in 5000 iterations; the final full-hierarchy
+residuals $\|\Lc y\|_\infty$ are $2\times10^{-6}$--$5\times10^{-6}$ for the parity-only and
+0.05--0.23 for the bosonic models. Columns $m = 1, 2$: two-level GMRES of order $(m,m)$; the
+residual correction of the same order has equal cost (within 8\%) and at
+most one more step. Every converged run reaches
+$\|\Lc y\|_\infty \le 1.5\times10^{-13}$, and all converged solutions of a model
+agree to $4.5\times10^{-12}$ in every ADO.}
+\label{tab:twolevel}
+\end{table}
+
+Four conclusions follow. First, the two-level preconditioner of order $(0,0)$
+is the fastest method, or tied with the equivalent residual correction, for
+every model. On the impurity model it is 1.4 and 1.5 times faster than
+block-Jacobi GMRES on the reduced system, with 10--12\% more memory, and it needs 6
+instead of 38--39 iterations. Second, it converges in 7--15 iterations where
+block Jacobi fails, both on the full and on the reduced system: on the
+parity-only dot at depth 3 and on both bosonic chains. On the parity-only dot
+at depth 2, where block Jacobi on the reduced system does converge, it is ten
+times faster. Third, higher orders lower the iteration count further but do not
+pay: forming $M_m$ for $m\ge1$ requires products through $P_m$ that fill in,
+and its factorisation dominates (8 to 40 times slower in total and up to 3.7
+times more memory on the parity-only dot at depth 3). Fourth, GMRES and
+residual correction with the same preconditioner cost the same within the
+measurement accuracy; GMRES never needs more iterations, and needs fewer when
+the contraction factor is large (16 against 25 at $\lambda = 0.5$, depth 3), so
+we use it by default. The second-elimination form adds an inexpensive
+a-posteriori error estimate: the size of the first correction step matched the
+true relative error of the approximate second elimination to within 5\% in all
+20 cases tested (Appendix~\ref{app:twolevel}). The equivalence of the two
+formulations, Eqs.~\eqref{eq:twolevel}, was also checked numerically: an
+independent dense implementation of $\mathcal{P}_m$ and the two-level
+preconditioner agree to $8\times10^{-16}$--$2.6\times10^{-14}$ on random
+vectors for $m = 0, 1, 2$ on four models, and the predicted spectral radius
+$\rho((I + P_mS_{vz}M_m^{-1}S_{zv})J^{m+1})$ matches the measured
+$\rho(I - \mathcal{P}_mS_E)$ to 12--14 digits.
+
+\paragraph{Julia implementation.}
+HEOMTierElimination.jl provides the two-level preconditioner at order $(0,0)$
+through the option \texttt{precond = :twolevel} of its function
+\texttt{steadystate\_eliminated}. We
+validated the Julia package against the Python implementation with matched
+settings (right preconditioning, the trace functional added to the first row,
+restart 100, the same tolerances and iteration cap) on 28 pairs of runs
+covering every method and five of the models above (all but the bosonic chain
+at $\lambda = 0.1$) plus a number-conserving double dot. The two implementations reach the same convergence decision in
+all 28 pairs, including the two block-Jacobi failures; the iteration counts are
+identical in 25 and differ by less than 1\% in the others; the number of exact
+zeros in the reconstructed hierarchy is identical in all pairs, so both
+preserve the symmetry sectors identically; and the occupations and
+$\rho_{\mathbf 0}$ agree to $1.6\times10^{-12}$ wherever both converged. The
+package's 43 unit tests pass. Table~\ref{tab:julia-twolevel} gives the
+two-level runs. Two choices of the Julia implementation matter for its
+performance: when the reduced matrix or the coarse operator $M_0$ has at least
+10\% nonzeros, as for the double dot with $d = 16$ (21--50\%), it is factorised
+by dense LAPACK, because UMFPACK took up to 13 times longer on such matrices;
+and only the diagonal blocks of $T$ are formed, never the full product
+$B_vD^{-1}C_v$.
+
+\begin{table}[h]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrcccc}
+\toprule
+model & unknowns & iterations J / P & time J / P & peak memory J / P & $\|\Lc y\|_\infty$ J / P\\
+\midrule
+number-cons.\ dot, $n = 2$ & 35{,}072 & 10 / 10 & 0.066 / 0.056 s & 57 / 33 MiB & $2.2 / 2.2\times10^{-14}$\\
+parity-only dot, $n = 2$ & 35{,}072 & 10 / 10 & 0.43 / 0.39 s & 255 / 258 MiB & $9.4 / 9.4\times10^{-15}$\\
+parity-only dot, $n = 3$ & 178{,}432 & 8 / 8 & 6.2 / 4.6 s & 1.7 / 1.9 GiB & $4.1 / 4.1\times10^{-14}$\\
+Anderson, $N_k = 5$, $n = 4$ & 207{,}216 & 6 / 6 & 0.29 / 0.29 s & 209 / 146 MiB & $3.3 / 3.3\times10^{-14}$\\
+Anderson, $N_k = 7$, $n = 4$ & 663{,}184 & 6 / 6 & 0.81 / 0.94 s & 691 / 438 MiB & $7.6 / 7.6\times10^{-14}$\\
+bosonic chain, $\lambda = 0.5$ & 32{,}256 & 15 / 15 & 8.2 / 21.1 s & 5.4 / 1.6 GiB & $2.4 / 2.3\times10^{-14}$\\
+\bottomrule
+\end{tabular}
+\caption{Two-level preconditioner $(0,0)$ in HEOMTierElimination.jl (J) and in
+Python (P), local machine, one BLAS thread, medians of three runs, each in its
+own process (the two languages ran concurrently). Memory: peak resident set of
+the process minus its value after loading the model. On the bosonic chain, the
+coarse operator is only 5\% dense but its LU fills to 43\%; UMFPACK's working
+memory then dominates the Julia peak, and a dense LU
+(\texttt{lu\_kind = :dense}) lowers it to 2.9\,GiB at twice the factorisation
+time.}
+\label{tab:julia-twolevel}
+\end{table}

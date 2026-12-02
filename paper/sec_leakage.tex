@@ -1,0 +1,117 @@
+\subsection{Spectral inversion of the deepest tier and symmetry leakage}
+\label{sec:leakage}
+
+Under the assumptions of Sec.~\ref{sec:method}, every deepest-tier block has the
+form $D_{\mathbf j} = -i\Lc_S - g_{\mathbf j}I$, where $g_{\mathbf j}$ is the sum of
+the decay rates of ADO $\mathbf j$. All blocks therefore share the eigenbasis of
+$H_S=U E U^\dagger$, and $D_{\mathbf j}^{-1}Y = U\big[(U^\dagger Y U)_{ab}/
+(-i(E_a-E_b)-g_{\mathbf j})\big]U^\dagger$ costs one diagonalisation of $H_S$
+in total and $\mathcal{O}(d^3)$ per ADO, instead of the $\mathcal{O}(d^6)$ setup
+of a dense block inverse. This spectral inverse is mathematically identical to the
+sparse inverse used elsewhere in this work; for the spinful double dot of
+Sec.~\ref{sec:validation} ($d=16$, $N_k=1$, $n=2$) the two reduced operators agree to $8\times10^{-16}$ on random
+vectors. Nevertheless, GMRES (without preconditioning) needed markedly more iterations with it: 526
+instead of 322 with restart length 100, and 254 instead of 194 without
+restarts (434 instead of 374 at $n=3$), at the same tolerance and with no loss of final accuracy
+[Fig.~\ref{fig:leakage}(c)]. Ordinary rounding cannot explain the difference:
+perturbing the sparse operator multiplicatively by relative errors up to
+$10^{-12}$ changes the restarted count by about 2\% at most.
+
+The cause is a symmetry of the hierarchy. Assigning each unknown
+$\langle a|\rho_{\mathbf j}|b\rangle$ the spin-resolved charge carried by its
+ket, its bra and the exponents of its ADO, the generator conserves charge.
+The right-hand side and hence the stationary
+solution lie in the neutral sector, which contains only 420 of the 4,352
+reduced unknowns for this model (2,740 of 35,072 at $n=3$). In the occupation
+basis this sector is a set of coordinates. Sparse products preserve its exact zeros, so
+floating-point Arnoldi with the sparse inverse never leaves it: its Krylov
+vectors are exactly zero outside the sector at every iteration. The spectral
+inverse applies dense basis changes and returns components of order
+$10^{-17}$ outside the sector. This is a rounding error of the operator,
+not of the orthogonalisation, and it breaks the invariance of the sector.
+GMRES amplifies these components [Fig.~\ref{fig:leakage}(a)]: their norm grows
+by a factor of about 1.9 per iteration, exceeds $10^{-12}$ after 22
+iterations and becomes of order one after about 60. From then on, part of every new
+Krylov direction lies outside the physical sector, and convergence slows.
+
+The amplification follows from the Arnoldi recurrence for the leakage
+vector $\ell_j=Qv_j$, where $Q$ projects onto the complement of the
+sector and $\Delta A$ is the deviation of the implemented operator from the
+exact one (Appendix~\ref{app:leakage}):
+\begin{equation}
+\ell_{j+1}=\frac{1}{h_{j+1,j}}\Big[QAQ\,\ell_j+Q\,\Delta A\,v_j-\sum_{i\le j}h_{ij}\ell_i\Big].
+\label{eq:leak}
+\end{equation}
+We recorded every term of Eq.~\eqref{eq:leak} during the iteration. The
+normalisation coefficients are not small ($h_{j+1,j}\ge0.8$, geometric mean
+2.8). The leakage grows instead because the orthogonalisation removes the
+in-sector directions already resolved by the Krylov space, but almost
+nothing outside the sector. The complementary component is therefore
+propagated with a gain $\|Qw_j\|/\|Qv_j\|\approx5.2$, while the in-sector
+component retains only $h_{j+1,j}\approx2.8$ [Fig.~\ref{fig:leakage}(b)].
+Because Eq.~\eqref{eq:leak} is linear in the injections $Q\,\Delta A\,v_j$,
+the leakage can be attributed to the step at which it was injected. At every
+iteration, the injections of the first ten steps account for all but a
+fraction $4\times10^{-4}$ of it. The amplification is thus repeated propagation
+through the complementary subspace of an initial rounding-level injection.
+A near-breakdown $h_{j+1,j}\ll\|A\|$ would amplify it further, but does not
+occur here. Restarting does not reset the leakage: the
+out-of-sector part of the residual is carried into the next cycle, and with
+restart length 30 the penalty persists (933 instead of 559 iterations). How much the
+leakage costs depends on whether the complementary spectrum adds anything
+GMRES must resolve. When only fermion parity is conserved (pairing and a transverse
+field), the complementary sector is the other parity sector, its
+eigenvalues all lie within 2.4\% (relative to the spectral radius) of those of the
+physical one, and the penalty is small (426 versus 480 iterations unrestarted, 683 versus 685
+with restarts of 100).
+
+The remedy follows from the same recurrence. If the implementation maps the sector
+into itself exactly, $Q\,\Delta A$ vanishes on the sector, nothing is injected, and in exact
+arithmetic GMRES reduces to GMRES on the restriction of the operator to the
+sector. Because the sector is invariant, this restriction has the same
+solution (Appendix~\ref{app:leakage}). We
+enforce this by zeroing, after each application of the spectral inverse, the
+output in every (ADO, sector) block whose input was exactly zero. The leakage
+is then exactly zero in floating point, and the iteration counts agree with those of the sparse
+inverse to within two iterations in every case tested, with and without
+restarts and with block-Jacobi preconditioning (Fig.~\ref{fig:leakage}).
+
+Neither the mechanism nor the remedy is new in numerical linear algebra.
+Finite-precision Krylov methods amplify rounding-level components in
+directions the process has not yet resolved; the classical example is the
+loss of orthogonality of the Lanczos vectors as Ritz values
+converge~\cite{Paige1980,MeurantStrakos2006}. Eckseler
+\emph{et al.}~\cite{Eckseler2025} recently showed that finite-precision Lanczos vectors escape the
+exact Krylov space or symmetry sector, with exponentially growing
+components that reorthogonalisation does not remove, and that working in the
+smallest symmetry sector avoids the problem. The analysis of inexact Krylov methods treats
+perturbed matrix--vector products in general~\cite{SimonciniSzyld2003,vandenEshofSleijpen2004},
+but assesses them through the attainable residual, not through invariant
+subspaces. Our observations are specific in two respects. First, the source
+is an exactly-equivalent operator implementation, while the floating-point
+orthogonalisation preserves the sector exactly because the sector is
+aligned with the coordinates. Second, the cost appears as additional GMRES iterations, not
+as lost accuracy. The practical lesson for HEOM solvers is that any
+operator evaluation that leaves the sparse occupation-basis representation,
+such as eigenbasis transforms, dense or low-rank factors, or tensor-network
+contractions, should preserve the charge sectors explicitly, by working
+sector by sector or by restoring their exact zeros. The restriction to the
+neutral sector, which Hou \emph{et al.}\ exploit by screening intrinsically zero ADO
+elements~\cite{Hou2015}, would in addition shrink the reduced system by a
+further order of magnitude in these models.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{symmetry_leakage.pdf}
+\caption{Symmetry leakage in unrestarted GMRES on the reduced system of the
+spinful double quantum dot ($N_k=1$, $n=2$). (a) Norm of the Arnoldi vectors
+outside the physical charge sector with the spectral inverse of the deepest
+tier, for the number-conserving model (420 of 4,352 unknowns in the sector)
+and with only fermion parity conserved (2,176 of 4,352). With the
+sector-sparse inverse and with the zero-preserving spectral inverse the
+leakage is exactly zero at every step. (b) The two factors of the per-step
+growth $\|\ell_{j+1}\|/\|\ell_j\|=(\|Qw_j\|/\|Qv_j\|)/h_{j+1,j}$ in the growth
+phase. (c) Residual of the exact operator for the three inverses. The
+zero-preserving spectral inverse (dotted) coincides with the sparse inverse.}
+\label{fig:leakage}
+\end{figure}

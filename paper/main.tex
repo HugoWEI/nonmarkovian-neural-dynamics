@@ -14,6 +14,8 @@
 
 \newcommand{\Lc}{\mathcal{L}}
 \newcommand{\tr}{\operatorname{Tr}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
 
 \title{\bfseries\Large Accelerating stationary hierarchical equations of motion\\[2pt]
 through matrix-free Schur-complement reduction}
@@ -21,7 +23,7 @@ through matrix-free Schur-complement reduction}
 \small Independent researcher, Paris, France\\
 \small \href{mailto:hugo.wei.pro@gmail.com}{\texttt{hugo.wei.pro@gmail.com}}\\
 \small \url{https://github.com/HugoWEI/nonmarkovian-neural-dynamics}}
-\date{November 2026}
+\date{December 2026}
 
 \begin{document}
 \maketitle
@@ -51,7 +53,18 @@ block-Jacobi preconditioner, which alone reduces the iteration count about
 fivefold, the advantage of the reduction falls to a factor of 1.0 to 1.5; in a
 reimplementation of the preconditioned normal-equation solver of Kaspar and
 Thoss's algorithm (not their original code), it reduces the iteration count by
-a factor of 2 to 5. The reduction is
+a factor of 2 to 5. Block Jacobi, however, leaves the physical tier
+unpreconditioned and fails to converge for a parity-only double quantum dot and
+a bosonic spin chain. We therefore eliminate the next tier approximately, with a
+Neumann series whose convergence we bound, and use the result, which is
+equivalent to an approximate second Schur complement followed by residual
+correction, as a two-level preconditioner. It converges in 6 to 15 GMRES
+iterations in every case tested, including those in which block Jacobi fails,
+and is 1.4 to 1.5 times faster than block Jacobi for the impurity model. We
+also show that a mathematically equivalent spectral inversion of the deepest
+tier raises GMRES iteration counts by up to two-thirds, because rounding errors
+leak the iteration out of the physical symmetry sector, and that restoring the
+sector's exact zeros removes the effect. The reduction is
 validated on a double quantum dot with a non-diagonal Hamiltonian and on
 steady-state currents in a biased two-lead geometry, including the exact
 Landauer limit, and shortens the complete correlated-quench simulations
@@ -124,6 +137,15 @@ Specifically:
   serial double quantum dot with interdot hopping, and in a two-lead transport
   geometry, where stationary currents are compared with full solves and, for
   $U = 0$, with the exact Landauer current (Sec.~\ref{sec:validation}).
+\item We eliminate the next tier approximately, bound the convergence of the
+  underlying Neumann approximation (Theorem~\ref{thm:neumann}), show that the
+  result is equivalent to an approximate second Schur complement with residual
+  correction, and use it as a two-level preconditioner that converges where
+  block Jacobi does not (Secs.~\ref{sec:twolevel} and~\ref{sec:bench-twolevel}).
+\item We identify a symmetry-leakage effect in Krylov solvers for the HEOM: an
+  operator implementation that is exact but does not preserve the zeros of the
+  physical charge sector increases the GMRES iteration count, and we explain the
+  mechanism through the Arnoldi recurrence (Sec.~\ref{sec:leakage}).
 \end{enumerate}
 As an application, we compute a low-temperature quench of the Anderson impurity
 model from correlated equilibrium, examine its numerical convergence, and
@@ -335,6 +357,9 @@ matrix--vector product. The reduction therefore lowers the cost of each
 iteration and the memory of the Krylov basis by up to the factor $R$, while
 the number of iterations depends on the spectrum of $S$ and is measured
 separately (Sec.~\ref{sec:iterative}).
+
+\input{sec_twolevel}
+\input{sec_leakage}
 
 \section{Benchmarks}\label{sec:bench}
 
@@ -639,7 +664,10 @@ code of Ref.~\cite{KasparThoss2021}. The reductions in vector length and in Kryl
 memory are independent of the preconditioner. The speed-ups reported in
 Table~\ref{tab:julia} are relative to the unpreconditioned default of
 HierarchicalEOM.jl; against a block-Jacobi-preconditioned full solve they
-would be smaller.
+would be smaller. Block Jacobi is, however, not robust: on other models it
+fails to converge (Sec.~\ref{sec:bench-twolevel}).
+
+\input{sec_bench_twolevel}
 
 \section{Validation beyond the impurity benchmark}\label{sec:validation}
 
@@ -883,7 +911,12 @@ effect we observe. For Krylov solvers, it shortens every vector, and with it
 the cost of orthogonalisation and the memory of the Krylov basis, by up to
 $R$, and lowers the iteration count moderately. It does not change the cost
 of a matrix--vector product. Its advantage is therefore largest when $K \gg n$
-and when the solver is unpreconditioned or direct.
+and when the solver is unpreconditioned or direct. The exact elimination is
+also the first step of a recursive construction whose second step is
+approximate. Eliminating the next tier exactly does not pay, because the
+elimination couples its ADOs to each other; eliminating it approximately, with
+the exact coarse solve on tiers $0,\dots,n-2$, gives the most robust and fastest
+preconditioner among those compared here.
 
 \paragraph{Relation to existing stationary solvers.}
 At stationarity, the closure of Refs.~\cite{Hou2015,KasparThoss2021} yields
@@ -902,7 +935,11 @@ HEOM-QUICK2~\cite{HEOMQUICK2} could likewise be applied to the reduced
 system; we have not benchmarked them, as we found no public implementation.
 Block-Jacobi preconditioning, which is inexpensive and available in any
 framework, is a larger single improvement for the impurity problems studied
-here than the reduction, and the two combine.
+here than the reduction, and the two combine. It is not a contraction,
+however, because the singular tier-0 block is left as the identity, and it fails
+on the parity-only and bosonic models of Sec.~\ref{sec:bench-twolevel}; the
+two-level preconditioner, which treats tier 0 inside an exact coarse solve, does
+not.
 
 \paragraph{Limitations.}
 The benchmarks cover single- and two-orbital impurity models with Lorentzian
@@ -912,16 +949,21 @@ spinless double dot at depth 5), where the matrix-free variant is preferable.
 Our Python setup of the reduction is not optimised and costs a significant
 fraction of a preconditioned solve. For the quench, the Padé error at the
 final parameters is estimated at depth 3, relying on the observed
-independence of the Padé differences from the depth.
+independence of the Padé differences from the depth. The two-level
+preconditioner was compared with block Jacobi on six models; its coarse
+factorisation dominates the setup when the system dimension is large
+($d = 16$), where it is nearly dense, and the a-priori bounds of
+Appendix~\ref{app:neumann} are sufficient conditions that become pessimistic at
+low temperature.
 
 \paragraph{Extensions.}
-After the first elimination, the new deepest tier acquires intra-tier
-couplings through $BD^{-1}C$, so a recursive elimination is no longer
-block-diagonal; exploiting this induced structure with approximate inverses
-or as a preconditioner is a natural next step. The conditioning of the
-trace-normalised reduced system and its dependence on temperature, bath decay
-rates and depth, and a systematic scaling analysis in $K$, $n$ and $d$, are
-left for future work.
+An a-priori bound on the Hermitian part of the fermionic self-energy, which
+would make the log-norm certificate of Appendix~\ref{app:neumann} analytic;
+inexact inner solves for deeper recursion; matrix-free coarse solves for large
+symmetry sectors; the restriction of the reduced system to the physical charge
+sector, which would shrink it by a further order of magnitude in the double-dot
+models~\cite{Hou2015}; and a systematic scaling analysis in $K$, $n$ and $d$
+are left for future work.
 
 \section{Conclusion}
 
@@ -934,7 +976,13 @@ and HierarchicalEOM.jl reproduce the full stationary hierarchy to residuals at
 rounding level, reduce LU fill-in by up to a factor of 25, and accelerate
 unpreconditioned GMRES by factors of 3.7 to 13.6 for systems of up to
 $3.9\times10^{6}$ unknowns. With block-Jacobi preconditioning, the additional
-gain from the reduction is smaller, a factor of up to 1.5 in our tests. The
+gain from the reduction is smaller, a factor of up to 1.5 in our tests. Block
+Jacobi is not robust, however; a two-level preconditioner that approximately
+eliminates the next tier converges in 6 to 15 iterations in every case tested,
+including those in which block Jacobi fails, and is the fastest of the methods
+compared. Implementations that leave the sparse occupation basis should
+preserve its charge sectors exactly, since rounding-level leakage out of them
+costs GMRES iterations. The
 reduction holds for non-diagonal Hamiltonians and in a biased two-lead
 geometry, where it reproduces stationary currents to machine precision. In
 the correlated quenches tested here (6\,ps propagations of the Anderson
@@ -957,12 +1005,25 @@ Python and Julia benchmark scripts, including those of
 Secs.~\ref{sec:accuracy}--\ref{sec:validation}
 (\path{benchmarks/heom_steady_state/revision_checks.py} and
 \path{bench_revision.jl}) and the depth-5 quench
-(\path{scripts/quench_depth5_nk7.py}), the raw results and the plotting script are
-available in the repository listed above, at the tag \texttt{v0.3.0-paper}.
+(\path{scripts/quench_depth5_nk7.py}), the two-level preconditioner
+(\path{src/nonmarkovian_neural_dynamics/two_level.py}), the controlled
+comparison of Sec.~\ref{sec:bench-twolevel} (\path{experiments/consolidated/}),
+the Julia--Python validation (\path{experiments/julia_validation/}), the
+symmetry-leakage diagnostics (\path{experiments/deepest_blocks/}), the raw results
+and the plotting scripts are available in the repository listed above, at the
+tag \texttt{v0.3.0-paper} for the results of
+Secs.~\ref{sec:bench}--\ref{sec:reference} except
+Sec.~\ref{sec:bench-twolevel}, and \pending{tag to be created} for the
+remainder.
 The exact Python environment of the cloud-VM runs is pinned in
 \path{benchmarks/heom_steady_state/requirements-cloudvm.lock.txt}, and the Julia
 environment, including its \path{Manifest.toml}, in
 \path{benchmarks/heom_steady_state/julia_env/}.\par}
+
+\appendix
+\input{app_neumann}
+\input{app_twolevel}
+\input{app_leakage}
 
 \begin{thebibliography}{99}
 \small
@@ -986,6 +1047,18 @@ environment, including its \path{Manifest.toml}, in
 \bibitem{HEOMQUICK2} D.~Zhang, L.~Ye, J.~Cao, Y.~Wang, R.-X.~Xu, X.~Zheng, and Y.~Yan, ``HEOM-QUICK2: A general-purpose simulator for fermionic many-body open quantum systems---An update,'' WIREs Comput.\ Mol.\ Sci.\ \textbf{14}, e1727 (2024).
 \bibitem{Vadimov2026} V.~Vadimov, ``On truncations of hierarchical equations of motion for finite-dimensional systems,'' arXiv:2604.22568.
 \bibitem{Lambert2023} N.~Lambert, T.~Raheja, S.~Cross, P.~Menczel, S.~Ahmed, A.~Pitchford, D.~Burgarth, and F.~Nori, ``QuTiP-BoFiN: A bosonic and fermionic numerical hierarchical-equations-of-motion library with applications in light-harvesting, quantum control, and single-molecule electronics,'' Phys.\ Rev.\ Research \textbf{5}, 013181 (2023).
+\bibitem{Paige1980} C.~C.~Paige, ``Accuracy and effectiveness of the Lanczos algorithm for the symmetric eigenproblem,'' Linear Algebra Appl.\ \textbf{34}, 235 (1980).
+\bibitem{Greenbaum1989} A.~Greenbaum, ``Behavior of slightly perturbed Lanczos and conjugate-gradient recurrences,'' Linear Algebra Appl.\ \textbf{113}, 7 (1989).
+\bibitem{MeurantStrakos2006} G.~Meurant and Z.~Strako\v{s}, ``The Lanczos and conjugate gradient algorithms in finite precision arithmetic,'' Acta Numer.\ \textbf{15}, 471 (2006).
+\bibitem{PaigeRozloznikStrakos2006} C.~C.~Paige, M.~Rozlo\v{z}n\'{\i}k, and Z.~Strako\v{s}, ``Modified Gram--Schmidt (MGS), least squares, and backward stability of MGS-GMRES,'' SIAM J.\ Matrix Anal.\ Appl.\ \textbf{28}, 264 (2006).
+\bibitem{SimonciniSzyld2003} V.~Simoncini and D.~B.~Szyld, ``Theory of inexact Krylov subspace methods and applications to scientific computing,'' SIAM J.\ Sci.\ Comput.\ \textbf{25}, 454 (2003).
+\bibitem{vandenEshofSleijpen2004} J.~van den Eshof and G.~L.~G.~Sleijpen, ``Inexact Krylov subspace methods for linear systems,'' SIAM J.\ Matrix Anal.\ Appl.\ \textbf{26}, 125 (2004).
+\bibitem{Stewart1973} G.~W.~Stewart, ``Error and perturbation bounds for subspaces associated with certain eigenvalue problems,'' SIAM Rev.\ \textbf{15}, 727 (1973).
+\bibitem{SimonovaTichy2022} D.~\v{S}imonov\'a and P.~Tich\'y, ``When does the Lanczos algorithm compute exactly?,'' Electron.\ Trans.\ Numer.\ Anal.\ \textbf{55}, 547 (2022).
+\bibitem{Eckseler2025} J.~Eckseler, M.~Pieper, and J.~Schnack, ``Escaping the Krylov space during finite-precision Lanczos,'' Phys.\ Rev.\ E \textbf{112}, 025306 (2025).
+\bibitem{Varga2000} R.~S.~Varga, \emph{Matrix Iterative Analysis}, 2nd ed., Springer Series in Computational Mathematics, Vol.~27 (Springer, Berlin, 2000).
+\bibitem{Ostrowski1961} A.~M.~Ostrowski, ``On some metrical properties of operator matrices and matrices partitioned into blocks,'' J.\ Math.\ Anal.\ Appl.\ \textbf{2}, 161 (1961).
+\bibitem{FeingoldVarga1962} D.~G.~Feingold and R.~S.~Varga, ``Block diagonally dominant matrices and generalizations of the Gerschgorin circle theorem,'' Pacific J.\ Math.\ \textbf{12}, 1241 (1962).
 \bibitem{Krylov2023} A.~Montoison and D.~Orban, ``Krylov.jl: A Julia basket of hand-picked Krylov methods,'' J.\ Open Source Softw.\ \textbf{8}, 5187 (2023).
 \end{thebibliography}
 
