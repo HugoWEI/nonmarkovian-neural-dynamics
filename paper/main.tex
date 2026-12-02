@@ -104,6 +104,30 @@ linear equations involving the entire hierarchy. The computational cost of this
 operation can become a substantial obstacle as the hierarchy grows, even when
 only a small number of physical observables are ultimately required.
 
+Several approaches have been developed to reduce the computational cost of
+HEOM. Optimised decompositions of bath correlation functions reduce the number of
+exponential terms required to achieve a given
+accuracy~\cite{HuXuYan2010,Xu2022,Dan2023}, while tensor-network representations
+aim to compress the hierarchy by exploiting its internal
+structure~\cite{Shi2018,Borrelli2019,Ke2022}. Other approaches reduce the number
+of auxiliary density operators retained in the hierarchy through
+importance-based truncation~\cite{Huang2023}, or approximate the solution using
+neural networks~\cite{Cao2025,Cao2026}. Hierarchy closure techniques, which
+approximate the influence of the discarded tiers on those retained, have also
+been investigated extensively~\cite{TanimuraWolynes1991,IshizakiTanimura2005,Vadimov2026}.
+
+Alongside these developments, several numerical methods have been proposed
+specifically for the stationary problem. Zhang \emph{et al.}~\cite{Zhang2017}
+introduced a self-consistent block-Jacobi iteration that updates the auxiliary
+density operators by setting their time derivatives to zero. Hou
+\emph{et al.}~\cite{Hou2015} proposed a hierarchy closure based on setting the
+time derivatives of the highest-tier auxiliary density operators to zero. Kaspar
+and Thoss~\cite{KasparThoss2021} subsequently combined this closure with a
+preconditioned conjugate-gradient method applied to the normal equations,
+demonstrating reductions in memory requirements, condition numbers and iteration
+counts. More recently, the HEOM-QUICK2 package~\cite{HEOMQUICK2} has incorporated
+stationary solvers based on iterative methods and hierarchy closure techniques.
+
 \section{Model and hierarchy}\label{sec:model}
 
 We consider a spinful single-level impurity,
