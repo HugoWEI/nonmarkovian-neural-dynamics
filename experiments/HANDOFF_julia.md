@@ -51,3 +51,13 @@ Commit `results/blocks_julia.jsonl` and any fixes, push to `experimental/spectra
   counts rise by 60% (unpreconditioned) to >100× (block-Jacobi).
 - Parity-only model: sectors of 64, spectral application faster than sector.
 If Julia disagrees with any of this, report it rather than "fixing" it.
+
+## 4. Status (2 Dec 2026)
+
+Done. `Pkg.test()` passes (31/31) on the laptop with Julia 1.13.4 and the pinned env; the
+untested port needed no correctness fix. Two performance fixes in `SpectralInverse` and an
+`itmax` keyword were added. The paired Julia/Python validation (which supersedes
+`bench_blocks.jl`, whose settings did not match `blocks_parity_precond.py`: left vs right
+preconditioning, trace row replaced vs added) is in `experiments/julia_validation/` and
+`results/2026-12-02-julia-validation.md`. The two-level preconditioner is not ported (assessment
+there, §5).
