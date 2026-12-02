@@ -27,7 +27,7 @@ CASE examples: anderson:5:4  parity:1:3  bosonic:0.1:5   (see common.build)."""
 import os
 for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_v, "1")
-import argparse, gc, json, multiprocessing as mp, time
+import argparse, gc, json, multiprocessing as mp, sys, time
 import numpy as np, scipy.sparse.linalg as spla
 from common import HERE, build, rc
 from nonmarkovian_neural_dynamics.two_level import (ReducedSystem, TwoLevelPreconditioner, block_jacobi,
@@ -89,15 +89,36 @@ METHODS = {"full GMRES + BJ": m_full_bj, "reduced GMRES + BJ(S)": m_red_bj,
            "R2 refine m=0": m_r2(0), "R2 refine m=1": m_r2(1), "R2 refine m=2": m_r2(2)}
 
 
-def _child(conn, fn, L, labels, d):
-    try:
-        gc.collect()
+LINUX = sys.platform.startswith("linux") and os.environ.get("BENCH_FORCE_SPAWN") != "1"
+
+
+def _mem_reset_and_base():
+    """Linux: reset the peak-RSS counter and return current RSS (MiB).  Elsewhere (Windows,
+    macOS): fresh spawned child, so return current RSS; the peak then also covers unpickling
+    the arguments, which happens before this call, so it is excluded only approximately."""
+    gc.collect()
+    if LINUX:
         import ctypes; ctypes.CDLL("libc.so.6").malloc_trim(0)
         with open("/proc/self/clear_refs", "w") as fh:
             fh.write("5")
-        base = rc._vm("VmRSS:")
-        info, y = fn(L, labels, d)
-        info["peak_MiB"] = rc._vm("VmHWM:") - base
+        return rc._vm("VmRSS:")
+    import psutil
+    return psutil.Process().memory_info().rss / 2**20
+
+
+def _mem_peak():
+    if LINUX:
+        return rc._vm("VmHWM:")
+    import psutil
+    mi = psutil.Process().memory_info()
+    return getattr(mi, "peak_wset", mi.rss) / 2**20      # Windows: peak working set
+
+
+def _child(conn, mname, L, labels, d):
+    try:
+        base = _mem_reset_and_base()
+        info, y = METHODS[mname](L, labels, d)
+        info["peak_MiB"] = _mem_peak() - base
         info["total_s"] = info["setup_s"] + info["solve_s"]
         info.update(rc.metrics(L, y, d))
         conn.send(("ok", info, y))
@@ -108,9 +129,9 @@ def _child(conn, fn, L, labels, d):
     conn.close()
 
 
-def run(fn, L, labels, d):
-    ctx = mp.get_context("fork"); a, b = ctx.Pipe(duplex=False)
-    p = ctx.Process(target=_child, args=(b, fn, L, labels, d)); p.start(); b.close()
+def run(mname, L, labels, d):
+    ctx = mp.get_context("fork" if LINUX else "spawn"); a, b = ctx.Pipe(duplex=False)
+    p = ctx.Process(target=_child, args=(b, mname, L, labels, d)); p.start(); b.close()
     res = ("timeout", None, None)
     if a.poll(TIMEOUT):
         try:
@@ -142,7 +163,7 @@ def main():
             for m in methods:
                 if m not in alive:
                     continue
-                st, info, y = run(METHODS[m], L, labels, d)
+                st, info, y = run(m, L, labels, d)
                 rec = dict(status=st, **(info or {}))
                 out["runs"][m].append(rec)
                 ok = st == "ok" and rec.get("converged")
