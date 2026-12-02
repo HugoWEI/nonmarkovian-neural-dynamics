@@ -1188,6 +1188,118 @@ significant in the overall computational cost. We therefore examine whether the
 benefits of the dimensional reduction persist when preconditioning is
 introduced.
 
+\subsection{Influence of conventional preconditioning}\label{sec:conv-precond}
+
+\paragraph{Preconditioning.} The convergence of GMRES depends on the properties
+of the linear operator. Rather than applying GMRES directly to the system
+\begin{equation}
+S_E x = e_x ,
+\end{equation}
+we can introduce an invertible operator $P$ that approximates $S_E^{-1}$ and
+solve the equivalent system
+\begin{equation}
+S_E P z = e_x, \qquad x = P z .
+\end{equation}
+This transformation is known as right preconditioning. Ideally, if
+$P = S_E^{-1}$, the preconditioned operator becomes the identity and GMRES
+converges in a single iteration. Constructing the exact inverse, however, would
+defeat the purpose of using an iterative solver. The objective of
+preconditioning is therefore to construct an approximation of the inverse that
+improves convergence while remaining sufficiently inexpensive to construct and
+apply.
+
+\paragraph{Block-Jacobi preconditioning.} The natural block structure of HEOM
+suggests approximating the inverse of the hierarchy generator by independently
+inverting the local block associated with each ADO. For the full hierarchy,
+these blocks are given by
+\begin{equation}
+D_{\mathbf n} = -iL_S - g_{\mathbf n} I_{d^2}.
+\end{equation}
+The invertibility argument established in Sec.~\ref{sec:invertibility} applies
+to these blocks for all nonzero tiers under assumptions (A2)--(A3). The
+zeroth-tier block, however, is given by
+\begin{equation}
+D_{\mathbf 0} = -iL_S ,
+\end{equation}
+which is singular because every operator commuting with $H_S$ belongs to its
+kernel.
+
+Following the preconditioning strategy of Kaspar and
+Thoss~\cite{KasparThoss2021}, we leave the zeroth tier unpreconditioned and
+define the full-hierarchy block-Jacobi preconditioner as
+\begin{equation}
+P_{\mathrm{BJ}}^{\mathrm{full}} =
+I_{d^2} \oplus
+\bigoplus_{\substack{\mathbf n \ne \mathbf 0 \\ |\mathbf n| \le N}} D_{\mathbf n}^{-1}.
+\end{equation}
+For the reduced hierarchy, we adopt the same approach, but use the diagonal ADO
+blocks of the reduced operator $S$. These blocks differ from those of the
+original generator in tier $N-1$, where the Schur-complement term modifies the
+local operators. The construction of this preconditioner requires the
+invertibility of the retained diagonal blocks other than the physical block.
+In both cases, the preconditioner neglects the couplings between distinct ADOs.
+
+\paragraph{Numerical results.} We compare GMRES applied to the full and reduced
+hierarchies, with and without block-Jacobi preconditioning. We additionally
+consider a reimplementation of the algorithm proposed by Kaspar and
+Thoss~\cite{KasparThoss2021}, based on conjugate gradients applied to the
+normal equations (CGNE). For a general linear system $Mx = b$, our
+implementation applies the conjugate gradient method to
+\begin{equation}
+M^\dagger M x = M^\dagger b ,
+\end{equation}
+in the CGLS formulation, which minimises $\|b - Mx\|_2$ over the successive
+Krylov subspaces of $M^\dagger M$.
+% NOTE(Claude): the author's draft had M M^\dagger w = b, x = M^\dagger w (Craig/CGNE form);
+% the code (revision_checks.py: cgls) implements CG on M^\dagger M x = M^\dagger b (CGLS).
+The comparison concerns our implementation of their algorithm rather than their
+original software, which uses a different representation of the hierarchy. The
+relative convergence tolerances used for GMRES and CGNE are $10^{-12}$ and
+$10^{-10}$, respectively.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+Solver & 40,272 unknowns & 87,824 unknowns & 207,216 unknowns \\
+\midrule
+Full GMRES & 1.22 s (195) & 6.18 s (249) & 14.2 s (248) \\
+Reduced GMRES & 0.45 s (173) & 0.56 s (134) & 2.87 s (189) \\
+Full GMRES + BJ & 0.30 s (52) & 0.71 s (48) & 1.97 s (49) \\
+Reduced GMRES + BJ & 0.29 s (46) & 0.48 s (33) & 1.43 s (46) \\
+Full CGNE + BJ & 2.19 s (1107) & 12.8 s (3023) & 40.0 s (2365) \\
+Reduced CGNE + BJ & 1.51 s (538) & 2.29 s (567) & 18.5 s (974) \\
+\bottomrule
+\end{tabular}
+\caption{Stationary-solution times and iteration counts (in parentheses) for the
+different iterative solvers (SciPy, cloud virtual machine, one BLAS thread;
+GMRES restarted every 100 iterations). All timings include the construction of
+the reduced representation and the preconditioner, where applicable. All GMRES
+solutions have $\|Ly\|_\infty \le 4\times10^{-13}$; the CGNE solutions have
+$\|Ly\|_\infty \le 2\times10^{-11}$.}
+\label{tab:conv-precond}
+\end{table}
+
+The introduction of block-Jacobi preconditioning substantially improves the
+convergence of GMRES, reducing the number of iterations required to solve the
+full hierarchy by approximately a factor of four to five. However, this also
+changes the computational benefits of the dimensional reduction.
+
+Without preconditioning, the dimensional reduction accelerates GMRES by factors
+of 2.7 to 11. Once block-Jacobi preconditioning is introduced, these gains
+decrease to factors of approximately 1.0 to 1.5. With fewer Krylov iterations,
+the savings in orthogonalisation become less significant relative to the cost
+of constructing the reduced representation and applying the preconditioner.
+
+The reimplementation of the Kaspar--Thoss algorithm also benefits from the
+elimination, with iteration counts decreasing by factors of 2.1 to 5.3. On the
+systems considered here, however, preconditioned GMRES converges in
+substantially fewer iterations.
+
+These results suggest that further improvements in the efficiency of stationary
+HEOM solvers cannot rely solely on reducing the dimension of the hierarchy. They
+also require exploiting its structure when constructing the preconditioner.
+
 \section{Model and hierarchy}\label{sec:model}
 
 We consider a spinful single-level impurity,
