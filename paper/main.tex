@@ -859,8 +859,7 @@ application of the reduced operator therefore has approximately the same cost
 as that of the original generator.
 For non-diagonal system Hamiltonians, the cost of applying the inverse can be
 reduced by exploiting the spectral structure of the local blocks, as discussed
-in Sec.~5.
-% TODO: replace "Sec.~5" by \ref once Section 5 is written
+in Sec.~\ref{sec:spectral}.
 
 The main computational advantage of the reduction arises instead from the
 construction and storage of the Krylov basis. GMRES constructs an orthonormal
@@ -1242,19 +1241,18 @@ In both cases, the preconditioner neglects the couplings between distinct ADOs.
 \paragraph{Numerical results.} We compare GMRES applied to the full and reduced
 hierarchies, with and without block-Jacobi preconditioning. We additionally
 consider a reimplementation of the algorithm proposed by Kaspar and
-Thoss~\cite{KasparThoss2021}, based on conjugate gradients applied to the
-normal equations (CGNE). For a general linear system $Mx = b$, our
-implementation applies the conjugate gradient method to
+Thoss~\cite{KasparThoss2021}, who solve the stationary equations with a
+preconditioned conjugate-gradient method applied to the normal equations. We
+implement this approach in the CGLS formulation: for a general linear system
+$Mx = b$, the conjugate gradient method is applied to
 \begin{equation}
 M^\dagger M x = M^\dagger b ,
 \end{equation}
-in the CGLS formulation, which minimises $\|b - Mx\|_2$ over the successive
-Krylov subspaces of $M^\dagger M$.
-% NOTE(Claude): the author's draft had M M^\dagger w = b, x = M^\dagger w (Craig/CGNE form);
-% the code (revision_checks.py: cgls) implements CG on M^\dagger M x = M^\dagger b (CGLS).
+which minimises $\|b - Mx\|_2$ over the successive Krylov subspaces of
+$M^\dagger M$, with the same block-Jacobi preconditioner as above.
 The comparison concerns our implementation of their algorithm rather than their
 original software, which uses a different representation of the hierarchy. The
-relative convergence tolerances used for GMRES and CGNE are $10^{-12}$ and
+relative convergence tolerances used for GMRES and CGLS are $10^{-12}$ and
 $10^{-10}$, respectively.
 
 \begin{table}[h]
@@ -1267,15 +1265,15 @@ Full GMRES & 1.22 s (195) & 6.18 s (249) & 14.2 s (248) \\
 Reduced GMRES & 0.45 s (173) & 0.56 s (134) & 2.87 s (189) \\
 Full GMRES + BJ & 0.30 s (52) & 0.71 s (48) & 1.97 s (49) \\
 Reduced GMRES + BJ & 0.29 s (46) & 0.48 s (33) & 1.43 s (46) \\
-Full CGNE + BJ & 2.19 s (1107) & 12.8 s (3023) & 40.0 s (2365) \\
-Reduced CGNE + BJ & 1.51 s (538) & 2.29 s (567) & 18.5 s (974) \\
+Full CGLS + BJ & 2.19 s (1107) & 12.8 s (3023) & 40.0 s (2365) \\
+Reduced CGLS + BJ & 1.51 s (538) & 2.29 s (567) & 18.5 s (974) \\
 \bottomrule
 \end{tabular}
 \caption{Stationary-solution times and iteration counts (in parentheses) for the
 different iterative solvers (SciPy, cloud virtual machine, one BLAS thread;
 GMRES restarted every 100 iterations). All timings include the construction of
 the reduced representation and the preconditioner, where applicable. All GMRES
-solutions have $\|Ly\|_\infty \le 4\times10^{-13}$; the CGNE solutions have
+solutions have $\|Ly\|_\infty \le 4\times10^{-13}$; the CGLS solutions have
 $\|Ly\|_\infty \le 2\times10^{-11}$.}
 \label{tab:conv-precond}
 \end{table}
@@ -1299,6 +1297,231 @@ substantially fewer iterations.
 These results suggest that further improvements in the efficiency of stationary
 HEOM solvers cannot rely solely on reducing the dimension of the hierarchy. They
 also require exploiting its structure when constructing the preconditioner.
+
+\section{Non-diagonal system Hamiltonians and symmetry preservation}\label{sec:nondiag}
+% TODO(author): section title is a placeholder
+
+\subsection{Spectral representation of the local inverse}\label{sec:spectral}
+
+In the Anderson impurity model considered in Sec.~\ref{sec:solvers}, the system
+Hamiltonian is diagonal in the occupation basis. Consequently, the local blocks
+$D_{\mathbf n}$ are themselves diagonal, and their inverses can be constructed
+and applied at negligible cost relative to the other operations involving the
+hierarchy.
+
+For a non-diagonal system Hamiltonian, explicitly constructing these inverses
+may become considerably more expensive. A more efficient approach consists of
+exploiting the spectral decomposition of $H_S$, already introduced in
+Sec.~\ref{sec:invertibility}. Since $H_S$ is Hermitian, it admits the
+decomposition
+\begin{equation}
+H_S = U E U^\dagger ,
+\end{equation}
+where $U$ is unitary and
+\begin{equation}
+E = \operatorname{diag}(E_1, \ldots, E_d).
+\end{equation}
+Consider the local linear system
+\begin{equation}
+D_{\mathbf n} \operatorname{vec}(X) = \operatorname{vec}(Y),
+\end{equation}
+or, equivalently,
+\begin{equation}
+-i[H_S, X] - g_{\mathbf n} X = Y .
+\end{equation}
+Expressing both operators in the eigenbasis of the system Hamiltonian,
+\begin{equation}
+\widetilde X = U^\dagger X U, \qquad \widetilde Y = U^\dagger Y U,
+\end{equation}
+we obtain
+\begin{equation}
+-i[E, \widetilde X] - g_{\mathbf n} \widetilde X = \widetilde Y .
+\end{equation}
+Since $E$ is diagonal, the matrix elements satisfy
+\begin{equation}
+\left[-i(E_a - E_b) - g_{\mathbf n}\right] \widetilde X_{ab} = \widetilde Y_{ab} .
+\end{equation}
+The solution is therefore given by
+\begin{equation}
+\widetilde X_{ab} = \frac{\widetilde Y_{ab}}{-i(E_a - E_b) - g_{\mathbf n}},
+\label{eq:spectral-inverse}
+\end{equation}
+followed by the transformation
+\begin{equation}
+X = U \widetilde X U^\dagger .
+\end{equation}
+The denominators are nonzero for every nonzero tier under the assumptions of
+Proposition~\ref{prop:invertibility}.
+
+Importantly, the eigenbasis is independent of the ADO index $\mathbf n$. Only
+the scalar shift $g_{\mathbf n}$ varies between local blocks. The
+eigendecomposition of the system Hamiltonian therefore needs to be computed
+only once for the entire hierarchy.
+
+\paragraph{Computational cost.} Explicitly inverting a general dense local
+block of dimension $d^2$ requires $\mathcal O(d^6)$ arithmetic operations.
+Storing the resulting inverse requires $\mathcal O(d^4)$ memory, and applying
+it to a vector requires $\mathcal O(d^4)$ arithmetic operations.
+
+In contrast, the spectral formulation requires a one-time eigendecomposition of
+cost $\mathcal O(d^3)$. The application of each local inverse then consists of
+matrix multiplications of dimension $d$, together with an elementwise division
+requiring $\mathcal O(d^2)$ operations. The cost of applying the inverse is
+thus reduced to $\mathcal O(d^3)$, with at most $\mathcal O(d^2)$ additional
+storage per local block if the inverse denominators are precomputed.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Operation & Explicit dense inverse & Spectral formulation \\
+\midrule
+Shared eigendecomposition & --- & $\mathcal O(d^3)$ \\
+Construction per ADO & $\mathcal O(d^6)$ & $\mathcal O(d^2)$ \\
+Application per ADO & $\mathcal O(d^4)$ & $\mathcal O(d^3)$ \\
+Storage per ADO & $\mathcal O(d^4)$ & $\mathcal O(d^2)$ \\
+\bottomrule
+\end{tabular}
+\caption{Cost of constructing, applying and storing the local inverses
+$D_{\mathbf n}^{-1}$.}
+\label{tab:spectral-cost}
+\end{table}
+
+These savings are particularly relevant for systems with larger Hilbert spaces,
+for which the dimension of each local block grows quadratically with $d$.
+
+Although the spectral formulation is algebraically equivalent to applying the
+explicit inverse, the two approaches can behave differently in finite-precision
+arithmetic. In particular, transformations between bases may introduce small
+numerical errors that violate the symmetries of the original equations. As we
+show in the following subsection, these errors can have a significant impact on
+the convergence of Krylov methods.
+
+\subsection{Symmetry preservation in finite precision}\label{sec:symmetry}
+
+\paragraph{Symmetry sectors.} Consider a system Hamiltonian that commutes with a
+conserved Hermitian observable $F$,
+\begin{equation}
+[H_S, F] = 0 .
+\end{equation}
+For example, in a particle-number-conserving fermionic system, $F$ may
+represent the total particle number or the particle number associated with a
+given spin. We choose a basis of the system Hilbert space in which $F$ is
+diagonal,
+\begin{equation}
+F|a\rangle = f_a |a\rangle .
+\end{equation}
+The corresponding operator space decomposes into sectors labelled by the
+differences $f_a - f_b$, since
+\begin{equation}
+[F, |a\rangle\langle b|] = (f_a - f_b)\, |a\rangle\langle b| .
+\end{equation}
+For the HEOM, the symmetry classification of an individual matrix element must
+additionally account for the bath correlation terms associated with its ADO.
+When the system--bath coupling respects the corresponding total symmetry, the
+hierarchy generator preserves these combined symmetry sectors.
+
+Let $\Pi$ denote the orthogonal projector onto the sector containing the
+physical stationary solution, and let
+\begin{equation}
+Q = I - \Pi
+\end{equation}
+denote the projector onto its orthogonal complement. Since the stationary
+operator preserves this sector and the right-hand side belongs to it,
+\begin{equation}
+Q S_E \Pi = 0, \qquad \Pi e_x = e_x .
+\end{equation}
+It follows that the unique solution of the reduced stationary equations belongs
+entirely to this sector.
+
+Furthermore, starting from an initial approximation $x_0$ satisfying
+$\Pi x_0 = x_0$, the initial residual also belongs to this sector. Since
+repeated applications of $S_E$ preserve it,
+\begin{equation}
+\mathcal K_m(S_E, r_0) \subseteq \operatorname{range}(\Pi)
+\end{equation}
+for every $m$. In exact arithmetic, GMRES therefore never leaves the symmetry
+sector containing the stationary solution.
+
+\paragraph{Symmetry leakage in finite precision.} In an occupation basis adapted
+to the symmetry, the projector $\Pi$ is diagonal, with entries equal to either
+zero or one. Consequently, sparse matrix--vector products preserve the zeros
+outside the symmetry sector, provided the corresponding matrix entries are
+exactly zero in the stored representation.
+
+The spectral formulation introduced in Sec.~\ref{sec:spectral} does not
+necessarily preserve these zeros. Although transformations to and from the
+eigenbasis of $H_S$ preserve the symmetry in exact arithmetic, rounding errors
+may introduce nonzero components in sectors that should remain identically
+zero. We refer to the appearance of such components as symmetry leakage.
+
+Although the magnitude of the injected components may initially be comparable
+to machine precision, their subsequent evolution depends on the action of the
+stationary operator outside the physical sector and on the Arnoldi
+orthogonalisation process.
+
+\paragraph{Propagation through the Arnoldi process.} Let $v_j$ denote the $j$-th
+Arnoldi vector, and define its leakage component as
+\begin{equation}
+\ell_j = Q v_j .
+\end{equation}
+In exact arithmetic, $\ell_j = 0$ for every $j$. To study the propagation of
+numerical errors, we write the computed matrix--vector product as
+\begin{equation}
+w_j = S_E v_j + \delta_j ,
+\end{equation}
+where $\delta_j$ represents the error introduced during the application of the
+reduced operator. The Arnoldi recurrence is given by
+\begin{equation}
+h_{j+1,j} v_{j+1} = w_j - \sum_{i=1}^{j} h_{ij} v_i ,
+\end{equation}
+where $h_{ij}$ are the entries of the upper Hessenberg matrix constructed during
+orthogonalisation. Applying $Q$ to both sides and using $Q S_E \Pi = 0$, we
+obtain, when neglecting additional rounding errors in the orthogonalisation
+itself,
+\begin{equation}
+h_{j+1,j}\, \ell_{j+1} = Q S_E Q\, \ell_j + Q\delta_j - \sum_{i=1}^{j} h_{ij}\, \ell_i .
+\end{equation}
+This recurrence identifies three contributions to the evolution of symmetry
+leakage: the propagation of existing components through the operator, the
+injection of new rounding errors, and the redistribution of existing components
+during orthogonalisation. In particular, the magnitude of the leakage satisfies
+\begin{equation}
+\|\ell_{j+1}\|_2 \le
+\frac{\|Q S_E Q\|_2 \|\ell_j\|_2 + \|Q\delta_j\|_2 + \sum_{i=1}^{j} |h_{ij}|\, \|\ell_i\|_2}
+     {h_{j+1,j}},
+\end{equation}
+provided $h_{j+1,j} > 0$.
+
+Thus, even when the error introduced by an individual matrix--vector product is
+small, its contribution to subsequent Arnoldi vectors need not remain small.
+The numerical Krylov space may progressively extend beyond the symmetry sector
+in which the stationary problem is defined.
+
+\paragraph{Symmetry-preserving spectral inversion.} Since the local inverse
+preserves each local symmetry sector in exact arithmetic, any sector that is
+identically zero in the input must also be identically zero in the output. We
+exploit this property by explicitly restoring these zeros after applying the
+spectral inverse.
+
+Let $X = D_{\mathbf n}^{-1} Y$, and let $Y^{(q)}$ and $X^{(q)}$ denote the
+components of these operators in a local symmetry sector labelled by $q$. In
+exact arithmetic,
+\begin{equation}
+Y^{(q)} = 0 \quad\Longrightarrow\quad X^{(q)} = 0 .
+\end{equation}
+After computing the spectral inverse in finite precision, we therefore set
+\begin{equation}
+X^{(q)} \leftarrow 0 \qquad \text{whenever } Y^{(q)} = 0 .
+\end{equation}
+Unlike threshold-based truncation, this procedure does not discard components
+on the basis of their numerical magnitude. It restores only those zeros
+required by the symmetry of the local inverse and therefore introduces no
+additional approximation in exact arithmetic.
+
+This modification allows us to retain the computational advantages of spectral
+inversion while preserving the symmetry structure of the original HEOM
+representation.
 
 \section{Model and hierarchy}\label{sec:model}
 
