@@ -1,0 +1,55 @@
+{
+ "env": {
+  "machine": "Linux-6.18.44-fc-v1045-x86_64-with-glibc2.39",
+  "processor": "x86_64",
+  "cores": 2,
+  "python": "3.13.18",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "qutip": "5.3.1",
+  "OPENBLAS_NUM_THREADS": "1",
+  "date": "2026-12-02"
+ },
+ "cases": [
+  {
+   "model": "parity-only",
+   "Nk": 2,
+   "depth": 2,
+   "unknowns": 77056,
+   "reduced": 6400,
+   "sectors": 4,
+   "max_sector": 64,
+   "inverse_density": 0.24964705757472827,
+   "spectral+zeros_setup_s": 0.016710502000023553,
+   "spectral+zeros_apply_ms": 2.7233150003667106,
+   "gmres[none,spectral+zeros]": {
+    "seconds": 4.251439683999706,
+    "iterations": 891,
+    "converged": true,
+    "res_inf": 2.7103176303486927e-13,
+    "res_rel": 6.502494775540322e-14,
+    "trace_err": 3.042318394110706e-14
+   },
+   "gmres[BJ(A),spectral+zeros]": {
+    "seconds": 37.09815797300007,
+    "iterations": 6969,
+    "converged": true,
+    "res_inf": 2.583833111630908e-13,
+    "res_rel": 6.199037751535496e-14,
+    "trace_err": 7.561149096753534e-14,
+    "rel_vec_err": 1.0906996383943465e-11,
+    "max_abs_diff": 1.1937252949495455e-12
+   },
+   "gmres[BJ(S),spectral+zeros]": {
+    "seconds": 6.118118066000079,
+    "iterations": 767,
+    "converged": true,
+    "res_inf": 1.007314188133788e-13,
+    "res_rel": 2.4167113006569355e-14,
+    "trace_err": 3.79285360004368e-15,
+    "rel_vec_err": 5.48096763497703e-12,
+    "max_abs_diff": 6.229613725646373e-13
+   }
+  }
+ ]
+}

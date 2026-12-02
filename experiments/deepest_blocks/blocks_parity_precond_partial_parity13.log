@@ -1,0 +1,54 @@
+number-conserving 1 2 none dense 1.31s it=323 res=4.2e-13
+number-conserving 1 2 none sector 0.47s it=322 res=4.0e-13
+number-conserving 1 2 none spectral 0.98s it=526 res=3.0e-13
+number-conserving 1 2 BJ(A) dense 1.11s it=77 res=1.2e-13
+number-conserving 1 2 BJ(A) sector 0.27s it=97 res=5.6e-14
+number-conserving 1 2 BJ(A) spectral 0.87s it=472 res=4.3e-14
+number-conserving 1 2 BJ(S) dense 0.99s it=51 res=1.2e-13
+number-conserving 1 2 BJ(S) sector 0.22s it=51 res=1.2e-13
+number-conserving 1 2 BJ(S) spectral 0.73s it=96 res=1.4e-13
+number-conserving 1 2 full+BJ 1.84s it=282
+number-conserving 2 2 none dense 2.64s it=382 res=1.9e-13
+number-conserving 2 2 none sector 0.71s it=382 res=1.9e-13
+number-conserving 2 2 none spectral 1.85s it=619 res=3.5e-13
+number-conserving 2 2 BJ(A) dense 2.18s it=79 res=1.4e-13
+number-conserving 2 2 BJ(A) sector 0.38s it=79 res=9.0e-14
+number-conserving 2 2 BJ(A) spectral 3.32s it=1088 res=1.8e-13
+number-conserving 2 2 BJ(S) dense 2.35s it=52 res=1.2e-13
+number-conserving 2 2 BJ(S) sector 0.50s it=52 res=1.2e-13
+number-conserving 2 2 BJ(S) spectral 2.06s it=123 res=6.1e-14
+number-conserving 2 2 full+BJ 8.38s it=358
+number-conserving 1 3 none dense 9.28s it=723 res=3.8e-13
+number-conserving 1 3 none sector 6.74s it=713 res=3.3e-13
+number-conserving 1 3 none spectral 6.86s it=750 res=2.7e-13
+number-conserving 1 3 BJ(A) dense 6.96s it=374 res=7.1e-14
+number-conserving 1 3 BJ(A) sector 3.58s it=365 res=8.0e-14
+number-conserving 1 3 BJ(A) spectral 216.72s it=20000 res=1.3e-13
+number-conserving 1 3 BJ(S) dense 9.78s it=295 res=5.8e-14
+number-conserving 1 3 BJ(S) sector 5.99s it=358 res=1.3e-14
+number-conserving 1 3 BJ(S) spectral 166.62s it=13773 res=1.1e-13
+number-conserving 1 3 full+BJ 20.72s it=371
+parity-only 1 2 none dense 2.89s it=683 res=2.9e-13
+parity-only 1 2 none sector 2.18s it=683 res=3.0e-13
+parity-only 1 2 none spectral 0.95s it=686 res=3.5e-13
+parity-only 1 2 BJ(A) dense 13.38s it=3485 res=1.3e-13
+parity-only 1 2 BJ(A) sector 14.40s it=3473 res=9.9e-14
+parity-only 1 2 BJ(A) spectral 26.57s it=13431 res=2.5e-13
+parity-only 1 2 BJ(S) dense 3.93s it=516 res=1.1e-13
+parity-only 1 2 BJ(S) sector 2.90s it=499 res=8.1e-14
+parity-only 1 2 BJ(S) spectral 3.66s it=1000 res=1.3e-13
+parity-only 1 2 full+BJ 197.81s it=20000
+parity-only 2 2 none dense 15.43s it=891 res=2.9e-13
+parity-only 2 2 none sector 13.25s it=891 res=2.7e-13
+parity-only 2 2 none spectral 3.18s it=897 res=2.8e-13
+parity-only 2 2 BJ(A) dense 113.91s it=6981 res=2.3e-13
+parity-only 2 2 BJ(A) sector 103.55s it=7200 res=2.0e-13
+parity-only 2 2 BJ(A) spectral 74.71s it=20000 res=1.8e-10
+parity-only 2 2 BJ(S) dense 18.14s it=772 res=9.2e-14
+parity-only 2 2 BJ(S) sector 16.78s it=778 res=9.6e-14
+parity-only 2 2 BJ(S) spectral 9.79s it=1469 res=1.6e-13
+parity-only 2 2 full+BJ 702.16s it=20000
+parity-only 1 3 none dense 36.84s it=906 res=2.4e-13
+parity-only 1 3 none sector 35.21s it=906 res=2.4e-13
+parity-only 1 3 none spectral 10.22s it=907 res=2.4e-13
+parity-only 1 3 BJ(A) dense 1044.53s it=20000 res=5.8e-07

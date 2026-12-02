@@ -79,7 +79,12 @@ def analyse(name, solver, d, ratio=None):
         rec["blockJacobi_spectral_radius"] = float(np.abs(ev).max())
     except Exception as e:  # noqa: BLE001
         rec["blockJacobi_spectral_radius"] = f"eigs failed: {e!r}"[:200]
-    # fill-in of an exact second elimination
+    # fill-in of an exact second elimination (skipped with --no-lu: memory)
+    if "--no-lu" in sys.argv:
+        rec["T_nnz"] = int(T.nnz); rec["T_blockdiag_nnz"] = int(T.nnz - Toff.nnz)
+        rec["tier_n1_share_of_reduced"] = len(rows) / S.shape[0]
+        print(json.dumps(rec), flush=True)
+        return rec
     t0 = time.perf_counter(); lu = spla.splu(T.tocsc()); rec["T_lu_s"] = time.perf_counter() - t0
     rec["T_nnz"] = int(T.nnz); rec["T_blockdiag_nnz"] = int(T.nnz - Toff.nnz); rec["T_lu_nnz"] = int(lu.L.nnz + lu.U.nnz)
     Sfull = rc.with_trace_row(S, d).tocsc(); lu2 = spla.splu(Sfull)

@@ -126,8 +126,8 @@ Not yet exploited in the solvers.
 
 Spinful double dot, all times end to end (setup included), SciPy GMRES(100), BJ = block
 Jacobi (SciPy left preconditioning), BJ(A): blocks of A only; BJ(S): blocks of the Schur
-complement. "spectral" here is **without** zero preservation (supplementary run with
-`spectral+zeros`: `blocks_parity_precond_spectralzeros.json`).
+complement. "spectral" here is **without** zero preservation (see the supplementary table below for
+`spectral+zeros`).
 
 | case | sectors | setup dense / sector / spectral | none: dense / sector / spectral | BJ(S): dense / sector / spectral | full + BJ |
 |---|---|---|---|---|---|
@@ -159,6 +159,26 @@ Observations:
   improvement; why it fails here is open (one hypothesis, untested: the coherent part L_S
   dominates the local blocks in this model).
 
+### Supplementary: spectral inverse with exact zeros restored, same benchmark — `blocks_parity_precond_*_spectralzeros.json`
+
+| case | none | BJ(A) | BJ(S) |
+|---|---|---|---|
+| number-cons., N_k=1, n=2 | 0.80 s / 322 | 0.42 s / 110 | 0.85 s / 51 |
+| number-cons., N_k=2, n=2 | 1.40 s / 382 | 0.46 s / 79 | 1.58 s / 52 |
+| number-cons., N_k=1, n=3 | 9.74 s / 724 | 5.38 s / 369 | 7.18 s / 295 |
+| parity-only, N_k=1, n=2 | **1.32 s** / 684 | 9.16 s / 3494 | **2.69 s** / 524 |
+| parity-only, N_k=2, n=2 | **4.25 s** / 891 | **37.1 s** / 6969 | **6.12 s** / 767 |
+
+Iteration counts now match dense/sector (up to the ±25 % SciPy left-preconditioning
+variation noted above), the 20,000-iteration failures disappear, and with large sectors
+(parity-only) spectral + zeros is the fastest variant, 2.7–3.1× faster than sector. With
+small sectors (number-conserving) sector stays faster.
+
+The last case, parity-only N_k = 1, n = 3 (178k unknowns), was stopped after its first
+block-Jacobi run took 1044 s and stalled (BJ(A), dense, residual 6e-7 after 20,000
+iterations); the partial console output is in `blocks_parity_precond_partial_parity13.log`
+(unpreconditioned: dense 36.8 s, sector 35.2 s, spectral 10.2 s, all 906–907 iterations).
+
 ## 5. Recursive elimination: structure of the induced couplings (point 5) — `recursive_structure.py/json`
 
 **Analytic.** After eliminating tier n, the block of S on tier n−1 is
@@ -181,9 +201,10 @@ fermions k = i ∪ {a}; containing both i and i' forces k = i ∪ i' with |i ∪
 | Anderson N_k=5, n=4, 0.3 | 24, 4 | 63 | 0.76 / 0.17 | **0.064** | 1.7M / 65k | 26M / 35M | 0.87 |
 | same four at T/Γ = 3 | | | 0.09–0.22 / 0.02–0.05 | **0.009–0.011** | | | |
 | spinful dd N_k=1, n=3 | 16, 3 | 28 | 0.72 / 0.10 | **0.086** | 4.5M / 0.43M | 32M / 41M | 0.88 |
-| spinful dd parity-only N_k=1, n=3 | | | see `recursive_structure_parity_only.json` | | | | |
+| spinful dd parity-only N_k=1, n=3 | 16, 3 | 28 | 0.67 / 0.10 | **0.067** | 52M / 3.9M | (not computed: memory) | 0.88 |
 
-(The number-conserving double-dot line was printed by the run but lost from the JSON
+(Parity-only: first two attempts killed by the 7 GB memory limit while other runs were
+active, LU factorisations then skipped, `--no-lu`. The number-conserving double-dot line was printed by the run but lost from the JSON
 because the run was cut off before the final write; values above are transcribed from the
 console output and saved in `recursive_structure_doubledot_transcribed.json`.)
 
@@ -206,4 +227,4 @@ Interpretation (no strategy chosen yet):
 * Use the reachable-subspace restriction in the solvers (prior art: Hou et al. 2015).
 * Why block Jacobi fails for the bosonic chain; why full-system BJ GMRES fails for
   parity-only (check with the validated right-preconditioned solver).
-* Supplementary `spectral+zeros` preconditioned runs (`blocks_parity_precond_spectralzeros.json`).
+* Parity-only N_k = 1, n = 3 preconditioned runs (stopped, see above).

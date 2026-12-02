@@ -1,0 +1,21 @@
+[
+ {
+  "case": "spinful double dot parity-only Nk=1 n=3",
+  "T_over_Gamma": 0.3,
+  "K": 16,
+  "depth": 3,
+  "tier_n1_ados": 120,
+  "predicted_pattern_equals_observed": true,
+  "missing_predicted": 0,
+  "unexpected": 0,
+  "degree_predicted": 28,
+  "degree_min": 28,
+  "degree_max": 28,
+  "blockJacobi_rowsum_max": 0.6703052964154178,
+  "blockJacobi_rowsum_median": 0.10170213444849699,
+  "blockJacobi_spectral_radius": 0.06670852094165614,
+  "T_nnz": 51984214,
+  "T_blockdiag_nnz": 3885818,
+  "tier_n1_share_of_reduced": 0.8759124087591241
+ }
+]
