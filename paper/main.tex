@@ -57,16 +57,18 @@ spectral inverse, preventing the amplification of rounding errors across
 symmetry sectors that can otherwise significantly slow Krylov convergence.
 
 Numerical experiments on fermionic and bosonic systems demonstrate speed-ups of
-up to two orders of magnitude for sparse direct solves, with relative errors in
-the reconstructed hierarchy of at most $6.2\times10^{-13}$ against full direct
-solves. Using GMRES without preconditioning, the matrix-free reduction
+up to two orders of magnitude relative to sparse direct solves of the full
+hierarchy, with relative errors in the reconstructed hierarchy of at most
+$6.2\times10^{-13}$ in the direct-solver comparisons. Using GMRES without preconditioning, the matrix-free reduction
 accelerates stationary-state calculations by factors of 3.7 to 13.6 on
 hierarchies containing up to $3.9\times10^{6}$ unknowns. For an Anderson
 impurity model with $663{,}184$ unknowns, two-level preconditioning reduces the
 iteration count from 39 to 6 and the total computation time by a factor of 1.5
 relative to block-Jacobi preconditioning of the reduced system. It also achieves
 convergence to a residual tolerance of $10^{-12}$ in systems where conventional
-block-Jacobi preconditioning fails.
+block-Jacobi preconditioning fails. The practical benefits of the reduction are
+further demonstrated in steady-state quantum transport and correlated-quench
+simulations.
 \end{abstract}
 
 \section{Introduction}
