@@ -2,13 +2,16 @@
 import json, statistics as st
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
-ORDER = ["parity_1_2", "bosonic_0.1_5", "bosonic_0.5_5", "anderson_5_4", "parity_1_3", "anderson_7_4"]
-files = sorted((HERE / "results").glob("*.json"), key=lambda p: ORDER.index(p.stem) if p.stem in ORDER else 99)
+import sys
+ORDER = ["parity_1_2", "parity_1_3", "bosonic_0.1_5", "bosonic_0.5_5", "anderson_5_4", "anderson_7_4"]
+key = lambda p: (next((i for i, o in enumerate(ORDER) if p.stem.startswith(o + "_") or p.stem == o), 99), p.stem)
+folder = HERE / "results" / (sys.argv[1] if len(sys.argv) > 1 else "")
+files = sorted(folder.glob("*.json"), key=key)
 med = lambda v: st.median(v) if v else None
 fmt = lambda x, p=3: "–" if x is None else (f"{x:.{p}g}" if isinstance(x, float) else str(x))
 for f in files:
     D = json.loads(f.read_text())
-    print(f"\n### {D['case']}  ({D['unknowns']:,} unknowns, depth {D['depth']}, d = {D['d']})\n")
+    print(f"\n### {D['case']} [{f.stem}]  ({D['unknowns']:,} unknowns, depth {D['depth']}, d = {D['d']})\n")
     print("| method | status | runs | total s | setup s | solve s | its | peak MiB | full res_inf | Δρ₀ vs ref | Δ all ADOs vs ref |")
     print("|---|---|---|---|---|---|---|---|---|---|---|")
     acc = D.get("accuracy_vs_reference", {})

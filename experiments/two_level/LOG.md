@@ -413,3 +413,11 @@ predicted by (iii)–(iv).
 * Julia port of the two-level preconditioner: not written. The Julia port of the spectral and
   sector inverses is still untested (no Julia downloads in the cloud; see
   `../HANDOFF_julia.md`).
+
+## 10. Superseded by the consolidated comparison (2 Dec 2026)
+
+`../../results/2026-12-02-recursive-elimination-consolidated.md` compares this preconditioner
+with the second-elimination study under identical settings. Two-level (m, m) is proven and
+measured (1e-15) to be the same operator as its block-factorisation preconditioner Pc_m;
+(0,0) with GMRES is the recommended default; section 3 timings above (4-core container) are
+superseded by the laptop tables there, which agree in iteration counts.
