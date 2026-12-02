@@ -99,7 +99,7 @@ Medians; "fail" = not converged in 5000 GMRES iterations.
 | bosonic λ=0.1 n=5 (32k) | fail (0.05), 184 s | fail (0.05), 75 s | 7 its, **37 s**, 1.5 GB | 7, **38 s**, 1.5 GB | 4, 98 / 98 s, 2.7 GB | 3, 175 / 180 s, 3.5 GB |
 | bosonic λ=0.5 n=5 (32k) | fail (0.23), 182 s | fail (0.23), 76 s | 15 its, **40 s**, 1.5 GB | 15, **41 s**, 1.5 GB | 8/9, 126 / 121 s, 2.9 GB | 6, 216 / 210 s, 3.8 GB |
 | Anderson N_k=5 n=4 (207k) | 40 its, 1.90 s, 203 MB | 38 its, 0.55 s, 138 MB | 6 its, **0.39 s**, 154 MB | 7, **0.37 s**, 152 MB | 4, 0.56 / 0.50 s, 232 MB | 3, 1.02 / 0.99 s, 472 MB |
-| Anderson N_k=7 n=4 (663k), run alone | 41 its, 5.8 s, 657 MB | 39 its, 1.71 s, 424 MB | 6 its, **1.18 s**, 467 MB | 7, **1.16 s**, 467 MB | 4, 1.71 / 1.62 s, 733 MB | 3, 3.75 / 3.65 s, 1.77 GB |
+| Anderson N_k=7 n=4 (663k), run alone | 41 its, 5.8 s, 657 MB | 39 its, 1.71 s, 424 MB | 6 its, **1.17 s**, 467 MB | 7, **1.17 s**, 467 MB | 4, 1.71 / 1.62 s, 733 MB | 3, 3.74 / 3.65 s, 1.77 GB |
 
 **Accuracy.** Every converged run reaches a full-hierarchy ‖Ly‖_∞ of 1.3×10⁻¹⁶–1.5×10⁻¹³ and
 agrees with the most accurate run of its case to ≤ 4.5×10⁻¹² in every ADO (≤ 7×10⁻¹³ for
