@@ -685,6 +685,64 @@ the stated assumptions, irrespective of whether the Hamiltonian is diagonal in
 the basis used to represent the hierarchy. Moreover, the inversion of $D$
 reduces to the independent inversion of its $d^2 \times d^2$ blocks.
 
+\subsection{Dimensional reduction}\label{sec:dimred}
+
+Let $\mathcal N_{\mathrm{full}}$ and $\mathcal N_{\mathrm{red}}$ denote the
+dimensions of the full and reduced stationary systems, respectively.
+Eliminating the deepest tier gives
+\begin{equation}
+\begin{aligned}
+\mathcal N_{\mathrm{full}} &= d^2 M(K,N), \\
+\mathcal N_{\mathrm{red}} &= d^2 M(K,N-1).
+\end{aligned}
+\end{equation}
+We define the dimensional reduction factor as
+\begin{equation}
+R(K,N) = \frac{\mathcal N_{\mathrm{full}}}{\mathcal N_{\mathrm{red}}}
+= \frac{M(K,N)}{M(K,N-1)} .
+\end{equation}
+
+\paragraph{Fermionic hierarchies.} Using the expression established in
+Sec.~\ref{sec:heom}, we obtain
+\begin{equation}
+R_{\mathrm F}(K,N) =
+\frac{\displaystyle\sum_{l=0}^{N} \binom{K}{l}}
+     {\displaystyle\sum_{l=0}^{N-1} \binom{K}{l}} .
+\end{equation}
+For fixed hierarchy depth $N$ and sufficiently large $K$, both sums are
+dominated by their highest-order terms. Consequently,
+\begin{equation}
+R_{\mathrm F}(K,N) \simeq
+\frac{\binom{K}{N}}{\binom{K}{N-1}} = \frac{K-N+1}{N}
+\sim \frac{K}{N},
+\qquad K \to \infty .
+\end{equation}
+
+\paragraph{Bosonic hierarchies.} In this case, the total number of ADOs admits
+a closed-form expression, yielding
+\begin{equation}
+R_{\mathrm B}(K,N) =
+\frac{\binom{K+N}{N}}{\binom{K+N-1}{N-1}}
+= 1 + \frac{K}{N} .
+\end{equation}
+Unlike the fermionic asymptotic expression, this identity holds for any
+$K \ge 1$ and $N \ge 1$.
+
+Both hierarchies therefore exhibit the same leading-order behaviour,
+\begin{equation}
+R(K,N) \sim \frac{K}{N}, \qquad K \to \infty ,
+\end{equation}
+at fixed depth $N$. The reduction is particularly beneficial when many bath
+exponents are required relative to the hierarchy depth, as can occur in
+low-temperature calculations.
+
+However, the dimensional reduction factor alone does not determine the
+computational speed-up. Although the reduced system contains fewer unknowns,
+the Schur-complement term $B D^{-1} C$ introduces new couplings between ADOs in
+tier $N-1$. The resulting computational cost therefore depends on how the
+reduced operator is represented and on the numerical method employed to solve
+the equations. We investigate these aspects in the following section.
+
 \section{Model and hierarchy}\label{sec:model}
 
 We consider a spinful single-level impurity,
