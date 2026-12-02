@@ -1602,10 +1602,10 @@ $8\times10^{-16}$ when applied to random vectors. Nevertheless, their behaviour
 within GMRES differs substantially.
 
 \begin{table}[h]
-\centering
+\centering\small
 \begin{tabular}{lrrrrr}
 \toprule
-Model & Depth & GMRES restart length & Explicit inverse & Spectral inverse & Increase \\
+Model & Depth & Restart & Explicit inverse & Spectral inverse & Increase \\
 \midrule
 Number conserving & 2 & None & 194 & 254 & 31\% \\
 Number conserving & 2 & 100 & 322 & 526 & 63\% \\
@@ -2340,6 +2340,191 @@ avoids the need to invert its local block independently. As we show in the
 following subsection, this modification alone can substantially improve
 convergence, even without including higher-order terms in the Neumann
 approximation.
+
+\subsection{Numerical performance and robustness}\label{sec:twolevel-numerics}
+
+Table~\ref{tab:twolevel-main} collects all results of this subsection. We
+compare the two-level preconditioner with conventional block Jacobi under
+identical numerical conditions. In addition to the Anderson impurity model, we
+consider two systems for which block-Jacobi-preconditioned GMRES exhibits
+convergence difficulties:
+\begin{itemize}
+\item the spinful double quantum dot introduced in Sec.~\ref{sec:leak-numerics},
+  with a pairing strength of 0.15\,meV and a transverse field of 0.1\,meV,
+  conserving only fermionic parity. The dots have on-site energies $-U/2$ and
+  interaction $U = 1$\,meV, interdot hopping $t = 0.2$\,meV and interdot
+  interaction $U_{12} = 0.5$\,meV; dot~1 is coupled to a left and dot~2 to a
+  right Lorentzian lead for each spin ($\Gamma = 0.1$\,meV, $W = 5$\,meV,
+  $T_{\mathrm{bath}} = 0.03$\,meV, $\mu_{L,R} = \pm0.05$\,meV), giving $d = 16$.
+  We use $N_{\mathrm P} = 1$ and hierarchy depths $N = 2$ and $N = 3$;
+\item a bosonic chain of four spins with nearest-neighbour $\sigma_z\sigma_z$
+  interactions of unit strength, local fields $0.7\,\sigma_x + 0.3\,\sigma_z$ on
+  every spin and an additional $0.25\,\sigma_z$ on the first, whose end spins
+  are coupled through $\sigma_z$ to Drude--Lorentz reservoirs (cut-off frequency
+  1, temperature 0.5, one Matsubara term each), so that $d = 16$, $K = 4$ and,
+  at depth $N = 5$, the hierarchy has $32{,}256$ unknowns. We consider two
+  values of the reorganisation energy, $\lambda = 0.1$ and $\lambda = 0.5$.
+\end{itemize}
+All local inversions preserve the symmetry structure of the hierarchy, as
+described in Sec.~\ref{sec:symmetry}. For the reduced systems, the convergence
+criterion is
+\begin{equation}
+\|e_x - S_E x\|_2 \le 10^{-12},
+\end{equation}
+with GMRES right-preconditioned, a restart length of 100 and a maximum of 5,000
+GMRES iterations; residual correction is limited to 200 steps. The
+corresponding residual of the full stationary equations is used for the
+unreduced systems. The reported computation times include the construction of
+the reduced representation and the preparation of the preconditioner, where
+applicable.
+
+All runs used SciPy with one BLAS thread on the local machine, with a fresh
+process for every run. Several cases were run concurrently, one process each;
+the methods of a given case were interleaved, so that comparisons within a case
+are controlled, and the largest Anderson case was repeated in isolation. Memory
+figures are incremental peak memory, that is, the increase of the resident set
+during the solve, with the generator already resident.
+
+\begin{table}[h]
+\centering\footnotesize
+\setlength{\tabcolsep}{1.6pt}
+\begin{tabular}{lrcccccc}
+\toprule
+& & \multicolumn{2}{c}{block Jacobi} & \multicolumn{3}{c}{two-level GMRES} & residual corr.\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-7}\cmidrule(lr){8-8}
+model & unknowns & full & reduced & $m = 0$ & $m = 1$ & $m = 2$ & $m = 0$\\
+\midrule
+parity dot, $N = 2$ & 35{,}072 & fails & 4.8 s (472) & \textbf{0.47 s} (10) & 1.25 s (5) & 3.3 s (4) & 0.47 s (10)\\
+parity dot, $N = 3$ & 178{,}432 & fails & fails & \textbf{9.1 s} (8) & 76 s (4) & 365 s (3) & 9.0 s (8)\\
+bosonic chain, $\lambda = 0.1$ & 32{,}256 & fails & fails & \textbf{37 s} (7) & 98 s (4) & 175 s (3) & 38 s (7)\\
+bosonic chain, $\lambda = 0.5$ & 32{,}256 & fails & fails & \textbf{40 s} (15) & 126 s (8) & 216 s (6) & 41 s (15)\\
+Anderson, $N_{\mathrm P}{=}5$, $N{=}4$ & 207{,}216 & 1.90 s (40) & 0.55 s (38) & \textbf{0.39 s} (6) & 0.56 s (4) & 1.02 s (3) & 0.37 s (7)\\
+Anderson, $N_{\mathrm P}{=}7$, $N{=}4$ & 663{,}184 & 5.8 s (41) & 1.71 s (39) & \textbf{1.17 s} (6) & 1.71 s (4) & 3.74 s (3) & 1.17 s (7)\\
+\midrule
+\multicolumn{2}{l}{incr.\ peak memory (Anderson, $663{,}184$)} & 657 MiB & 424 MiB & 467 MiB & 733 MiB & 1770 MiB & 467 MiB\\
+\multicolumn{2}{l}{incr.\ peak memory (parity dot, $N = 3$)} & 1.5 GiB & 2.2 GiB & 1.9 GiB & 4.7 GiB & 7.0 GiB & 1.9 GiB\\
+\bottomrule
+\end{tabular}
+\caption{Block-Jacobi and two-level preconditioning on the local machine (SciPy,
+one BLAS thread; medians of three runs, one run for failures and for the
+order-2 methods at $178{,}432$ unknowns). Times include the reduction and the
+preconditioner set-up; GMRES iterations or residual-correction steps in
+parentheses. The same Neumann order $m$ is used to construct the coarse operator
+$M_m$ and to apply $\mathcal P_m$. ``Fails'': no convergence within 5,000
+iterations; the final full-hierarchy residuals $\|Ly\|_\infty$ of these runs
+are $2\times10^{-6}$ to $5\times10^{-6}$ for the parity dot and 0.05 to 0.23 for
+the bosonic chain. Residual correction of orders $m = 1, 2$ (not shown) costs
+the same as two-level GMRES of the same order to within 8\% and needs at most
+one more step. Every converged run reaches $\|Ly\|_\infty \le 1.5\times10^{-13}$,
+and all converged solutions of a model agree to $4.5\times10^{-12}$ in every ADO.}
+\label{tab:twolevel-main}
+\end{table}
+
+\subsubsection{Comparison with block-Jacobi preconditioning}\label{sec:twolevel-vs-bj}
+
+The block-Jacobi columns and the two-level column with $m = 0$ of
+Table~\ref{tab:twolevel-main} give the comparison. For the Anderson impurity
+model, the two-level preconditioner reduces the number of GMRES iterations by
+more than a factor of six relative to block Jacobi applied to the reduced
+system. The corresponding acceleration in total computation time is more
+modest, 1.4 and 1.5, reflecting the additional cost of constructing and
+factorising the coarse operator, which also raises the incremental peak memory
+by 10--12\%.
+
+The difference becomes more pronounced for the other physical models. For the
+parity-conserving double dot at hierarchy depth $N = 2$, the two-level
+preconditioner reduces the iteration count from 472 to 10 and accelerates the
+stationary calculation by approximately a factor of ten. At hierarchy depth
+$N = 3$, conventional block Jacobi fails to converge within the prescribed
+iteration limit, both on the full and on the reduced hierarchy, stalling at
+full-hierarchy residuals of a few times $10^{-6}$. The two-level preconditioner
+reaches the required tolerance in eight iterations. A similar behaviour is
+observed for the bosonic chain, for which the two-level preconditioner
+converges in seven and fifteen iterations for the two coupling strengths
+considered, while conventional block Jacobi fails in both cases, with final
+residuals between 0.05 and 0.23.
+
+For all converged calculations, the residual of the reconstructed full
+hierarchy satisfies
+\begin{equation}
+\|L y\|_\infty \le 1.5\times10^{-13} .
+\end{equation}
+Thus, in the systems considered here, the principal advantage of the two-level
+preconditioner is not merely its ability to accelerate calculations that
+already converge with conventional methods, but also its ability to achieve
+convergence where block Jacobi does not. These are empirical observations for
+the tested models; we do not claim that the two-level preconditioner converges
+for every hierarchy.
+
+\subsubsection{Influence of the Neumann order}\label{sec:twolevel-order}
+
+The convergence bounds established in Sec.~\ref{sec:neumann-bounds} suggest
+that increasing the Neumann order improves the approximation of $T^{-1}$ when
+the corresponding contraction condition is satisfied. However, a more accurate
+approximation does not necessarily lead to a more efficient stationary solver.
+The two-level columns $m = 0, 1, 2$ of Table~\ref{tab:twolevel-main} quantify
+this trade-off.
+
+Increasing the Neumann order systematically reduces the number of GMRES
+iterations in these experiments. Nevertheless, the total computation time
+increases in every case. This can be understood from the structure of the
+coarse operator,
+\begin{equation}
+M_m = S_{zz} - S_{zv} P_m S_{vz} .
+\end{equation}
+At order zero, $P_0$ is block diagonal. Higher-order approximations incorporate
+progressively longer paths between ADOs within tier $N-1$. As a result,
+additional couplings can appear in the coarse operator, increasing the cost of
+its construction and factorisation. The cost of applying the preconditioner
+also increases, since each application of $P_m$ requires additional
+matrix--vector products.
+
+The effect is particularly pronounced for the parity-conserving double dot at
+hierarchy depth $N = 3$. Increasing the Neumann order from zero to two reduces
+the iteration count from eight to three, but increases the computation time
+from 9.1 to 365 seconds and the incremental peak memory from 1.9 to 7.0\,GiB.
+For the systems considered here, the order-zero approximation provides the
+best compromise between convergence and computational cost. We therefore adopt
+$m = 0$ as the default configuration of the two-level solver; this is an
+empirical choice for the tested systems rather than a general optimality
+result.
+
+\subsubsection{Approximate elimination and residual correction}\label{sec:twolevel-rc}
+
+As discussed in Sec.~\ref{sec:twolevel-construction}, the approximate second
+elimination can also be interpreted as the first iteration of a stationary
+residual-correction method. When used alone, the approximate elimination
+introduces relative errors in physical observables ranging from $10^{-7}$ to
+$10^{-3}$ in the reported tests, and an error of up to 22\% in a lead current
+at Neumann order zero (Appendix~\ref{app:twolevel}). These discrepancies
+illustrate why the approximation should be used as a preconditioner rather than
+as a replacement for the exact reduced equations.
+
+The last column of Table~\ref{tab:twolevel-main} compares GMRES with the
+residual-correction method using the same two-level preconditioner at order
+zero. The two approaches exhibit comparable computation times for these
+benchmarks, and GMRES never requires more iterations than residual correction.
+In an additional configuration in which the contraction of residual correction
+is slower, the bosonic chain with $\lambda = 0.5$ at depth $N = 3$, GMRES requires
+16 iterations compared with 25 residual-correction steps.
+
+We therefore retain GMRES as the default outer solver, while residual
+correction provides a simpler alternative that does not require the
+construction of a Krylov basis. The residual-correction form also provides an
+inexpensive a posteriori error estimate for the approximate second elimination:
+the size of the first correction step matched the actual relative error to
+within 5\% in all 20 configurations tested (Appendix~\ref{app:twolevel}).
+Finally, the equivalence of the two formulations was checked numerically: an
+independent dense implementation of $\mathcal P_m$ agrees with the two-level
+preconditioner to $8\times10^{-16}$--$2.6\times10^{-14}$ on random vectors for
+$m = 0, 1, 2$ on four models, and the predicted spectral radius
+$\rho((I + K_m)J^{m+1})$ matches the measured $\rho(I - \mathcal P_m S_E)$ to 12
+to 14 digits.
+
+The resulting method combines an exact elimination of the deepest tier, an
+approximate elimination of the penultimate tier used exclusively for
+preconditioning, and an iterative solution of the exact reduced stationary
+equations.
 
 \section{Model and hierarchy}\label{sec:model}
 
