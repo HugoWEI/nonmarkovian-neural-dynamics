@@ -187,6 +187,87 @@ the practical benefits of the reduction in steady-state quantum transport and
 simulations of quantum dynamics starting from correlated system--bath
 equilibrium.
 
+\section{Mathematical formulation of HEOM}\label{sec:formulation}
+
+\subsection{Open quantum systems}\label{sec:oqs}
+
+Consider a quantum system $S$ coupled to an environment $B$. The Hilbert space
+of the composite system is
+\begin{equation}
+\mathcal{H} = \mathcal{H}_S \otimes \mathcal{H}_B ,
+\end{equation}
+where $\mathcal{H}_S$ is assumed to be finite-dimensional, with
+$d = \dim\mathcal{H}_S$. The total Hamiltonian is written as
+\begin{equation}
+H_{\mathrm{tot}} = H_S + H_B + H_{SB},
+\end{equation}
+where $H_S$ and $H_B$ describe the isolated system and environment,
+respectively, and $H_{SB}$ describes their interaction. Tensor products with
+identity operators are omitted for clarity.
+
+The density operator of the composite system, $\rho_{\mathrm{tot}}(t)$, evolves
+according to the von Neumann equation
+\begin{equation}
+\frac{\mathrm{d}\rho_{\mathrm{tot}}}{\mathrm{d}t}
+= -\frac{i}{\hbar}\,[H_{\mathrm{tot}}, \rho_{\mathrm{tot}}].
+\end{equation}
+In open quantum system calculations, we are generally interested in observables
+associated with the system alone. Its state is described by the reduced density
+matrix
+\begin{equation}
+\rho_S(t) = \operatorname{Tr}_B\!\left[\rho_{\mathrm{tot}}(t)\right],
+\end{equation}
+where $\operatorname{Tr}_B$ denotes the partial trace over the environment.
+
+Although this operation eliminates the environmental degrees of freedom from
+the description of the system, the evolution of $\rho_S(t)$ generally depends
+on correlations between the system and its environment. Consequently, its
+dynamics cannot, in general, be determined from its instantaneous state alone
+without further information about the environment or the preceding evolution.
+
+\subsection{Bath correlation functions}\label{sec:bcf}
+
+We consider system--bath interactions of the form
+\begin{equation}
+H_{SB} = \sum_\alpha S_\alpha \otimes B_\alpha ,
+\end{equation}
+where $S_\alpha$ and $B_\alpha$ are operators acting on the system and
+environment, respectively.
+
+For a stationary Gaussian environment with linear coupling to the bath degrees
+of freedom, the environmental influence is characterised by its two-point
+correlation functions,
+\begin{equation}
+C_{\alpha\beta}(t) =
+\operatorname{Tr}_B\!\left[B_\alpha(t)\, B_\beta(0)\, \rho_B\right],
+\end{equation}
+where $\rho_B$ is the reference stationary bath state and
+\begin{equation}
+B_\alpha(t) = e^{iH_B t/\hbar}\, B_\alpha\, e^{-iH_B t/\hbar}.
+\end{equation}
+The HEOM formalism represents these correlation functions through sums of
+decaying exponentials,
+\begin{equation}
+C_{\alpha\beta}(t) \approx
+\sum_{k=1}^{K_{\alpha\beta}} \eta_{\alpha\beta,k}\, e^{-\gamma_{\alpha\beta,k} t},
+\label{eq:expansion}
+\end{equation}
+where $\eta_{\alpha\beta,k}$ are generally complex coefficients and
+$\gamma_{\alpha\beta,k}$ are complex decay rates satisfying
+\begin{equation}
+\operatorname{Re}\gamma_{\alpha\beta,k} > 0 .
+\end{equation}
+For convenience, we collect the exponential terms entering the hierarchy under
+a common index $k = 1, \ldots, K$, with associated coefficients $\eta_k$ and
+decay rates $\gamma_k$.
+
+The number of exponential terms required to accurately represent the bath
+correlation functions depends on the physical properties of the environment and
+the decomposition employed. In particular, accurately describing slowly
+decaying correlations at low temperatures can require a large number of terms.
+As we shall see, this number directly determines the size of the hierarchy and
+therefore has important consequences for the computational cost of HEOM.
+
 \section{Model and hierarchy}\label{sec:model}
 
 We consider a spinful single-level impurity,
