@@ -1245,7 +1245,7 @@ repeats in sequence. The maximum of the reduced runs is always the first timed
 repeat, which is slower than the median by an almost constant 0.9--3.6\,s
 (1.5--1.9\,s in most cases). We attribute this to compilation of code paths
 that the small warm-up model does not exercise, but we have not verified this;
-the medians exclude it. Peak memory: absolute
+the medians are less affected by this first-repeat overhead. Peak memory: absolute
 peak resident set of the process, including the generator and the
 HierarchicalEOM.jl data structures. Accuracy: $r_{\mathrm{abs}}$ between
 $1.4\times10^{-13}$ and $2.8\times10^{-13}$, $r_{\mathrm{rel}}$ between
