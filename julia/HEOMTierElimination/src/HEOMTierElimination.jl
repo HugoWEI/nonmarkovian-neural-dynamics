@@ -139,7 +139,8 @@ function SpectralInverse(D::SparseMatrixCSC, H::AbstractMatrix; preserve_zeros::
     g = vec(-sum(dg .- diag(Ls), dims = 1) ./ blk)
     if check
         model = kron(sparse(LinearAlgebra.I, nado, nado), sparse(Ls)) - spdiagm(0 => repeat(g, inner = blk))
-        err = maximum(abs, D - model; init = 0.0)
+        err = maximum(abs, nonzeros(D - model); init = 0.0)    # stored entries only (a generic
+                                                                 # maximum visits all n^2 entries)
         err <= tol * max(1, maximum(abs, nonzeros(D))) ||
             error("deepest-tier block is not L_S - g_j I (max deviation $err): use the sector inverse")
     end
