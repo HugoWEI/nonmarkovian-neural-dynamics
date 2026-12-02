@@ -58,8 +58,14 @@ def _block_inverse(M, blk, identity_first=False):
 class ReducedSystem:
     """Exact single-tier reduction S of a HEOM generator L (trace condition in row 0)."""
 
-    def __init__(self, L, labels, d):
+    def __init__(self, L, labels, d, trace_mode="replace"):
+        """trace_mode: "replace" puts the trace functional in place of row 0 (two-level
+        investigation); "add" adds it to row 0, E = e0 tau^T (second-elimination
+        investigation, as HEOMTierElimination.jl).  Both have the same exact solution."""
         t0 = time.perf_counter()
+        if trace_mode not in ("replace", "add"):
+            raise ValueError(trace_mode)
+        self.trace_mode = trace_mode
         self.d = d; self.blk = blk = d * d; self.L = L = sp.csr_matrix(L)
         self.n, self.keep, self.last, self.iz, self.iu = _split_tiers(labels, blk)
         self.A = L[self.keep][:, self.keep].tocsr()
@@ -67,8 +73,15 @@ class ReducedSystem:
         self.C = L[self.last][:, self.keep].tocsr()
         self.Dinv = SectorBlockInverse(L[self.last][:, self.last], blk).M
         self.tr = np.array([i * d + i for i in range(d)])
-        A0 = self.A.tolil(); A0[0, :] = 0; A0[0, self.tr] = 1.0; self.A0 = A0.tocsr()   # trace row
-        B0 = self.B.tolil(); B0[0, :] = 0; self.B0 = B0.tocsr()
+        A0 = self.A.tolil()
+        if trace_mode == "replace":
+            A0[0, :] = 0; A0[0, self.tr] = 1.0
+            B0 = self.B.tolil(); B0[0, :] = 0; self.B0 = B0.tocsr()
+        else:
+            for i in self.tr:
+                A0[0, i] = A0[0, i] + 1.0
+            self.B0 = self.B
+        self.A0 = A0.tocsr()
         self.size = self.A.shape[0]
         self.setup_s = time.perf_counter() - t0
 
@@ -143,6 +156,23 @@ class TwoLevelPreconditioner:
 
     def op(self):
         return spla.LinearOperator((self.R.size,) * 2, matvec=self.apply, dtype=complex)
+
+
+def residual_correction(Aop, b, P, rtol=1e-12, atol=1e-14, maxiter=200):
+    """Stationary residual correction x <- x + P (b - A x), started from x = P b.
+
+    With P the two-level preconditioner of orders (m, m) this is the "approximate second
+    elimination + refinement" of the second-elimination investigation: x_1 = P b is the
+    approximate second elimination itself.  Stops on the same criterion as gmres_right,
+    ||b - A x||_2 <= max(rtol ||b||_2, atol).  Returns x, steps, info (0 = converged), history."""
+    Pf = P if callable(P) else (lambda v: P @ v)
+    tol = max(rtol * np.linalg.norm(b), atol)
+    x = Pf(b); r = b - Aop @ x; hist = [float(np.linalg.norm(r))]; k = 1
+    while hist[-1] > tol and k < maxiter:
+        x = x + Pf(r); r = b - Aop @ x; hist.append(float(np.linalg.norm(r))); k += 1
+        if not np.isfinite(hist[-1]) or hist[-1] > 1e6 * hist[0]:
+            break
+    return x, k, int(hist[-1] > tol), hist
 
 
 def block_jacobi(M, blk):
