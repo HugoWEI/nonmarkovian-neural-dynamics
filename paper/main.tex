@@ -2587,9 +2587,9 @@ result.
 As discussed in Sec.~\ref{sec:twolevel-construction}, the approximate second
 elimination can also be interpreted as the first iteration of a stationary
 residual-correction method. When used alone, the approximate elimination
-introduces relative errors in physical observables ranging from $10^{-7}$ to
-$10^{-3}$ in the reported tests, and an error of up to 22\% in a lead current
-at Neumann order zero (Appendix~\ref{app:twolevel}). These discrepancies
+introduces relative errors in physical observables ranging from $10^{-8}$ to
+$10^{-1}$ in the reported tests, with up to 9\% in the double occupancy and up
+to 22\% in a lead current at Neumann order zero (Appendix~\ref{app:twolevel}). These discrepancies
 illustrate why the approximation should be used as a preconditioner rather than
 as a replacement for the exact reduced equations.
 
@@ -2606,7 +2606,7 @@ correction provides a simpler alternative that does not require the
 construction of a Krylov basis. The residual-correction form also provides an
 inexpensive a posteriori error estimate for the approximate second elimination:
 the size of the first correction step matched the actual relative error to
-within 5.2\% in all 20 configurations tested (Appendix~\ref{app:twolevel}).
+within 5.3\% in all 21 runs tested (Appendix~\ref{app:twolevel}).
 The equivalence of the two formulations was also checked numerically. An
 independent dense implementation of $\mathcal P_m$ agrees with the two-level
 preconditioner to $8\times10^{-16}$--$2.6\times10^{-14}$ on random vectors for
@@ -3406,7 +3406,9 @@ Secs.~\ref{sec:solvers} and~\ref{sec:applications}
 (\path{scripts/quench_depth5_nk7.py}); the symmetry-leakage diagnostics
 (\path{experiments/deepest_blocks/}); the 52-case Neumann-bound comparison
 (\path{experiments/neumann_bounds/}); the controlled two-level benchmark
-(\path{experiments/consolidated/}); the Julia--Python validation
+(\path{experiments/consolidated/}); the checks of the approximate second
+elimination in Appendix~\ref{app:twolevel}
+(\path{experiments/second_elimination/}); the Julia--Python validation
 (\path{experiments/julia_validation/}); and the HEOM-QUICK2 comparison with its
 build and run scripts (\path{experiments/heom_quick2_comparison/}). The version
 used for this paper is tagged \texttt{v0.4.0-paper}. The exact Python
