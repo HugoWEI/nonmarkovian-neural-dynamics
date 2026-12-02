@@ -168,12 +168,13 @@ function LinearAlgebra.mul!(y::AbstractVector, S::SpectralInverse, x::AbstractVe
     active = falses(max(S.nsec, 1))
     for k in 1:S.nado
         r = ((k - 1) * blk + 1):(k * blk)
-        xk = reshape(view(x, r), d, d)
-        mul!(S.Y, xk, S.U); mul!(S.X, S.U', S.Y)              # U' X U
+        # copy the ADO into a dense buffer: mul! on a reshaped view of a vector falls back to
+        # the generic (non-BLAS) matrix product, 2-7x slower for d = 16
+        copyto!(S.X, view(x, r))
+        mul!(S.Y, S.X, S.U); mul!(S.X, S.U', S.Y)              # U' X U
         S.X .*= view(S.invlam, :, :, k)
         mul!(S.Y, S.U, S.X); mul!(S.X, S.Y, S.U')              # U X~ U'
-        yk = reshape(view(y, r), d, d)
-        yk .= S.X
+        copyto!(view(y, r), S.X)
         if S.nsec > 0
             fill!(active, false)
             @inbounds for i in 1:blk
