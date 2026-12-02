@@ -372,6 +372,79 @@ unknowns in the unrestricted representation of the truncated hierarchy is
 \mathcal{N} = d^2 M(K,N).
 \end{equation}
 
+\subsection{Liouville-space representation}\label{sec:liouville}
+
+Each auxiliary density operator belongs to the space of linear operators acting
+on $\mathcal{H}_S$. Since $\dim\mathcal{H}_S = d$, this operator space, referred
+to as Liouville space, has dimension $d^2$ and is equipped with the
+Hilbert--Schmidt inner product
+\begin{equation}
+\langle X, Y\rangle_{\mathrm{HS}} = \operatorname{Tr}(X^\dagger Y).
+\end{equation}
+By stacking the columns of an operator $X$, we define the vectorisation map
+\begin{equation}
+\operatorname{vec} : \mathbb{C}^{d\times d} \longrightarrow \mathbb{C}^{d^2}.
+\end{equation}
+Under this convention, left and right matrix multiplication satisfy
+\begin{equation}
+\operatorname{vec}(AXB) = (B^{\mathsf T} \otimes A)\operatorname{vec}(X).
+\end{equation}
+Consequently, any linear superoperator acting on this operator space can be
+represented by a $d^2 \times d^2$ matrix. In particular, the system Liouvillian
+admits the matrix representation
+\begin{equation}
+L_S = I_d \otimes H_S - H_S^{\mathsf T} \otimes I_d ,
+\end{equation}
+where $I_d$ denotes the $d \times d$ identity matrix.
+
+We order the ADOs by increasing tier and concatenate their vectorised
+representations into a single vector
+\begin{equation}
+y(t) =
+\begin{pmatrix}
+\operatorname{vec}(\rho_{\mathbf 0}(t)) \\
+\operatorname{vec}(\rho_{\mathbf n^{(1)}}(t)) \\
+\vdots \\
+\operatorname{vec}(\rho_{\mathbf n^{(M-1)}}(t))
+\end{pmatrix}
+\in \mathbb{C}^{\mathcal N},
+\end{equation}
+where $M = M(K,N)$ is the number of retained ADOs. The coupled hierarchical
+equations can then be expressed as a single linear differential equation,
+\begin{equation}
+\frac{\mathrm{d}y}{\mathrm{d}t} = L y,
+\end{equation}
+where $L \in \mathbb{C}^{\mathcal N \times \mathcal N}$ is the generator of the
+truncated hierarchy.
+
+The coupling structure established in Sec.~\ref{sec:heom} implies that $L$ is
+block tridiagonal with respect to the tier ordering:
+\begin{equation}
+L =
+\begin{pmatrix}
+D_0 & B_0 & 0 & \cdots & 0 \\
+C_1 & D_1 & B_1 & \ddots & \vdots \\
+0 & C_2 & D_2 & \ddots & 0 \\
+\vdots & \ddots & \ddots & \ddots & B_{N-1} \\
+0 & \cdots & 0 & C_N & D_N
+\end{pmatrix}.
+\label{eq:block-tridiagonal}
+\end{equation}
+Here, $D_l$ describes the evolution within tier $l$, while $B_l$ and $C_l$
+describe couplings to tiers $l+1$ and $l-1$, respectively.
+
+In the absence of additional hierarchy corrections, each diagonal tier block
+$D_l$ is itself block diagonal, with one $d^2 \times d^2$ block per ADO. The
+block associated with the multi-index $\mathbf n$ is given by
+\begin{equation}
+D_{\mathbf n} = -iL_S - g_{\mathbf n} I_{d^2},
+\label{eq:ado-block}
+\end{equation}
+where
+\begin{equation}
+g_{\mathbf n} = \sum_{k=1}^{K} n_k \gamma_k .
+\end{equation}
+
 \section{Model and hierarchy}\label{sec:model}
 
 We consider a spinful single-level impurity,
