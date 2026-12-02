@@ -59,5 +59,5 @@ untested port needed no correctness fix. Two performance fixes in `SpectralInver
 `itmax` keyword were added. The paired Julia/Python validation (which supersedes
 `bench_blocks.jl`, whose settings did not match `blocks_parity_precond.py`: left vs right
 preconditioning, trace row replaced vs added) is in `experiments/julia_validation/` and
-`results/2026-12-02-julia-validation.md`. The two-level preconditioner is not ported (assessment
-there, §5).
+`results/2026-12-02-julia-validation.md`. The two-level preconditioner (0,0) was ported afterwards
+(`precond = :twolevel`, 40/40 tests, validated against Python: report §5).

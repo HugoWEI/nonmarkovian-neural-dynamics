@@ -13,7 +13,8 @@ was added. Code and data: `experiments/julia_validation/`.
 | dense block inverse (reference) | ported (`_block_inverse_dense`) |
 | block Jacobi on the reduced system, identity on tier 0, right preconditioning | ported (`precond = :blockjacobi`) |
 | reduced direct solve | ported (`method = :direct`, UMFPACK; Python uses SuperLU) |
-| **two-level preconditioner (m, c), residual correction (`two_level.py`)** | **not ported** (§5) |
+| two-level preconditioner, order (0,0) (`two_level.py`) | **ported** after this validation (`precond = :twolevel`, `TwoLevelPreconditioner`; §5) |
+| two-level orders ≥ 1, residual correction | not ported (not recommended: consolidated report) |
 
 Trace convention: Julia adds the trace functional to row 0 (E = e₀τᵀ). The Python side of this
 validation uses `ReducedSystem(trace_mode="add")`, the same convention (shown in
@@ -23,9 +24,10 @@ counts unchanged).
 ## 2. `Pkg.test()`
 
 Julia 1.13.4, pinned environment `benchmarks/heom_steady_state/julia_env` (HierarchicalEOM
-2.17.0, Krylov 0.10.12; Project.toml and Manifest.toml unchanged). **31/31 tests pass**, before
-and after the changes below (`experiments/julia_validation/results/pkgtest_*.log`). The code
-written in the cloud without Julia needed no correctness fix.
+2.17.0, Krylov 0.10.12; Project.toml and Manifest.toml unchanged). **31/31 tests pass** before
+the changes below and **40/40** after them (9 new two-level tests;
+`experiments/julia_validation/results/pkgtest_*.log`). The code written in the cloud without
+Julia needed no correctness fix.
 
 Changes made (no change of numerical results):
 1. `steadystate_eliminated(...; itmax = 0)`: new keyword so both languages stop at the same
@@ -38,6 +40,8 @@ Changes made (no change of numerical results):
    like the Python version. Spectral runs became 4–20× faster (number-cons. n = 2:
    3.43 → 0.26 s; parity n = 2: 3.95 → 0.57 s; parity n = 3: 105 → 6.1 s). Both trouble spots
    were flagged in `experiments/HANDOFF_julia.md`.
+4. Two-level preconditioner (0,0) ported (§5).
+5. Its coarse LU is dense when M₀ has ≥ 10 % nonzeros (`coarse = :auto`; §5).
 
 ## 3. Paired Julia/Python benchmark (`bench_julia.jl`, `bench_python.py`, `compare.py`)
 
@@ -74,27 +78,33 @@ Full table: `experiments/julia_validation/results/TABLE.md` (and `comparison.jso
 | | BJ, sector / spectral | **both fail** (5000 its) | 5000 / 5000 | 2.3e-6 / 2.0e-6 |
 | Anderson N_k=5 n=4 (207k) | GMRES / BJ / direct | 0.98 / 1.62, 0.29 / 0.43, 2.3 / 8.1 | 189 / 189, 38 / 38 | 1.5e-13 / 1.5e-13 |
 | Anderson N_k=7 n=4 (663k) | GMRES / BJ / direct | 3.9 / 15.9, 1.06 / 2.65, 24 / 86 | 199 / 199, 39 / 39 | 2.4e-13 / 2.4e-13 |
+| **two-level (0,0)** | number-cons. n=2 | 0.065 / 0.056 | 10 / 10 | 2.2e-14 / 2.2e-14 |
+| | parity-only n=2 | 0.49 / 0.39 | 10 / 10 | 9.4e-15 / 9.4e-15 |
+| | **parity-only n=3** (BJ fails) | **7.0 / 4.6** | **8 / 8** | 4.1e-14 / 4.1e-14 |
+| | Anderson N_k=5 / N_k=7 | 0.31 / 0.29, 0.76 / 0.94 | 6 / 6 | 3.3e-14, 7.6e-14 (both) |
 
 **Validation results.**
-* **Convergence decisions:** identical in 20/20 pairs, including both languages failing with
+* **Convergence decisions:** identical in 25/25 pairs, including both languages failing with
   block Jacobi on parity n = 3 at the same residual level (2×10⁻⁶): the tier-0 failure
   (consolidated report) is reproduced by an independent implementation.
-* **Iteration counts:** identical in 18/20 pairs. The two exceptions (BJ on parity n = 2:
+* **Iteration counts:** identical in 23/25 pairs (all 5 two-level pairs). The two exceptions (BJ on parity n = 2:
   455/451, 454/456) differ by < 1 % and come from the different GMRES implementations
   (Krylov.jl vs SciPy) where ρ(I − S P_BJ) > 1 makes the iteration sensitive to rounding.
 * **Full-hierarchy residuals:** ≤ 5×10⁻¹³ on both sides for every converged GMRES run;
   ≤ 2.2×10⁻¹⁴ for the direct solves.
-* **Physical observables:** for the 18 converged pairs, mode occupations ⟨n_k⟩ agree to
+* **Physical observables:** for the 23 converged pairs, mode occupations ⟨n_k⟩ agree to
   ≤ 1.2×10⁻¹², the spectrum of ρ₀ to ≤ 1.6×10⁻¹², and ρ₀ entry by entry to ≤ 5.4×10⁻¹³
-  (≤ 10⁻¹³ except block Jacobi on parity n = 2), i.e. at the solver tolerance.
+  (≤ 10⁻¹³ except block Jacobi on parity n = 2; two-level ≤ 9.8×10⁻¹⁴), i.e. at the solver
+  tolerance.
 * **Symmetry preservation:** the number of exact zeros in the reconstructed ADO vector is
-  identical in Julia and Python and across all methods of a case (20/20 pairs): sector and
+  identical in Julia and Python and across all methods of a case (25/25 pairs): sector and
   spectral (with zero restoration) inverses preserve the symmetry sectors identically in both
   languages.
 * **Runtime:** Julia is faster on the Anderson models (1.5–4×, all methods) and equal or
   faster with the spectral inverse (0.9–2.8× after the fix). Two gaps remain (§4).
 * **Memory:** same order on both sides; Julia block Jacobi uses 1.4–2.7× more (explicit reduced
-  matrix kept alongside the operator); spectral inverse lowest in both languages.
+  matrix kept alongside the operator), Julia two-level 1.4–2.8× more (§4); spectral inverse
+  lowest in both languages.
 
 ## 4. Remaining performance gaps (recorded, not fixed)
 
@@ -103,36 +113,54 @@ Full table: `experiments/julia_validation/results/TABLE.md` (and `comparison.jso
    specific to d = 16 with large dense sector blocks: UMFPACK's ordering/fill on
    A − B D⁻¹ C + E. Not investigated further (it would mean changing the factorisation or
    ordering, outside a validation). The manuscript's Julia timings use Anderson models.
-2. **Julia sector-inverse GMRES on parity n = 3 is 2× slower than Python (39 vs 19 s)** at
+2. **Julia two-level on parity n = 3: 7.0 s and 5.3 GB vs 4.6 s and 1.9 GB.** The coarse
+   factorisation is now on par (3.2 s dense LAPACK vs 2.9 s SuperLU); the rest is setup
+   (products B_u D⁻¹ C_u and S_zu T_d⁻¹ S_uz) and memory held by those intermediates. Not
+   optimised further.
+3. **Julia sector-inverse GMRES on parity n = 3 is 2× slower than Python (39 vs 19 s)** at
    identical iterations; on parity n = 2 the two are equal (2.46 vs 2.52 s). Probably
    contention (it ran concurrently with the Python parity n = 3 runs); not re-measured.
 
-## 5. Two-level preconditioner: porting assessment (not ported)
+## 5. Two-level preconditioner (0,0): port
 
-Only order (0,0) is worth porting (consolidated report: higher orders lose on time and memory
-in every case). Needed in Julia:
-* split of the kept ADOs into tier n−1 and tiers < n−1 (from `_level`, ~10 lines);
-* block-diagonal part T_d of T = A_uu − B_u D⁻¹ C_u (only its diagonal blocks are formed) and
-  its sector inverse (reuse `_block_inverse_sector`; ~20 lines);
-* coarse operator M₀ = S_zz − S_zu T_d⁻¹ S_uz and its sparse LU (`lu`, UMFPACK; ~10 lines);
-* a preconditioner type with `mul!` applying the block-LU solve, passed to Krylov.jl as `N`
-  (right preconditioning, ~30 lines); `precond = :twolevel` in `steadystate_eliminated`;
-* tests: equality with the Python preconditioner on the number-conserving and parity models,
-  convergence where block Jacobi fails (~30 lines); paired benchmark rows (scripts exist).
+Ported after the validation above, at order (0,0) only (the recommended default; higher
+orders lose on time and memory, consolidated report). `steadystate_eliminated(M; precond =
+:twolevel)` builds `TwoLevelPreconditioner`: split of the kept ADOs into tier n−1 and lower
+tiers, sector-wise inverse of the block diagonal T_d of T = A_uu − B_u D⁻¹ C_u, coarse operator
+M₀ = S_zz − S_zu T_d⁻¹ S_uz and its LU, block-LU application as Krylov.jl right preconditioner.
+About 90 lines. `info` records the coarse size, nnz, build and factorisation times and kind.
 
-Estimate: ~100–130 lines, 2–3 hours including laptop test runs. Risk: gap 4.1 suggests UMFPACK
-may factorise M₀ less efficiently than SuperLU on the double-dot and bosonic models, which is
-exactly where the two-level preconditioner matters; it should be checked first on parity
-n = 3 (M₀ factorisation alone) before the full port. **Decision needed before porting.**
+Tests (9 new): the preconditioner equals the exact inverse of S with T replaced by T_d (dense
+check, sparse and dense coarse LU); solution equals the direct solve; ≥ 5× fewer iterations
+than unpreconditioned GMRES; spectral deepest-tier inverse with restarts keeps the exact
+zeros; bosonic model; clear error at depth 1.
+
+**Coarse factorisation.** The first laptop run used UMFPACK throughout: parity n = 3 took 23.9 s,
+19.4 s of it in UMFPACK. Measured coarse operators (Python, same matrices):
+
+| case | size of M₀ | density | SuperLU | dense LU |
+|---|---|---|---|---|
+| parity n = 2 / n = 3 | 256 / 4352 | 50 % / 26 % | – / 2.9 s | – / 3.0 s |
+| number-cons. n = 2 | 256 | 7.5 % | – | – |
+| Anderson N_k = 5 / 7 | 4816 / 8464 | 1.0 % / 0.8 % | 0.12 / 0.47 s | 4.2 / 21.6 s |
+
+Hence `coarse = :auto`: dense LAPACK LU when nnz(M₀) ≥ 0.1 n² and n ≤ 15 000 (≤ 3.6 GB),
+UMFPACK otherwise. Parity n = 3: 23.9 → 7.0 s (factorisation 19.4 → 3.2 s); Anderson
+unchanged (sparse). The bosonic chain (M₀ 40 % dense, n = 8960) would also take the dense path;
+no Julia bosonic-chain model exists in the benchmark, so this is not measured in Julia.
+
+Validation against Python (table in §3): identical iterations (10, 10, 8, 6, 6), identical
+full-hierarchy residuals, identical exact-zero counts, ρ₀ within 9.8×10⁻¹⁴, and convergence on
+parity n = 3 where block Jacobi fails in both languages.
 
 ## 6. Reproduce
 
 ```powershell
 cd benchmarks\heom_steady_state
 julia --project=julia_env setup_julia_env.jl
-julia --project=julia_env -e "using Pkg; Pkg.test(string(:HEOMTierElimination))"
+julia --project=julia_env -e "using Pkg; Pkg.test(string(:HEOMTierElimination))"   # 40/40
 cd ..\..
-powershell -ExecutionPolicy Bypass -File experiments\julia_validation\run_julia.ps1
+powershell -ExecutionPolicy Bypass -File experiments\julia_validation\run_julia.ps1      # includes two-level
 powershell -ExecutionPolicy Bypass -File experiments\julia_validation\run_python.ps1   # can run in parallel
 python experiments\julia_validation\compare.py
 ```

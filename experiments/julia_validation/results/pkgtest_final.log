@@ -5,7 +5,7 @@ At line:1 char:1
     + CategoryInfo          : NotSpecified: (     Testing HEOMTierElimination:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
  
-      Status `C:\Users\hugow\AppData\Local\Temp\jl_xjPwjQ\Project.toml`
+      Status `C:\Users\hugow\AppData\Local\Temp\jl_DEAMjy\Project.toml`
   [474543a2] HEOMTierElimination v0.1.0 
 `C:\Users\hugow\Documents\nonmarkovian-neural-dynamics\julia\HEOMTierElimination`
   [a62dbcb7] HierarchicalEOM v2.17.0
@@ -13,7 +13,7 @@ At line:1 char:1
   [37e2e46d] LinearAlgebra v1.13.0
   [2f01184e] SparseArrays v1.13.0
   [8dfed614] Test v1.11.0
-      Status `C:\Users\hugow\AppData\Local\Temp\jl_xjPwjQ\Manifest.toml`
+      Status `C:\Users\hugow\AppData\Local\Temp\jl_DEAMjy\Manifest.toml`
   [47edcb42] ADTypes v1.24.0
   [14f7f29c] AMD v0.5.4
   [621f4979] AbstractFFTs v1.5.0
@@ -196,9 +196,9 @@ At line:1 char:1
 upgrading.
 Precompiling for configuration --code-coverage=none --color=auto --warn-overwrite=yes --depwarn=yes --inline=yes 
 --startup-file=no --track-allocation=none
-   2.4 s  Ô£ô HEOMTierElimination
+   2.3 s  Ô£ô HEOMTierElimination
   1 dependency successfully precompiled in 3 seconds. 243 already precompiled.
      Testing Running tests...
 Test Summary:       | Pass  Total   Time
-HEOMTierElimination |   31     31  15.6s
+HEOMTierElimination |   40     40  16.2s
      Testing HEOMTierElimination tests passed 
