@@ -1,4 +1,4 @@
-using Test, LinearAlgebra
+using Test, LinearAlgebra, SparseArrays
 using HierarchicalEOM
 using HEOMTierElimination
 

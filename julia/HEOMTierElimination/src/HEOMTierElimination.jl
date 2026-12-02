@@ -274,21 +274,34 @@ function _block_diag_part(M::SparseMatrixCSC, blk::Int)
     return sparse(I[keep], J[keep], V[keep], size(M)...)
 end
 
-# Block diagonal of T = AE[iu,iu] - B[iu,:] D^-1 C[:,iu], computed block by block: the full
-# product B_u D^-1 C_u (all intra-tier couplings) is never formed.
+# Block diagonal of T = AE[iu,iu] - B[iu,:] D^-1 C[:,iu].  The full product B_u D^-1 C_u (all
+# intra-tier couplings) is never formed: with X = D^-1 C_u, entry (i, j) of a diagonal block is
+# sum_k B[iu_i, k] X[k, j], accumulated through one dense workspace of the deepest-tier length,
+# reused for every column (a sparse product per block would allocate that workspace per block:
+# 10 s instead of < 1 s for the 663k Anderson model).  Exact zeros are kept.
 function _block_diag_schur(AE::SparseMatrixCSC, B::SparseMatrixCSC, C::SparseMatrixCSC,
                            Dexp::SparseMatrixCSC, iu::Vector{Int}, blk::Int)
     nu = length(iu)
     I, J, V = findnz(_block_diag_part(AE[iu, iu], blk))
-    BuT = sparse(transpose(B[iu, :]))              # columns = rows of B_u (CSC slicing is cheap)
-    Cu = C[:, iu]
-    for b in 0:(nu ÷ blk - 1)
-        r = (b * blk + 1):((b + 1) * blk)
-        Pb = transpose(BuT[:, r]) * (Dexp * Cu[:, r])   # blk x blk block of B_u D^-1 C_u
-        ii, jj, vv = findnz(sparse(Pb))
-        append!(I, r[ii]); append!(J, r[jj]); append!(V, -vv)
+    BuT = sparse(transpose(B[iu, :]))              # n_last x nu, column i = row iu_i of B
+    X = Dexp * C[:, iu]                            # n_last x nu
+    w = zeros(ComplexF64, size(X, 1))
+    rb, vb, rx, vx = rowvals(BuT), nonzeros(BuT), rowvals(X), nonzeros(X)
+    for b in 0:(nu ÷ blk - 1), jj in 1:blk
+        j = b * blk + jj
+        for k in nzrange(X, j); w[rx[k]] = vx[k]; end
+        for ii in 1:blk
+            i = b * blk + ii
+            acc = zero(ComplexF64)
+            for k in nzrange(BuT, i)
+                acc += vb[k] * w[rb[k]]
+            end
+            # no explicit zeros: the sector detection on T_d reads the sparsity pattern
+            iszero(acc) || (push!(I, i); push!(J, j); push!(V, -acc))
+        end
+        for k in nzrange(X, j); w[rx[k]] = 0; end
     end
-    return sparse(I, J, V, nu, nu)                 # duplicates are summed
+    return sparse(I, J, V, nu, nu)                 # duplicates (diagonal of A_uu) are summed
 end
 
 struct TwoLevelPreconditioner{TF}
