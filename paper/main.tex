@@ -821,6 +821,78 @@ associated with matrix factorisation. Its computational cost instead depends on
 the cost of applying the reduced operator, the construction of the Krylov basis
 and the number of iterations required to reach the prescribed tolerance.
 
+\subsection{Computational complexity}\label{sec:complexity}
+
+The computational benefits of the dimensional reduction differ between direct
+and iterative solvers. We examine their respective costs separately.
+
+\paragraph{Direct solvers.} For a dense linear system of dimension
+$\mathcal N$, LU factorisation requires $\mathcal O(\mathcal N^3)$ arithmetic
+operations and $\mathcal O(\mathcal N^2)$ storage. For sparse matrices, however,
+these costs depend strongly on the sparsity pattern and the ordering of the
+unknowns.
+
+Consequently, no general relationship between the dimensional reduction factor
+$R$ and the acceleration of a sparse direct solver can be established solely
+from the dimensions of the two systems. We instead quantify the effect of the
+reduction by measuring the number of nonzero entries in the LU factors, the
+factorisation and solution times, and the associated memory requirements.
+
+\paragraph{Iterative solvers.} Let
+\begin{equation}
+\mathcal N_{\mathrm{full}} = \mathcal N,
+\qquad
+\mathcal N_{\mathrm{red}} = \frac{\mathcal N}{R} .
+\end{equation}
+The application of the original hierarchy generator requires
+\begin{equation}
+L y = \begin{pmatrix} A x + B u \\ C x + D u \end{pmatrix},
+\end{equation}
+whereas the application of the reduced operator requires
+\begin{equation}
+S x = A x - B D^{-1} C x .
+\end{equation}
+Both operations involve products with $A$, $B$ and $C$. In the reduced
+formulation, the application of $D$ is replaced by that of $D^{-1}$. When the
+local blocks and their inverses have comparable computational costs, the
+application of the reduced operator therefore has approximately the same cost
+as that of the original generator.
+
+The main computational advantage of the reduction arises instead from the
+construction and storage of the Krylov basis. GMRES constructs an orthonormal
+basis of the Krylov subspace through the Arnoldi process. At iteration $j$, a
+new vector must be orthogonalised against the $j$ previously constructed basis
+vectors. For vectors of length $\mathcal N$, this requires
+$\mathcal O(j\mathcal N)$ arithmetic operations. After $m$ iterations, the
+cumulative cost of orthogonalisation is therefore
+\begin{equation}
+\mathcal O(m^2 \mathcal N).
+\end{equation}
+The storage required for the Krylov basis scales as
+\begin{equation}
+\mathcal O(m \mathcal N).
+\end{equation}
+For an equal number of iterations, the dimensional reduction decreases both
+costs by a factor $R$:
+\begin{equation}
+\begin{aligned}
+\text{Orthogonalisation:}\quad
+&\mathcal O(m^2 \mathcal N) \longrightarrow
+\mathcal O\!\left(\frac{m^2 \mathcal N}{R}\right), \\[5pt]
+\text{Krylov basis storage:}\quad
+&\mathcal O(m \mathcal N) \longrightarrow
+\mathcal O\!\left(\frac{m \mathcal N}{R}\right).
+\end{aligned}
+\end{equation}
+The same reasoning applies within each cycle of restarted GMRES, in which the
+number of stored Krylov vectors is limited by a prescribed restart length.
+
+The overall computational benefit thus depends on the relative costs of
+matrix--vector products and orthogonalisation, as well as on the number of
+iterations required for convergence. Since the reduction also modifies the
+linear operator, the latter need not remain unchanged. We examine these effects
+numerically in the following subsections.
+
 \section{Model and hierarchy}\label{sec:model}
 
 We consider a spinful single-level impurity,
