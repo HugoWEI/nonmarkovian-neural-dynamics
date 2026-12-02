@@ -1,0 +1,26 @@
+{
+ "number-conserving": {
+  "dim_P": 420,
+  "dim_Q": 3932,
+  "rho_P": 8.134643190603146,
+  "rho_Q": 8.762163174592787,
+  "min_abs_eig_P": 0.13550160896402128,
+  "min_abs_eig_Q": 0.13550160896401936,
+  "frac_Q_eigs_within_1em6": 0.13886063072227875,
+  "frac_Q_eigs_within_1em2": 0.8672431332655137,
+  "median_rel_dist": 0.0024527250730063707,
+  "max_rel_dist": 0.20760929987038637
+ },
+ "parity-only": {
+  "dim_P": 2176,
+  "dim_Q": 2176,
+  "rho_P": 8.8543301384476,
+  "rho_Q": 8.819383686867264,
+  "min_abs_eig_P": 0.14125786127473478,
+  "min_abs_eig_Q": 0.175210477113539,
+  "frac_Q_eigs_within_1em6": 0.0,
+  "frac_Q_eigs_within_1em2": 0.9577205882352942,
+  "median_rel_dist": 0.0023718650173005264,
+  "max_rel_dist": 0.02395401559081502
+ }
+}

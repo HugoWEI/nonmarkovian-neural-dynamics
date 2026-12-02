@@ -1,0 +1,40 @@
+{
+ "depth2": {
+  "reduced": 4352,
+  "exponent_types": [
+   "ExponentType.+",
+   "ExponentType.-"
+  ],
+  "convention+1": {
+   "sector_size": 420,
+   "reachable": 420,
+   "identical": false,
+   "reachable_subset_of_sector": false
+  },
+  "convention-1": {
+   "sector_size": 420,
+   "reachable": 420,
+   "identical": true,
+   "reachable_subset_of_sector": true
+  }
+ },
+ "depth3": {
+  "reduced": 35072,
+  "exponent_types": [
+   "ExponentType.+",
+   "ExponentType.-"
+  ],
+  "convention+1": {
+   "sector_size": 2740,
+   "reachable": 2740,
+   "identical": false,
+   "reachable_subset_of_sector": false
+  },
+  "convention-1": {
+   "sector_size": 2740,
+   "reachable": 2740,
+   "identical": true,
+   "reachable_subset_of_sector": true
+  }
+ }
+}
