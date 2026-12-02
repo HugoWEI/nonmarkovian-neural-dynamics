@@ -16,6 +16,7 @@
 #
 # CASE:   number:1:2  parity:1:2  parity:1:3  anderson:5:4  anderson:7:4
 # METHOD: gmres:none:sector  gmres:bj:sector  gmres:none:spectral  gmres:bj:spectral
+#         gmres:twolevel:sector (two-level preconditioner, order (0,0))
 #         direct:none:sector (spectral only for the double dot; the Anderson deepest tier is
 #         diagonal, where every inverse is the same exact diagonal inverse)
 
@@ -81,7 +82,7 @@ function solve(M, H, method; info = nothing)
         return steadystate_eliminated(M; method = :direct, block_inverse = Symbol(inv), H = H, info = info)
     end
     return steadystate_eliminated(M; method = :gmres, block_inverse = Symbol(inv), H = H,
-                                  precond = pc == "bj" ? :blockjacobi : :none,
+                                  precond = pc == "bj" ? :blockjacobi : pc == "twolevel" ? :twolevel : :none,
                                   restart = RESTART, itmax = ITMAX, rtol = RTOL, atol = ATOL, info = info)
 end
 
@@ -112,6 +113,8 @@ function run_case(case, method, reps)
         "times_s" => ts, "median_s" => sort(ts)[(length(ts) + 1) ÷ 2],
         "iterations" => get(info, :iterations, 0), "solved" => get(info, :solved, true),
         "inverse_setup_s" => get(info, :deepest_inverse_setup_s, nothing),
+        "precond_setup_s" => get(info, :precond_setup_s, nothing), "coarse_size" => get(info, :coarse_size, nothing),
+        "coarse_factor_s" => get(info, :coarse_factor_s, nothing),
         "peak_increase_MiB" => (peak - base) / 2^20, "allocated_MiB_first_run" => alloc / 2^20,
         "res_inf" => maximum(abs, L * yv),
         "trace_err" => abs(tr(rho) - 1),

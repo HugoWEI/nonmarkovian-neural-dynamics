@@ -18,3 +18,5 @@ foreach ($c in $cases) {
     julia --project=$env_ -t 1 $jl run $c $m $reps
   }
 }
+# two-level preconditioner (0,0), added after the port (run_twolevel section)
+foreach ($c in $cases) { julia --project=$env_ -t 1 $jl run $c gmres:twolevel:sector 3 }

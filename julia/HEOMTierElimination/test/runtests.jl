@@ -87,4 +87,50 @@ using HEOMTierElimination
         @test norm(w - ex) < 1e-13
         @test all(w[iszero.(ex)] .== 0)
     end
+
+    @testset "two-level preconditioner (0,0)" begin
+        # (a) the preconditioner equals the explicit block-LU formula with T replaced by T_d
+        d1 = tensor(destroy(2), qeye(2)); d2 = tensor(sigmaz(), destroy(2))
+        H = 0.1 * d1' * d1 - 0.1 * d2' * d2 + 0.2 * (d1' * d2 + d2' * d1) + 0.5 * (d1' * d1) * (d2' * d2) +
+            0.15 * (d1 * d2 + d2' * d1')
+        bL = Fermion_Lorentz_Pade(d1, 0.1, 0.05, 5.0, 0.03, 2)
+        bR = Fermion_Lorentz_Pade(d2, 0.1, -0.05, 5.0, 0.03, 2)
+        M = M_Fermion(H, 3, [bL, bR]; verbose = false)
+        L = HEOMTierElimination._generator(M); blk = 16
+        low, top = HEOMTierElimination._split_ados(M)
+        keep, last = HEOMTierElimination._expand(low, blk), HEOMTierElimination._expand(top, blk)
+        A = L[keep, keep]; B = L[keep, last]; C = L[last, keep]
+        E = HEOMTierElimination._constraint(4, length(keep))
+        Dexp = HEOMTierElimination._block_inverse_dense(L[last, last], blk)
+        levels = [HEOMTierElimination._level(nv) for nv in M.hierarchy.idx2nvec][low]
+        P = TwoLevelPreconditioner(A + E, B, C, Dexp, levels, blk)
+        S = Matrix(A + E - B * Dexp * C)
+        iz, iu = P.iz, P.iu
+        T = S[iu, iu]; Td = zeros(ComplexF64, size(T))
+        for s0 in 0:blk:(size(T, 1) - 1)
+            r = (s0 + 1):(s0 + blk); Td[r, r] = T[r, r]
+        end
+        Sapprox = copy(S); Sapprox[iu, iu] = Td          # P = exact inverse of S with T -> T_d
+        v = randn(ComplexF64, size(S, 1))
+        @test norm(P * v - Sapprox \ v) / norm(Sapprox \ v) < 1e-10
+        # (b) solutions agree with the direct solve; far fewer iterations than unpreconditioned
+        ref = steadystate_eliminated(M; method = :direct)
+        i0 = Dict{Symbol, Any}(); i2 = Dict{Symbol, Any}()
+        a0 = steadystate_eliminated(M; info = i0)
+        a2 = steadystate_eliminated(M; precond = :twolevel, info = i2)
+        @test getRho(a2).data ≈ getRho(ref).data atol = 1e-9
+        @test i2[:solved] && i2[:iterations] < i0[:iterations] ÷ 5
+        # (c) also with the spectral deepest-tier inverse and with restarts; exact zeros kept
+        a3 = steadystate_eliminated(M; precond = :twolevel, block_inverse = :spectral, H = H, restart = 20)
+        @test getRho(a3).data ≈ getRho(ref).data atol = 1e-9
+        @test count(iszero, a3.data) == count(iszero, ref.data)
+        # (d) bosonic spin-boson and fermionic Anderson
+        Hb = 0.5 * sigmaz() + 0.5 * sigmax()
+        Mb = M_Boson(Hb, 4, Boson_DrudeLorentz_Pade(sigmaz(), 0.1, 0.5, 0.5, 2); verbose = false)
+        @test getRho(steadystate_eliminated(Mb; precond = :twolevel)).data ≈
+              getRho(steadystate_eliminated(Mb; method = :direct)).data atol = 1e-9
+        # (e) depth 1 has a single kept tier: clear error
+        M1 = M_Fermion(H, 1, [bL, bR]; verbose = false)
+        @test_throws ErrorException steadystate_eliminated(M1; precond = :twolevel)
+    end
 end

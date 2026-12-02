@@ -14,7 +14,7 @@ using LinearAlgebra
 using SparseArrays
 using Krylov
 
-export steadystate_eliminated, SpectralInverse
+export steadystate_eliminated, SpectralInverse, TwoLevelPreconditioner
 
 # ---------------------------------------------------------------------------
 # Access to the HEOM Liouvillian and its hierarchy
@@ -241,6 +241,79 @@ function LinearAlgebra.mul!(y::AbstractVector, S::ReducedOperator, x::AbstractVe
 end
 
 # ---------------------------------------------------------------------------
+# Two-level preconditioner (approximate second elimination), order (0, 0)
+# ---------------------------------------------------------------------------
+#
+# Port of src/nonmarkovian_neural_dynamics/two_level.py (Python), orders m = c = 0, the
+# recommended default (results/2026-12-02-recursive-elimination-consolidated.md).
+# Split the reduced unknowns into z (tiers < n-1) and u (tier n-1):
+#     S = [S_zz S_zu; S_uz T],  T = A_uu - B_u D^-1 C_u,  T_d = block diagonal of T.
+# S_zz, S_zu, S_uz are the corresponding blocks of A + E (B and C only touch tier n-1).
+# Coarse operator M_0 = S_zz - S_zu T_d^-1 S_uz, factorised once (sparse LU).
+# Application (block LU with T replaced by T_d):
+#     u1 = T_d^-1 r_u ;  z = M_0^-1 (r_z - S_zu u1) ;  u = u1 - T_d^-1 S_uz z.
+# Used as a RIGHT preconditioner, so GMRES minimises the residual of the exact system.
+# Every factor is a sparse product, a sector-wise inverse with exact zeros, or the LU of M_0,
+# so the symmetry sectors are preserved.
+
+# block-diagonal part of a sparse matrix (blocks of size blk)
+function _block_diag_part(M::SparseMatrixCSC, blk::Int)
+    I, J, V = findnz(M)
+    keep = (I .- 1) .÷ blk .== (J .- 1) .÷ blk
+    return sparse(I[keep], J[keep], V[keep], size(M)...)
+end
+
+struct TwoLevelPreconditioner{TF}
+    iz::Vector{Int}
+    iu::Vector{Int}
+    Tdinv::SparseMatrixCSC{ComplexF64, Int}
+    Szu::SparseMatrixCSC{ComplexF64, Int}
+    Suz::SparseMatrixCSC{ComplexF64, Int}
+    F::TF
+    n::Int
+end
+Base.size(P::TwoLevelPreconditioner) = (P.n, P.n)
+Base.size(P::TwoLevelPreconditioner, i::Int) = P.n
+Base.eltype(::TwoLevelPreconditioner) = ComplexF64
+function LinearAlgebra.mul!(y::AbstractVector, P::TwoLevelPreconditioner, r::AbstractVector)
+    u1 = P.Tdinv * r[P.iu]
+    z = P.F \ (r[P.iz] - P.Szu * u1)
+    y[P.iz] = z
+    y[P.iu] = u1 - P.Tdinv * (P.Suz * z)
+    return y
+end
+Base.:*(P::TwoLevelPreconditioner, r::AbstractVector) = mul!(similar(r, ComplexF64), P, r)
+
+"""
+    TwoLevelPreconditioner(AE, B, C, Dexp, levels_kept, blk; info = nothing)
+
+`AE = A + E` (kept block with the trace functional), `B`, `C` the couplings to the deepest
+tier, `Dexp` the explicit deepest-tier inverse, `levels_kept` the hierarchy level of every kept
+ADO (in the order of the reduced vector).  Requires at least two kept tiers.
+"""
+function TwoLevelPreconditioner(AE::SparseMatrixCSC, B::SparseMatrixCSC, C::SparseMatrixCSC,
+                                Dexp::SparseMatrixCSC, levels_kept::AbstractVector{<:Integer}, blk::Int;
+                                info = nothing)
+    top = maximum(levels_kept)
+    top >= 1 || error("the two-level preconditioner needs at least two kept tiers (depth >= 2)")
+    iz = _expand(findall(<(top), levels_kept), blk)
+    iu = _expand(findall(==(top), levels_kept), blk)
+    t0 = time()
+    Szz = AE[iz, iz]; Szu = AE[iz, iu]; Suz = AE[iu, iz]
+    Td = _block_diag_part(AE[iu, iu] - B[iu, :] * Dexp * C[:, iu], blk)
+    Tdinv, _ = _block_inverse_sector(Td, blk)
+    M0 = Szz - Szu * (Tdinv * Suz)
+    t1 = time()
+    F = lu(M0)
+    t2 = time()
+    if info !== nothing
+        info[:coarse_size] = size(M0, 1); info[:coarse_nnz] = nnz(M0)
+        info[:coarse_build_s] = t1 - t0; info[:coarse_factor_s] = t2 - t1
+    end
+    return TwoLevelPreconditioner(iz, iu, Tdinv, sparse(Szu), sparse(Suz), F, size(AE, 1))
+end
+
+# ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
@@ -284,7 +357,10 @@ Drop-in alternative to `steadystate(M)`; returns an `ADOs` object.
   A diagonal deepest-tier block is always inverted directly.
 - `precond = :blockjacobi`: right block-Jacobi preconditioner built from the diagonal
   blocks of the reduced operator (helps strongly for fermionic impurity models; it can
-  prevent convergence in other models, so it is off by default).
+  prevent convergence in other models, because it leaves the tier-0 block as the identity).
+- `precond = :twolevel`: right two-level preconditioner of order (0, 0) (approximate
+  elimination of the second-deepest tier, exact sparse LU of the coarse operator); robust where
+  block Jacobi fails and the fastest option in the Python benchmarks. Needs depth >= 2.
 - `restart`: GMRES memory; `0` means no restart. Use e.g. `100` for very large
   hierarchies to bound memory.
 - `itmax`: maximum number of GMRES iterations; `0` keeps the previous defaults (50 000 with
@@ -323,8 +399,14 @@ function steadystate_eliminated(M::HierarchicalEOM.AbstractHEOMLSMatrix; method:
             Dexp === nothing && ((Dexp, _) = _block_inverse_sector(Dm, blk))
             P = _block_jacobi(A + E - B * Dexp * C, blk)
             kw = (kw..., N = P)                   # right preconditioning
+        elseif precond === :twolevel
+            Dexp === nothing && ((Dexp, _) = _block_inverse_sector(Dm, blk))
+            levels = [_level(nv) for nv in M.hierarchy.idx2nvec]
+            t_pc = @elapsed P = TwoLevelPreconditioner(A + E, B, C, Dexp, levels[low], blk; info = info)
+            info === nothing || (info[:precond_setup_s] = t_pc)
+            kw = (kw..., N = P)                   # right preconditioning
         elseif precond !== :none
-            throw(ArgumentError("precond must be :none or :blockjacobi"))
+            throw(ArgumentError("precond must be :none, :blockjacobi or :twolevel"))
         end
         x, st = restart > 0 ?
             gmres(S, b; kw..., memory = restart, restart = true, itmax = itmax > 0 ? itmax : 50_000) :

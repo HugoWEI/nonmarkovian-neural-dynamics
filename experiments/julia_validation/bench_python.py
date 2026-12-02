@@ -26,12 +26,14 @@ HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]
 for p in (ROOT / "benchmarks" / "heom_steady_state", ROOT / "src", ROOT / "experiments" / "consolidated"):
     sys.path.insert(0, str(p))
 import bench, revision_checks as rc  # noqa: E402
-from nonmarkovian_neural_dynamics.two_level import ReducedSystem, block_jacobi, gmres_right  # noqa: E402
+from nonmarkovian_neural_dynamics.two_level import (ReducedSystem, TwoLevelPreconditioner, block_jacobi,  # noqa: E402
+                                                    gmres_right)
 from nonmarkovian_neural_dynamics.spectral_blocks import SpectralDeepestInverse  # noqa: E402
 import bench_consolidated as bc  # noqa: E402  (memory helpers)
 
 RESTART, RTOL, ATOL, ITMAX = 100, 1e-12, 1e-14, 5000
-METHODS = ["gmres:none:sector", "gmres:bj:sector", "gmres:none:spectral", "gmres:bj:spectral", "direct:none:sector"]
+METHODS = ["gmres:none:sector", "gmres:bj:sector", "gmres:none:spectral", "gmres:bj:spectral", "direct:none:sector",
+           "gmres:twolevel:sector"]
 
 
 def number_ops(dim):
@@ -71,6 +73,8 @@ def solve(method, L, labels, d, H):
         if pc == "bj":
             S = (R.A0 - R.B0 @ SectorDinv(R) @ R.C).tocsr()
             P = block_jacobi(S, d * d)
+        elif pc == "twolevel":
+            P = TwoLevelPreconditioner(R, order=0, coarse_order=0).apply
         x, its, flag = gmres_right(R.op(), b, P, rtol=RTOL, atol=ATOL, restart=RESTART, maxiter=ITMAX // RESTART)
         info.update(iterations=its, solved=flag == 0)
     return R.reconstruct(x), info
