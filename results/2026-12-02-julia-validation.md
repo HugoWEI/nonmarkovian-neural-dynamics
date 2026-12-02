@@ -128,11 +128,18 @@ Full table: `experiments/julia_validation/results/TABLE.md` (and `comparison.jso
 | two-level coarse LU, parity n = 3: 19.4 s | coarse operator 26 % dense; same cause | **fixed** (fix 5): 3.2 s |
 | two-level memory, parity n = 3: 5.3 GB vs 1.9 GB | full product B_u D⁻¹ C_u formed for its diagonal blocks | **fixed** (fix 6): 1.7 GB |
 | sector GMRES, parity n = 3: 39 s vs 19 s | CPU contention (runs were concurrent) | **not a gap**: 16.3 s alone |
-| **two-level memory, bosonic chain: 5.4 GB vs 1.6 GB** | coarse operator below the 10 % rule → UMFPACK, whose fill exceeds SuperLU's | **open**; time is 2.6× better than Python (8.2 vs 21.1 s) |
+| **two-level memory, bosonic chain: 5.4 GB vs 1.6 GB** | UMFPACK workspace on a coarse operator that is 5 % dense but fills to 43 % | **known limitation** (below); time 2.6× better than Python (8.2 vs 21.1 s) |
 
-Open: the bosonic memory. A dense coarse LU would hold about 2.6 GB (n = 8960) and might be
-faster too; the 10 % threshold could be refined with this case. Not changed without a
-measurement.
+**Bosonic memory, diagnosed** (`diag_twolevel_memory.jl`, `results/twolevel_memory.jsonl`; peak
+RSS after each setup stage, laptop). Everything before the coarse LU (D⁻¹, T_d, T_d⁻¹, M₀) peaks
+at 410 MiB. The UMFPACK factorisation of M₀ (n = 8960, 5.0 % nonzeros, LU fill 43 %) raises the
+peak to 4.05 GB; a dense LAPACK LU to 2.86 GB but takes 2.2× longer (35.8 vs 16.6 s in this
+diagnostic, which includes first-call compilation). SciPy's SuperLU needs 1.6 GB in total but is
+slower. Closing the gap would need another sparse direct solver (new dependency), so the
+default stays UMFPACK (fastest) and `lu_kind = :dense` is documented as the lower-memory option.
+For parity n = 3 the setup peaks at 1.26 GB before the LU and 1.84 GB after: the earlier memory
+problem there (fix 6) is solved. **None of this affects the manuscript**, whose Julia timings are
+for the Anderson models.
 
 ## 5. Two-level preconditioner (0,0): port
 

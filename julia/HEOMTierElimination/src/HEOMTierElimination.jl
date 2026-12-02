@@ -398,7 +398,9 @@ Drop-in alternative to `steadystate(M)`; returns an `ADOs` object.
   and medium hierarchies. `lu_kind = :auto` (default) uses a dense LAPACK LU when the reduced
   matrix has >= 10 % nonzeros and <= 15 000 rows (e.g. double dots with d = 16), UMFPACK
   otherwise; `:sparse` / `:dense` force one. The same rule and keyword select the LU of the
-  two-level coarse operator.
+  two-level coarse operator. Known limitation: a coarse operator that is sparse but fills in
+  strongly (bosonic chains with d = 16: 5 % -> 43 %) makes UMFPACK peak at ~4 GB at n = 8960;
+  `lu_kind = :dense` lowers that to ~2.9 GB at about twice the factorisation time.
 - `block_inverse`: how the deepest-tier blocks are inverted.
   `:auto`/`:sector` (default): block by block within the symmetry sectors of the system
   Liouvillian (cheap setup, exact zeros, sparse application);
