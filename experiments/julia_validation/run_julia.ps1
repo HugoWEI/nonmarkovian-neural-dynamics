@@ -11,6 +11,8 @@ foreach ($c in $cases) {
   julia --project=$env_ -t 1 $jl build $c
   $methods = if ($c -like "anderson*") { $and } else { $ddot }
   foreach ($m in $methods) {
+    # parity n = 3 direct solve: memory-bound (fill-in), not informative; skipped on both sides
+    if ($c -eq "parity:1:3" -and $m -like "direct*") { continue }
     # one repeat where a run is known to be long (block Jacobi fails at 5000 its; 663k direct)
     $reps = if (($c -eq "parity:1:3" -and $m -like "gmres:bj*") -or ($c -eq "anderson:7:4" -and $m -like "direct*")) { 1 } else { 3 }
     julia --project=$env_ -t 1 $jl run $c $m $reps
