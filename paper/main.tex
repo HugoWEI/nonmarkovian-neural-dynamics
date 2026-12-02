@@ -857,6 +857,10 @@ formulation, the application of $D$ is replaced by that of $D^{-1}$. When the
 local blocks and their inverses have comparable computational costs, the
 application of the reduced operator therefore has approximately the same cost
 as that of the original generator.
+For non-diagonal system Hamiltonians, the cost of applying the inverse can be
+reduced by exploiting the spectral structure of the local blocks, as discussed
+in Sec.~5.
+% TODO: replace "Sec.~5" by \ref once Section 5 is written
 
 The main computational advantage of the reduction arises instead from the
 construction and storage of the Krylov basis. GMRES constructs an orthonormal
@@ -884,6 +888,9 @@ costs by a factor $R$:
 \mathcal O\!\left(\frac{m \mathcal N}{R}\right).
 \end{aligned}
 \end{equation}
+These savings concern the Krylov basis itself; the matrix-free application of
+the reduced operator still requires temporary vectors associated with the
+eliminated tier.
 The same reasoning applies within each cycle of restarted GMRES, in which the
 number of stored Krylov vectors is limited by a prescribed restart length.
 
@@ -892,6 +899,156 @@ matrix--vector products and orthogonalisation, as well as on the number of
 iterations required for convergence. Since the reduction also modifies the
 linear operator, the latter need not remain unchanged. We examine these effects
 numerically in the following subsections.
+
+\subsection{Numerical benchmark: Anderson impurity model}\label{sec:anderson}
+
+\paragraph{Physical model.} As a first application, we consider the spinful
+single-level Anderson impurity model, described by the system Hamiltonian
+\begin{equation}
+H_S = \varepsilon \sum_{\sigma=\uparrow,\downarrow} n_\sigma + U n_\uparrow n_\downarrow ,
+\end{equation}
+where
+\begin{equation}
+n_\sigma = c_\sigma^\dagger c_\sigma ,
+\end{equation}
+and $c_\sigma^\dagger$ and $c_\sigma$ denote the fermionic creation and
+annihilation operators, respectively. The parameters $\varepsilon$ and $U$
+represent the single-particle energy and the on-site interaction strength.
+
+The system Hilbert space is spanned by the four occupation states
+\begin{equation}
+\{|0\rangle, |{\uparrow}\rangle, |{\downarrow}\rangle, |{\uparrow\downarrow}\rangle\},
+\end{equation}
+so that $d = 4$.
+
+Each spin is coupled to a fermionic reservoir with a Lorentzian spectral
+density,
+\begin{equation}
+J(\omega) = \frac{\Gamma W^2}{(\omega - \mu)^2 + W^2},
+\end{equation}
+where $\Gamma$ characterises the system--bath coupling strength, $W$ is the
+bandwidth parameter and $\mu$ is the chemical potential of the reservoir.
+
+Unless otherwise specified, we use the following physical parameters:
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Parameter & Value \\
+\midrule
+Single-particle energy $\varepsilon$ & $-0.5$\,meV \\
+Interaction strength $U$ & 1\,meV \\
+System--bath coupling $\Gamma$ & 0.1\,meV \\
+Bandwidth $W$ & 5\,meV \\
+Temperature $T$ & 0.03\,meV \\
+Chemical potential $\mu$ & 0.05\,meV \\
+\bottomrule
+\end{tabular}
+\end{center}
+The choice $\varepsilon = -U/2$ places the impurity at the particle--hole
+symmetric point when $\mu = 0$.
+
+The fermionic bath correlation functions are represented using a Padé
+decomposition~\cite{HuXuYan2010},
+\begin{equation}
+C^\pm_\sigma(t) \approx
+\sum_{p=0}^{N_{\mathrm P}} \eta^{\pm}_{\sigma,p}\, e^{-\gamma^{\pm}_{\sigma,p} t},
+\end{equation}
+where $p = 0$ corresponds to the Lorentzian pole and the remaining
+$N_{\mathrm P}$ terms arise from the Padé decomposition of the Fermi
+distribution. Accounting for the two spin states and the two types of fermionic
+correlation functions, the total number of exponential terms entering the
+hierarchy is
+\begin{equation}
+K = 4(N_{\mathrm P} + 1).
+\end{equation}
+By varying the Padé order $N_{\mathrm P}$ and the hierarchy depth $N$, we
+construct stationary problems of different dimensions while keeping the
+underlying physical model unchanged.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{rrrrr}
+\toprule
+Padé order & Depth & Full dimension & Reduced dimension & $R$ \\
+\midrule
+3 & 3 & 11{,}152 & 2{,}192 & 5.1 \\
+3 & 4 & 40{,}272 & 11{,}152 & 3.6 \\
+7 & 3 & 87{,}824 & 8{,}464 & 10.4 \\
+5 & 4 & 207{,}216 & 37{,}200 & 5.6 \\
+7 & 4 & 663{,}184 & 87{,}824 & 7.6 \\
+5 & 5 & 887{,}280 & 207{,}216 & 4.3 \\
+7 & 5 & 3{,}885{,}200 & 663{,}184 & 5.9 \\
+\bottomrule
+\end{tabular}
+\caption{Dimensions of the full and reduced Anderson impurity hierarchies for
+different Padé orders and truncation depths, before exploiting physical
+symmetries.}
+\label{tab:anderson-dims}
+\end{table}
+
+\paragraph{Computational methodology.} The hierarchy generators are constructed
+independently using QuTiP~\cite{Lambert2023} and
+HierarchicalEOM.jl~\cite{Huang2023}. For the Anderson impurity model considered
+here, the bath coefficients and decay rates obtained from the two packages
+agree to numerical precision.
+
+To distinguish the computational benefits of dimensional reduction from those
+arising from the choice of numerical solver, we compare the full and reduced
+systems using equivalent solver settings wherever possible.
+
+The reported stationary-solution times include the construction of the reduced
+representation, the solution of the reduced equations and the reconstruction of
+the full hierarchy. The initial construction of the hierarchy generator is
+excluded and is considered separately when comparing implementations with
+different representations of HEOM.
+
+All benchmarks are performed using a single BLAS thread. The hardware
+configurations, software versions and measurement procedures are specified
+alongside the corresponding numerical results.
+
+\paragraph{Assessment of numerical accuracy.} Since the elimination is
+mathematically exact, any discrepancy between the solutions of the full and
+reduced systems arises from numerical errors rather than from an additional
+physical approximation. We assess the accuracy of the reconstructed stationary
+hierarchy $y$ using four quantities: the absolute residual of the original
+stationary equations,
+\begin{equation}
+r_{\mathrm{abs}} = \|L y\|_\infty ,
+\end{equation}
+the relative residual,
+\begin{equation}
+r_{\mathrm{rel}} = \frac{\|L y\|_\infty}{\|L\|_\infty \|y\|_\infty},
+\end{equation}
+and the trace error,
+\begin{equation}
+\epsilon_{\mathrm{tr}} = \left|\tau^{\mathsf T} y - 1\right| .
+\end{equation}
+Here, the vector infinity norm is defined as
+\begin{equation}
+\|v\|_\infty = \max_i |v_i| ,
+\end{equation}
+and the corresponding induced matrix norm as
+\begin{equation}
+\|L\|_\infty = \max_i \sum_j |L_{ij}| .
+\end{equation}
+When a reference solution $y_{\mathrm{ref}}$ is available, we additionally
+evaluate the relative forward error,
+\begin{equation}
+\epsilon_{\mathrm{ref}} = \frac{\|y - y_{\mathrm{ref}}\|_2}{\|y_{\mathrm{ref}}\|_2} .
+\end{equation}
+The distinction between residual and forward error is important, since a small
+residual does not necessarily imply a correspondingly small error in the
+solution.
+
+In addition to these numerical measures, we compare physical observables
+obtained from the stationary hierarchy, including the impurity occupation,
+\begin{equation}
+\langle n_\sigma\rangle = \operatorname{Tr}_S(n_\sigma \rho_{\mathbf 0}) .
+\end{equation}
+Evaluating the accuracy of the entire reconstructed hierarchy, rather than only
+that of the reduced density matrix, is particularly important when the
+stationary solution is subsequently used to initialise a simulation of
+correlated quantum dynamics.
 
 \section{Model and hierarchy}\label{sec:model}
 
