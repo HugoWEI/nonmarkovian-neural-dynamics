@@ -191,6 +191,8 @@ equilibrium.
 
 \subsection{Open quantum systems}\label{sec:oqs}
 
+Throughout this work, we use natural units in which $\hbar = k_B = 1$.
+
 Consider a quantum system $S$ coupled to an environment $B$. The Hilbert space
 of the composite system is
 \begin{equation}
@@ -209,7 +211,7 @@ The density operator of the composite system, $\rho_{\mathrm{tot}}(t)$, evolves
 according to the von Neumann equation
 \begin{equation}
 \frac{\mathrm{d}\rho_{\mathrm{tot}}}{\mathrm{d}t}
-= -\frac{i}{\hbar}\,[H_{\mathrm{tot}}, \rho_{\mathrm{tot}}].
+= -i\,[H_{\mathrm{tot}}, \rho_{\mathrm{tot}}].
 \end{equation}
 In open quantum system calculations, we are generally interested in observables
 associated with the system alone. Its state is described by the reduced density
@@ -243,10 +245,21 @@ C_{\alpha\beta}(t) =
 \end{equation}
 where $\rho_B$ is the reference stationary bath state and
 \begin{equation}
-B_\alpha(t) = e^{iH_B t/\hbar}\, B_\alpha\, e^{-iH_B t/\hbar}.
+B_\alpha(t) = e^{iH_B t}\, B_\alpha\, e^{-iH_B t}.
 \end{equation}
-The HEOM formalism represents these correlation functions through sums of
-decaying exponentials,
+For fermionic environments, the bath operators involve fermionic creation and
+annihilation operators. For environments conserving particle number, the
+corresponding correlation functions can be written as
+\begin{equation}
+C^{\sigma}_{\alpha\beta}(t) =
+\operatorname{Tr}_B\!\left[B^{\sigma}_\alpha(t)\, B^{-\sigma}_\beta(0)\, \rho_B\right],
+\qquad \sigma \in \{+,-\},
+\end{equation}
+where $B^+_\alpha$ and $B^-_\alpha$ denote bath creation and annihilation
+operators, respectively.
+
+In both bosonic and fermionic cases, the HEOM formalism represents the bath
+correlation functions through sums of decaying exponentials. For example,
 \begin{equation}
 C_{\alpha\beta}(t) \approx
 \sum_{k=1}^{K_{\alpha\beta}} \eta_{\alpha\beta,k}\, e^{-\gamma_{\alpha\beta,k} t},
@@ -265,8 +278,99 @@ The number of exponential terms required to accurately represent the bath
 correlation functions depends on the physical properties of the environment and
 the decomposition employed. In particular, accurately describing slowly
 decaying correlations at low temperatures can require a large number of terms.
+
 As we shall see, this number directly determines the size of the hierarchy and
 therefore has important consequences for the computational cost of HEOM.
+
+\subsection{Hierarchical equations of motion}\label{sec:heom}
+
+The exponential decomposition of the bath correlation functions allows the
+reduced dynamics of the system to be expressed through a hierarchy of auxiliary
+density operators (ADOs). Each ADO is an operator acting on the system Hilbert
+space $\mathcal{H}_S$ and is indexed by a multi-index
+\begin{equation}
+\mathbf{n} = (n_1, \ldots, n_K),
+\end{equation}
+where each component is associated with an exponential term of the bath
+correlation functions.
+
+For bosonic environments, the components satisfy $n_k \in \mathbb{N}_0$,
+whereas for fermionic environments, the occupation of each exponent is
+restricted to $n_k \in \{0,1\}$.
+
+The tier of an ADO is defined as
+\begin{equation}
+|\mathbf{n}| = \sum_{k=1}^{K} n_k .
+\end{equation}
+The zeroth-tier operator corresponds to the reduced density matrix of the
+system,
+\begin{equation}
+\rho_{\mathbf{0}}(t) = \rho_S(t),
+\end{equation}
+while higher-tier ADOs encode the influence of environmental correlations on
+the system dynamics. Unlike the reduced density matrix, individual higher-tier
+ADOs are not necessarily Hermitian, positive semidefinite or trace-normalised.
+
+Let $\mathbf{e}_k$ denote the multi-index whose $k$-th component is one and
+whose other components are zero. The HEOM considered in this work have the
+general structure
+\begin{equation}
+\begin{aligned}
+\frac{\mathrm{d}\rho_{\mathbf{n}}}{\mathrm{d}t}
+={}& -\Big(i\mathcal{L}_S + \sum_{k=1}^{K} n_k \gamma_k \mathcal{I}\Big)\rho_{\mathbf{n}} \\
+&+ \sum_{k=1}^{K} \mathcal{A}_{\mathbf{n},k}\, \rho_{\mathbf{n}+\mathbf{e}_k}
+ + \sum_{k=1}^{K} \mathcal{C}_{\mathbf{n},k}\, \rho_{\mathbf{n}-\mathbf{e}_k},
+\end{aligned}
+\label{eq:heom-general}
+\end{equation}
+where
+\begin{equation}
+\mathcal{L}_S X = [H_S, X]
+\end{equation}
+is the system Liouvillian and $\mathcal{I}$ is the identity superoperator. The
+linear superoperators $\mathcal{A}_{\mathbf{n},k}$ and $\mathcal{C}_{\mathbf{n},k}$
+describe the couplings to the adjacent higher and lower tiers, respectively.
+
+Their precise forms depend on the system--bath interaction, the bath
+correlation coefficients, the statistics of the environment and the convention
+used to normalise the ADOs. In particular, fermionic hierarchies incorporate
+signs arising from the anticommutation relations of fermionic operators. Terms
+associated with inadmissible multi-indices are omitted.
+
+The resulting equations possess a common structural property: each ADO is
+coupled only to itself and to ADOs in the immediately adjacent tiers. This
+property, rather than the specific form of the coupling superoperators,
+constitutes the starting point of our analysis.
+
+\paragraph{Hierarchy truncation and dimensionality.} In principle, a bosonic
+hierarchy can extend to arbitrarily high tiers, whereas a fermionic hierarchy
+with $K$ exponents terminates at tier $K$. In practice, both hierarchies are
+generally truncated at a finite depth $N$, retaining only the ADOs satisfying
+\begin{equation}
+|\mathbf{n}| \le N .
+\end{equation}
+For a fermionic hierarchy, the number of ADOs at tier $l$ is
+\begin{equation}
+M_l^{\mathrm{F}} = \binom{K}{l},
+\end{equation}
+since each exponent can be occupied at most once. For a bosonic hierarchy,
+repeated occupations are permitted, giving
+\begin{equation}
+M_l^{\mathrm{B}} = \binom{K+l-1}{l}.
+\end{equation}
+The total numbers of retained ADOs are therefore
+\begin{equation}
+M^{\mathrm{F}}(K,N) = \sum_{l=0}^{N} \binom{K}{l}, \qquad 0 \le N \le K,
+\end{equation}
+and
+\begin{equation}
+M^{\mathrm{B}}(K,N) = \sum_{l=0}^{N} \binom{K+l-1}{l} = \binom{K+N}{N}.
+\end{equation}
+Since each ADO is represented by a $d \times d$ matrix, the number of complex
+unknowns in the unrestricted representation of the truncated hierarchy is
+\begin{equation}
+\mathcal{N} = d^2 M(K,N).
+\end{equation}
 
 \section{Model and hierarchy}\label{sec:model}
 
