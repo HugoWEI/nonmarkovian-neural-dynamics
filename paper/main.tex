@@ -863,7 +863,38 @@ in Sec.~\ref{sec:spectral}.
 
 The main computational advantage of the reduction arises instead from the
 construction and storage of the Krylov basis. GMRES constructs an orthonormal
-basis of the Krylov subspace through the Arnoldi process. At iteration $j$, a
+basis of the Krylov subspace through the Arnoldi process.
+
+Starting from the normalised initial residual
+\begin{equation}
+v_1 = \frac{r_0}{\|r_0\|_2},
+\end{equation}
+the Arnoldi process constructs successive orthonormal basis vectors by applying
+the operator and orthogonalising the resulting vector against the existing
+basis. At iteration $j$, we compute
+\begin{equation}
+w_j = S_E v_j ,
+\end{equation}
+and remove its components along the previously constructed vectors:
+\begin{equation}
+h_{ij} = v_i^\dagger w_j, \quad i = 1, \ldots, j, \qquad
+\widehat w_j = w_j - \sum_{i=1}^{j} h_{ij} v_i .
+\end{equation}
+The next basis vector is obtained by normalisation,
+\begin{equation}
+h_{j+1,j} = \|\widehat w_j\|_2, \qquad v_{j+1} = \frac{\widehat w_j}{h_{j+1,j}},
+\end{equation}
+provided $h_{j+1,j} \ne 0$. Combining these expressions gives the Arnoldi
+recurrence,
+\begin{equation}
+S_E v_j = \sum_{i=1}^{j+1} h_{ij} v_i .
+\label{eq:arnoldi}
+\end{equation}
+The coefficients $h_{ij}$ form an upper Hessenberg matrix, whose entries vanish
+below the first subdiagonal. In exact arithmetic, this recurrence holds for both
+classical and modified Gram--Schmidt orthogonalisation.
+
+ At iteration $j$, a
 new vector must be orthogonalised against the $j$ previously constructed basis
 vectors. For vectors of length $\mathcal N$, this requires
 $\mathcal O(j\mathcal N)$ arithmetic operations. After $m$ iterations, the
@@ -1298,8 +1329,7 @@ These results suggest that further improvements in the efficiency of stationary
 HEOM solvers cannot rely solely on reducing the dimension of the hierarchy. They
 also require exploiting its structure when constructing the preconditioner.
 
-\section{Non-diagonal system Hamiltonians and symmetry preservation}\label{sec:nondiag}
-% TODO(author): section title is a placeholder
+\section{Spectral inversion and symmetry preservation}\label{sec:nondiag}
 
 \subsection{Spectral representation of the local inverse}\label{sec:spectral}
 
@@ -1522,6 +1552,142 @@ additional approximation in exact arithmetic.
 This modification allows us to retain the computational advantages of spectral
 inversion while preserving the symmetry structure of the original HEOM
 representation.
+
+\subsection{Numerical impact on Krylov convergence}\label{sec:leak-numerics}
+
+To investigate the numerical consequences of symmetry leakage, we consider a
+spinful double quantum dot with a Hilbert space of dimension $d = 16$. Unlike
+the Anderson impurity model considered in Sec.~\ref{sec:solvers}, its
+Hamiltonian contains hopping terms and is therefore non-diagonal in the
+occupation basis. We consider two variants of this model: one conserving the
+particle number of each spin species, and another including pairing terms and a
+transverse field, for which only fermionic parity is conserved.
+
+For a Padé order $N_{\mathrm P} = 1$ and a hierarchy depth $N = 2$, the reduced
+system contains $4{,}352$ unknowns. However, the symmetry sector containing the
+stationary solution accounts for only a fraction of these unknowns
+(Table~\ref{tab:sectors}).
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Conserved quantities & Reduced dimension & Physical sector dimension & Fraction \\
+\midrule
+Spin-resolved particle numbers & 4{,}352 & 420 & 9.7\% \\
+Fermionic parity & 4{,}352 & 2{,}176 & 50\% \\
+\bottomrule
+\end{tabular}
+\caption{Dimension of the symmetry sector containing the stationary solution
+for the spinful double quantum dot ($N_{\mathrm P} = 1$, $N = 2$).}
+\label{tab:sectors}
+\end{table}
+
+We compare three implementations of the local inverse:
+\begin{itemize}
+\item explicit inversion of the local blocks, preserving their sparse symmetry
+  structure;
+\item spectral inversion as described in Sec.~\ref{sec:spectral};
+\item spectral inversion with restoration of symmetry-imposed zeros, as
+  described in Sec.~\ref{sec:symmetry}.
+\end{itemize}
+
+For the number-conserving model, the reduced operators obtained using the
+explicit and spectral inverses agree to a relative difference of approximately
+$8\times10^{-16}$ when applied to random vectors. Nevertheless, their behaviour
+within GMRES differs substantially.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+Model & Depth & GMRES restart length & Explicit inverse & Spectral inverse & Increase \\
+\midrule
+Number conserving & 2 & None & 194 & 254 & 31\% \\
+Number conserving & 2 & 100 & 322 & 526 & 63\% \\
+Number conserving & 2 & 30 & 559 & 933 & 67\% \\
+Number conserving & 3 & None & 374 & 434 & 16\% \\
+Parity conserving & 2 & None & 426 & 480 & 13\% \\
+Parity conserving & 2 & 100 & 683 & 685 & 0.3\% \\
+\bottomrule
+\end{tabular}
+\caption{Number of GMRES iterations required for convergence using the explicit
+and spectral implementations of the local inverse.}
+\label{tab:leak-iters}
+\end{table}
+
+The spectral implementation increases the number of iterations required for
+convergence by up to 67\% in the number-conserving model, despite producing a
+numerically equivalent final solution.
+
+\paragraph{Evolution of symmetry leakage.} To understand this difference, we
+monitor the norm of the component of each Arnoldi vector outside the physical
+symmetry sector,
+\begin{equation}
+\|\ell_j\|_2 = \|Q v_j\|_2 .
+\end{equation}
+With the explicit sector-preserving inverse, this quantity remains exactly zero
+throughout the iteration. With the spectral inverse, however, components of
+order $10^{-17}$ appear outside the physical sector during the first
+iterations.
+
+In the number-conserving model, these components subsequently grow by an
+average factor of approximately 1.9 per iteration during the growth phase.
+Their norm exceeds $10^{-12}$ after 22 iterations and becomes of order unity
+after approximately 60 iterations.
+
+To identify the origin of this amplification, we examine the individual
+contributions to the Arnoldi recurrence derived in Sec.~\ref{sec:symmetry}. The
+normalisation coefficients $h_{j+1,j}$ remain above 0.8, with a geometric mean
+of approximately 2.8 during the growth phase. The amplification is therefore
+not caused by a near-breakdown of the Arnoldi process. Instead, the
+matrix--vector product amplifies the complementary component by a factor of
+approximately 5.2,
+\begin{equation}
+\frac{\|Q w_j\|_2}{\|Q v_j\|_2} \approx 5.2,
+\end{equation}
+while orthogonalisation removes relatively little of this component. After
+normalisation, the resulting amplification is approximately
+\begin{equation}
+\frac{5.2}{2.8} \approx 1.9,
+\end{equation}
+consistent with the observed growth of the leakage.
+
+Furthermore, by separating the contributions of the rounding errors introduced
+at different iterations, we find that those introduced during the first ten
+iterations account for nearly all the subsequent leakage during the measured
+growth phase. The growth is therefore primarily driven by the repeated
+propagation of initially small rounding errors rather than by the continuous
+accumulation of new errors.
+
+Restarting GMRES does not eliminate this phenomenon, since components outside
+the physical sector may persist in the residual used to initialise the next
+restart cycle.
+
+\paragraph{Effect of the symmetry-preserving implementation.} When the
+symmetry-imposed zeros are restored after each application of the spectral
+inverse, the leakage remains exactly zero throughout the Arnoldi process. Across
+all tested configurations, the resulting iteration counts agree with those
+obtained using the explicit sector-preserving inverse to within two iterations.
+
+The impact of symmetry leakage on convergence is considerably smaller for the
+parity-conserving model. In this case, the spectra of the two parity sectors
+are similar, suggesting that the additional directions explored by GMRES do not
+introduce substantially different spectral components. Symmetry leakage
+therefore does not necessarily lead to slower convergence. Its impact depends on
+the properties of the operator in both the physical sector and its complement.
+
+The amplification of rounding errors in Krylov methods has been studied
+extensively in numerical linear algebra, particularly in the context of Lanczos
+iterations~\cite{Paige1980,MeurantStrakos2006,Eckseler2025}. The present
+observations illustrate a related mechanism arising from different
+implementations of the same HEOM operator, where the principal consequence is
+an increase in the computational cost rather than a deterioration of the final
+numerical accuracy.
+
+These results motivate explicitly preserving the symmetry structure of the
+hierarchy whenever the application of its generator involves transformations
+that may introduce numerical components outside the physical sector.
 
 \section{Model and hierarchy}\label{sec:model}
 
