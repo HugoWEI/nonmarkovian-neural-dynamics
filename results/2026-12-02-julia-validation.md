@@ -87,10 +87,13 @@ Full table: `experiments/julia_validation/results/TABLE.md` (and `comparison.jso
 | | BJ, sector / spectral | **both fail** (5000 its) | 5000 / 5000 | 2.3e-6 / 2.0e-6 |
 | Anderson N_k=5 n=4 (207k) | GMRES / BJ / direct | 0.98 / 1.62, 0.29 / 0.43, 2.3 / 8.1 | 189 / 189, 38 / 38 | 1.5e-13 / 1.5e-13 |
 | Anderson N_k=7 n=4 (663k) | GMRES / BJ / direct | 3.9 / 15.9, 1.06 / 2.65, 24 / 86 | 199 / 199, 39 / 39 | 2.4e-13 / 2.4e-13 |
-| **two-level (0,0)** | number-cons. n=2 | 0.065 / 0.056 | 10 / 10 | 2.2e-14 / 2.2e-14 |
-| | parity-only n=2 | 0.49 / 0.39 | 10 / 10 | 9.4e-15 / 9.4e-15 |
-| | **parity-only n=3** (BJ fails) | **7.0 / 4.6** | **8 / 8** | 4.1e-14 / 4.1e-14 |
-| | Anderson N_k=5 / N_k=7 | 0.31 / 0.29, 0.76 / 0.94 | 6 / 6 | 3.3e-14, 7.6e-14 (both) |
+| **two-level (0,0)** | number-cons. n=2 | 0.066 / 0.056 | 10 / 10 | 2.2e-14 / 2.2e-14 |
+| | parity-only n=2 | 0.43 / 0.39 | 10 / 10 | 9.4e-15 / 9.4e-15 |
+| | **parity-only n=3** (BJ fails) | **6.2 / 4.6** | **8 / 8** | 4.1e-14 / 4.1e-14 |
+| | Anderson N_k=5 / N_k=7 | 0.29 / 0.29, 0.81 / 0.94 | 6 / 6 | 3.3e-14, 7.6e-14 (both) |
+| bosonic chain λ=0.5 n=5 (32k) | **two-level (0,0)** | **8.2 / 21.1** | **15 / 15** | 2.4e-14 / 2.3e-14 |
+| | GMRES, no preconditioner | 24.6 / 31.8 | 4294 / 4298 | 1.6e-13 / 1.6e-13 |
+| | BJ | **both fail** (5000 its) | 5000 / 5000 | 0.19 / 0.19 |
 
 **Validation results.**
 * **Convergence decisions:** identical in 28/28 pairs (with the bosonic chain), including both languages failing with
