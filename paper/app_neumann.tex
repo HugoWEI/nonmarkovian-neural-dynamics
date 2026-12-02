@@ -141,22 +141,75 @@ a posteriori, but local and inexpensive. The sharpest local certificate is the
 Perron root $\rho(G)$ of Theorem~\ref{thm:neumann} itself.
 
 \paragraph{Bosonic hierarchies.}
-For bosonic hierarchies we use the symmetric ($\sqrt{n}$-scaled)
-normalisation, in which the upward and downward couplings of exponent $k$ carry
-the factors $\sqrt{n_k+1}$ and $\sqrt{n_k}$; it is related to the unscaled
-hierarchy by a diagonal rescaling of the ADOs and therefore has the same
-$\rho(J)$. The same
-argument then applies, with a factor $n_k+1$ in the self-energy and
-$\sqrt{(n_k+1)\,n_{k'}}$ in the off-diagonal blocks. Counting the induced
-neighbours of a tier-$p$ ADO with these factors gives
+A tier-$p$ bosonic ADO, $p=N-1$, is labelled by a multi-index $\mathbf n$
+with $\sum_k n_k = p$, and every exponent can be raised. We use the symmetric
+($\sqrt{n}$-scaled) normalisation, which is related to the unscaled hierarchy
+by a diagonal rescaling of the ADOs and therefore has the same $\rho(J)$. In it,
+the occupation factors separate from the couplings,
 \begin{equation}
-\rho(J) \le
+\mathcal A_{\mathbf n,k} = \sqrt{n_k+1}\,\tilde{\mathcal A}_k,
+\qquad
+\mathcal C_{\mathbf m,k} = \sqrt{m_k}\,\tilde{\mathcal C}_k,
+\end{equation}
+and we define the occupation-free constants
+$\tilde a_k = \sup\|\tilde{\mathcal A}_k\|_2$,
+$\tilde b_k = \sup\|\tilde{\mathcal C}_k\|_2$ and
+$\kappa^2 = \max_k \tilde a_k\tilde b_k$; these are the constants that enter
+Eq.~\eqref{eq:apriori-boson} below.
+
+\emph{Diagonal blocks.} Raising exponent $k$ and lowering it again gives the
+factor $\sqrt{n_k+1}\sqrt{n_k+1} = n_k+1$, so the self-energy obeys
+\begin{equation}
+\sigma_{\mathbf n} \le \sum_{k=1}^{K}
+\frac{(n_k+1)\,\tilde a_k\tilde b_k}{\operatorname{Re}g_{\mathbf n}+\operatorname{Re}\gamma_k}
+\le \frac{(K+p)\,\kappa^2}{N\gamma_{\min}},
+\end{equation}
+using $\sum_k(n_k+1) = K+p$ and
+$\operatorname{Re}g_{\mathbf n}+\operatorname{Re}\gamma_k \ge (p+1)\gamma_{\min}
+= N\gamma_{\min}$. With $\operatorname{Re}g_{\mathbf n}\ge p\gamma_{\min}$,
+Eq.~\eqref{eq:margin} gives the margin
+\begin{equation}
+\operatorname{Re}g_{\mathbf n}-\sigma_{\mathbf n} \ge
+\frac{\Delta_{\mathrm B}}{N\gamma_{\min}},
+\qquad
+\Delta_{\mathrm B} = Np\,\gamma_{\min}^2-(K+p)\,\kappa^2 ,
+\end{equation}
+so every diagonal block is invertible when $\Delta_{\mathrm B}>0$.
+
+\emph{Off-diagonal blocks.} The induced neighbours of $\mathbf n$ are
+$\mathbf n' = \mathbf n+\mathbf e_k-\mathbf e_{k'}$ with $k\ne k'$ and
+$n_{k'}\ge1$; distinct pairs $(k,k')$ again give distinct $\mathbf n'$. The
+intermediate ADO is $\mathbf m = \mathbf n+\mathbf e_k$, with $m_{k'} = n_{k'}$,
+so
+\begin{equation}
+\|T_{\mathbf n\mathbf n'}\|_2 \le
+\frac{\sqrt{(n_k+1)\,n_{k'}}\;\tilde a_k\tilde b_{k'}}
+{\operatorname{Re}g_{\mathbf n}+\operatorname{Re}\gamma_k} .
+\end{equation}
+With the balancing weights $w_{\mathbf n} = \prod_k s_k^{n_k}$ and
+$s_k = \sqrt{(\tilde b_k+\varepsilon)/(\tilde a_k+\varepsilon)}$, one again has
+$w_{\mathbf n'}/w_{\mathbf n} = s_k/s_{k'}$, so each weighted mixed product
+$(\tilde a_ks_k)(\tilde b_{k'}/s_{k'})$ is at most $\kappa_\varepsilon^2$, and the
+weighted off-diagonal row sum is at most $\kappa_\varepsilon^2/(N\gamma_{\min})$
+times
+\begin{equation}
+\sum_{k}\;\sum_{k'\ne k,\ n_{k'}\ge1} \sqrt{n_k+1}\,\sqrt{n_{k'}}
+\le \Big(\sum_{k=1}^{K}\sqrt{n_k+1}\Big)
+\Big(\sum_{k':\,n_{k'}\ge1}\sqrt{n_{k'}}\Big)
+\le \sqrt{K(K+p)}\;\sqrt{\min(K,p)\,p} .
+\end{equation}
+The first inequality adds the nonnegative terms with $k = k'$. The second
+applies the Cauchy--Schwarz inequality to each factor: the first sum has $K$
+terms whose squares add up to $K+p$, and the second has at most $\min(K,p)$
+nonzero terms whose squares add up to $p$. Dividing by the margin and letting
+$\varepsilon\to0$ as in the fermionic case gives
+\begin{equation}
+\rho(J) \le q_w \le
 \frac{\kappa^2\sqrt{K(K+p)\min(K,p)\,p}}{Np\,\gamma_{\min}^2-(K+p)\,\kappa^2},
 \qquad p = N-1,
 \label{eq:apriori-boson}
 \end{equation}
-whenever the denominator is positive, which again also guarantees the
-invertibility of the diagonal blocks. Bounds~B and~C and $\rho(G)$ are evaluated
+whenever $\Delta_{\mathrm B}>0$. Bounds~B and~C and $\rho(G)$ are evaluated
 for bosonic hierarchies in the same symmetric normalisation.
 
 \paragraph{Comparison with measured spectral radii.}

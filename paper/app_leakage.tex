@@ -12,7 +12,7 @@ Let $A\in\mathbb{C}^{n\times n}$ be the exact operator, here the reduced
 operator $S_E$ of Eq.~\eqref{eq:matfree}, including the trace term, and let
 $b$ be the right-hand side. Let $\Pi$ be an orthogonal projector and $Q=I-\Pi$ such that
 \begin{equation}
-QA\Pi = 0, \qquad Pb = b,
+QA\Pi = 0, \qquad \Pi b = b,
 \label{eq:app-inv}
 \end{equation}
 that is, $\operatorname{range}\Pi$ is an invariant subspace of $A$ that
@@ -88,7 +88,7 @@ block, or $\hat A=\Pi \tilde A\Pi +Q\tilde AQ$.
 
 \begin{proof}
 The induction above, applied to $\hat A$, gives $Qv_j=0$ for all $j$. Hence
-$\hat Av_j = \Pi \hat APv_j$ for all $j$, so the Arnoldi relation, the
+$\hat Av_j = \Pi \hat A\Pi v_j$ for all $j$, so the Arnoldi relation, the
 Hessenberg matrix and the least-squares problems of GMRES are those of
 $\Pi \hat A\Pi$ on $\operatorname{range}\Pi$.
 \end{proof}
@@ -166,15 +166,15 @@ $\ell_{j+1}=Qw_j/h_{j+1,j}$,
 = \frac{\|Qw_j\|_2/\|\ell_j\|_2}{h_{j+1,j}},
 \qquad
 \frac{\theta_{j+1}}{\theta_j}
-= \frac{\|Qw_j\|_2/\|Qv_j\|_2}{\|Pw_j\|_2/\|Pv_j\|_2},
-\quad \theta_j = \frac{\|Qv_j\|_2}{\|Pv_j\|_2}.
+= \frac{\|Qw_j\|_2/\|Qv_j\|_2}{\|\Pi w_j\|_2/\|\Pi v_j\|_2},
+\quad \theta_j = \frac{\|Qv_j\|_2}{\|\Pi v_j\|_2}.
 \label{eq:app-step}
 \end{equation}
 The normalisation coefficient cancels from the relative leakage $\theta_j$.
 The relative leakage grows when the propagated complementary component
 $\|Qw_j\|/\|Qv_j\|\approx\|A_Q\ell_j\|/\|\ell_j\|$ is larger than what
 remains of the in-sector component after orthogonalisation,
-$\|Pw_j\|/\|Pv_j\|\approx h_{j+1,j}$. The orthogonalisation removes
+$\|\Pi w_j\|/\|\Pi v_j\|\approx h_{j+1,j}$. The orthogonalisation removes
 the in-sector directions already captured by the Krylov space, but it
 removes almost nothing from the leakage, because the earlier $\ell_i$ that
 it subtracts are smaller. A near breakdown $h_{j+1,j}\ll\|\tilde A\|$
@@ -240,30 +240,45 @@ solution $x_\star = A^{-1}b$ lies in $\operatorname{range}\Pi$, with
 $x_\star = A_\Pi ^{-1}b$.
 \item[(ii)] For any $\hat A$ with $Q\hat A\Pi =0$ and $\Pi \hat A\Pi =\Pi A\Pi$, the
 vector $x_\star$ solves $\hat Ax=b$. Starting from $x_0\in\operatorname{range}\Pi$,
-GMRES on $\hat A$ reaches $x_\star$ after at most $\dim\operatorname{range}\Pi$
-steps in exact arithmetic. This holds even if $Q\hat AQ$ is singular.
-\item[(iii)] If instead $\Pi \hat A\Pi =\Pi \tilde A\Pi$ (the implementation is
-perturbed inside the sector as well), the projected problem has the
-solution $\hat x=(\Pi \tilde A\Pi |_{\operatorname{range}\Pi})^{-1}b$, and
-$\|\hat x-x_\star\|/\|x_\star\|$ obeys the usual perturbation bound with
-$\|\Pi \Delta A\Pi \|$ and $\kappa(A_\Pi )$. The projection adds no error to that of
-the implementation.
+unrestarted GMRES on $\hat A$ reaches $x_\star$ after at most
+$\dim\operatorname{range}\Pi$ steps in exact arithmetic. This holds even if
+$Q\hat AQ$ is singular.
+\item[(iii)] Suppose instead that $\Pi \hat A\Pi =\Pi \tilde A\Pi$ (the
+implementation is perturbed inside the sector as well), and that the
+perturbed restriction $\tilde A_\Pi=\Pi \tilde A\Pi |_{\operatorname{range}\Pi}$
+is invertible, which holds in particular when
+$\|A_\Pi^{-1}\Pi\Delta A\Pi\|<1$. Then unrestarted GMRES on $\hat A$ from
+$x_0\in\operatorname{range}\Pi$ reaches
+$\hat x=\tilde A_\Pi^{-1}b$, and if $\epsilon\,\kappa(A_\Pi)<1$ with
+$\epsilon=\|\Pi\Delta A\Pi\|/\|A_\Pi\|$,
+\[
+\frac{\|\hat x-x_\star\|}{\|x_\star\|}\le
+\frac{\epsilon\,\kappa(A_\Pi)}{1-\epsilon\,\kappa(A_\Pi)} .
+\]
+The projection adds no error to that of the implementation.
 \item[(iv)] Invariance is necessary. If $QA\Pi \neq0$, replacing $A$ by
 $\Pi A\Pi +QAQ$ changes the solution in general.
 \end{enumerate}
 \end{proposition}
 
 \begin{proof}
-(i) For $x\in\operatorname{range}\Pi$, $Ax=\Pi Ax+QAPx=A_Px$, so $A_Px=0$
+(i) For $x\in\operatorname{range}\Pi$, $Ax=\Pi Ax+QA\Pi x=A_\Pi x$, so $A_\Pi x=0$
 implies $x=0$; $A_\Pi$ is injective on a finite-dimensional space, hence
 invertible, and $x=A_\Pi ^{-1}b\in\operatorname{range}\Pi$ satisfies $Ax=b$;
 by uniqueness $x=x_\star$.
-(ii) $\hat Ax_\star = \Pi \hat APx_\star + Q\hat APx_\star = \Pi APx_\star = b$.
+(ii) $\hat Ax_\star = \Pi \hat A\Pi x_\star + Q\hat A\Pi x_\star = \Pi A\Pi x_\star = b$.
 By Proposition~\ref{prop:app-preserve} the iteration is GMRES for the
 invertible $A_\Pi$ on $\operatorname{range}\Pi$, which terminates with
 $x_\star$ in at most $\dim\operatorname{range}\Pi$ steps; $Q\hat AQ$ is never
 applied to a nonzero vector.
-(iii) Same argument with $\Pi \tilde A\Pi$ in place of $\Pi A\Pi$.
+(iii) If $\|A_\Pi^{-1}\Pi\Delta A\Pi\|<1$, then
+$\tilde A_\Pi=A_\Pi(I+A_\Pi^{-1}\Pi\Delta A\Pi)$ is invertible by the Neumann
+series. With $\tilde A_\Pi$ invertible, the argument of (ii) applies with
+$\Pi\tilde A\Pi$ in place of $\Pi A\Pi$, so GMRES reaches $\hat x$. From
+$\tilde A_\Pi\hat x=A_\Pi x_\star$ one has
+$\hat x-x_\star=-A_\Pi^{-1}\Pi\Delta A\Pi\,\hat x$, hence
+$\|\hat x-x_\star\|\le\epsilon\kappa(A_\Pi)(\|x_\star\|+\|\hat x-x_\star\|)$,
+which rearranges to the stated bound.
 (iv) A random $A$ provides a counterexample (Sec.~\ref{app:checks}).
 \end{proof}
 

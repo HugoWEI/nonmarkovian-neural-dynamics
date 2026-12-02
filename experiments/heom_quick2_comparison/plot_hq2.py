@@ -3,7 +3,7 @@
 (a) solver phase (ours: reduction + preconditioner set-up + GMRES; HEOM-QUICK2: its
     solver routine) on the Anderson model, 1 thread, median of 3.
 (b) end-to-end time; ours split into QuTiP generator assembly and solver phase.
-(c) iterations on the 16-point stress grid (Anderson Nk=5, n=4); failures on the top band.
+(c) iterations on the 16-point stress grid (Anderson N_P=5, N=4); failures on the top band.
 
 Usage: python plot_hq2.py  -> hq2_comparison.{pdf,png} next to this file
 """
@@ -28,7 +28,7 @@ fig = plt.figure(figsize=(7.2, 6.6))
 gs = fig.add_gridspec(2, 2, height_ratios=[1, 1.15])
 axes = [fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1]), fig.add_subplot(gs[1, :])]
 cases = ["anderson:5:4", "anderson:7:4", "anderson:9:4"]
-clab = [r"$N_k=5$", r"$N_k=7$", r"$N_k=9$"]
+clab = [r"$N_{\mathrm{P}}=5$", r"$N_{\mathrm{P}}=7$", r"$N_{\mathrm{P}}=9$"]
 get = lambda c, m: next(r for r in D["speed"] if r["case"] == c and r["method"] == m)
 series = [("ours twolevel0", "two-level GMRES (ours)", OURS),
           ("HEOM-QUICK2 tfqmr", "HEOM-QUICK2 TFQMR", TFQMR),
@@ -55,8 +55,6 @@ for j, c in enumerate(cases):
     ax.text(x[j], max(get(c, m)["solver_s"] for m, _, _ in series) * 1.03 + 0.1,
             f"{best / o:.1f}×", ha="center", va="bottom", fontsize=8.5, color=INK)
 ax.set_xticks(x, clab); style(ax, "(a) solver phase", "time (s), 1 thread")
-ax.text(0.02, 0.98, "residual: ours ≈1e-15\nHEOM-QUICK2 1e-11–1e-12", transform=ax.transAxes,
-        va="top", fontsize=7.5, color=MUTED)
 
 # (b) end-to-end
 ax = axes[1]
@@ -96,9 +94,19 @@ for k, (key, lab, col, mk) in enumerate(rob):
 ax.axhspan(1.3e4, 4e4, color="#f6f6f6", zorder=0)
 ax.text(-0.5, 5.5e4, "not converged (default settings)", ha="left", va="bottom", fontsize=7.5, color=MUTED)
 ax.set_yscale("log"); ax.set_ylim(2.5, 2.5e5)
-ax.set_xticks(xx, pts, rotation=45, ha="right", fontsize=7)
-ax.set_xlabel(r"$\Gamma$ / $T_{\mathrm{bath}}$ / $U$ (meV)")
-style(ax, r"(c) stress grid, $N_k=5$, $n=4$", "iterations")
+ax.set_xticks(xx, [f"{r['kT']:g}\n{r['U']:g}" for r in R], fontsize=7)
+ax.set_xlim(-0.6, len(R) - 0.4)
+for sep in (3.5, 7.5, 11.5):
+    ax.axvline(sep, color=GRID, lw=0.8, zorder=0)
+from matplotlib.transforms import blended_transform_factory
+tr = blended_transform_factory(ax.transData, ax.transAxes)
+ax.text(-0.75, -0.035, r"$T_{\mathrm{bath}}$", transform=tr, ha="right", va="top", fontsize=7, color=MUTED)
+ax.text(-0.75, -0.085, r"$U$", transform=tr, ha="right", va="top", fontsize=7, color=MUTED)
+for g, G in enumerate(sorted({r["G"] for r in R})):
+    ax.text(4 * g + 1.5, -0.16, rf"$\Gamma = {G:g}$", transform=tr, ha="center", va="top", fontsize=8, color=INK)
+    ax.plot([4 * g - 0.3, 4 * g + 3.3], [-0.145, -0.145], transform=tr, color=MUTED, lw=0.8, clip_on=False)
+ax.set_xlabel("all energies in meV", labelpad=22, fontsize=7.5, color=MUTED)
+style(ax, r"(c) stress grid, $N_{\mathrm{P}}=5$, $N=4$", "iterations")
 handles = [Line2D([], [], marker=mk, color=col, ls="none", ms=6, label=lab) for _, lab, col, mk in rob]
 handles.append(Line2D([], [], marker="x", color=MUTED, ls="none", ms=6, mew=2, label="failed"))
 ax.legend(handles=handles, loc="center left", bbox_to_anchor=(0.0, 0.66), fontsize=7.5, ncol=3, columnspacing=1.0, handletextpad=0.3)
