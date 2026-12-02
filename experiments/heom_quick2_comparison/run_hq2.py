@@ -31,7 +31,7 @@ $para1    eup={E}d0    edown= {E}d0    uu= {U}d0     $end
 
 $converge    maxit0={maxit}    crit= {crit}    $end
 
-$jobinfo    lsparse=.true.    psdjob=T    ltrun_der={der}    $end
+$jobinfo    lsparse={SPA}    psdjob=T    ltrun_der={der}    $end
 
 $method methodss={meth} $end
 
@@ -39,16 +39,24 @@ $field fieldtype=0 $end
 1.0d-20 1.0d-20
 """
 
-def run(binary, nk, depth, method, crit, root, G=0.1, T=0.03, U=1.0, timeout=600):
+def run(binary, nk, depth, method, crit, root, G=0.1, T=0.03, U=1.0, timeout=600, EJF=None, maxit=None):
+    """EJF: Jacobi damping shift e_jacobi as a multiple of HEOM-QUICK2's own suggested value
+    (input option $jacobi lread_jacobi=T e_jacobi=... $end; read from a 1-iteration pre-run)."""
     E = -U / 2
+    extra = ""
+    if EJF is not None:
+        pre = run(binary, nk, depth, "jacobi", crit, root, G, T, U, timeout, None, 1)
+        ej = pre["suggested_ejac_meV"] * EJF
+        extra = f"\n$jacobi lread_jacobi=.true. e_jacobi={ej:.10e} $end\n"
     der = method == "tfqmr_der"
     ntier = depth if der else depth + 1
-    meth = 4 if method == "jacobi" else 2
-    maxit = 200000 if method == "jacobi" else 40000
-    wd = root / f"a{nk}_{depth}_G{G}_T{T}_U{U}_{method}_{crit:.0e}_{os.getpid()}"
+    meth = {"jacobi": 4, "bicg": 0}.get(method, 2)
+    maxit = int(maxit) if maxit else (200000 if method == "jacobi" else 40000)
+    wd = root / f"a{nk}_{depth}_G{G}_T{T}_U{U}_{method}{'_ejf'+str(EJF) if EJF else ''}_{crit:.0e}_{os.getpid()}_{maxit or 0}"
     wd.mkdir(parents=True, exist_ok=True)
     (wd / "input.gr").write_text(TEMPLATE.format(ntier=ntier, nk=nk, maxit=maxit, crit=f"{crit:.2E}",
-                                                 der=".true." if der else ".false.", meth=meth, G=G, T=T, U=U, E=E))
+                                                 der=".true." if der else ".false.", meth=meth, G=G, T=T, U=U, E=E,
+                                                 SPA=".false." if method == "bicg" else ".true.") + extra)
     before = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     t0 = time.perf_counter()
     with open(wd / "input.gr") as fi, open(wd / "out.gr", "w") as fo:
@@ -61,8 +69,10 @@ def run(binary, nk, depth, method, crit, root, G=0.1, T=0.03, U=1.0, timeout=600
     rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss  # KiB, max over children so far
     out = (wd / "out.gr").read_text(errors="replace")
     g = lambda pat, conv=float: (lambda m: conv(m[-1]) if m else None)(re.findall(pat, out))
-    rec = dict(case=f"anderson:{nk}:{depth}", method=method, crit=crit, rc=rc, G=G, kT=T, U=U,
-               converged=(rc == 0 and ("converged" in out or "succesfully" in out)),
+    rec = dict(case=f"anderson:{nk}:{depth}", method=method, crit=crit, rc=rc, G=G, kT=T, U=U, EJF=EJF,
+               suggested_ejac_meV=g(r"suggested ejac\s+([-\d.Ee+]+)"),
+               used_ejac_meV=g(r"ejac\s*=\s*([-\d.Ee+]+)"),
+               converged=(rc == 0 and ("converged after" in out or "succesfully" in out or "converged, final norm" in out) and "NOT converge" not in out),
                wall_s=wall, peak_rss_MiB=rss / 1024, rss_is_running_max=rss <= before,
                n_up=g(r"occupation, spin up =\s+([-\d.Ee+]+)"),
                iterations=g(r"(?:converged|stopped)\s+after\s+(\d+)", int) if method != "jacobi" else g(r"residue norm\s+(\d+)", int),
