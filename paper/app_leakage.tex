@@ -179,8 +179,12 @@ the in-sector directions already captured by the Krylov space, but it
 removes almost nothing from the leakage, because the earlier $\ell_i$ that
 it subtracts are smaller. A near breakdown $h_{j+1,j}\ll\|\tilde A\|$
 (the Krylov space almost exhausting the in-sector part of the problem) is
-the extreme case. One such step multiplies the relative leakage by
-$\|\tilde A\|/h_{j+1,j}$, and if the in-sector Krylov space becomes exactly
+the extreme case. In such a step the in-sector component is divided by the
+small $h_{j+1,j}$ while the propagated leakage can be of the size of
+$\|\tilde A\|\,\|\ell_j\|$, so the relative leakage can grow by a factor of up to
+order $\|\tilde A\|/h_{j+1,j}$. This describes a possible amplification
+mechanism, not an exact factor; the actual growth depends on
+$\|Qw_j\|/\|Qv_j\|$ in Eq.~\eqref{eq:app-step}. If the in-sector Krylov space becomes exactly
 invariant, the next Arnoldi vector consists of leakage alone. We
 observe the latter in the 60-digit test below, when the Krylov space
 exhausts a five-dimensional invariant subspace.

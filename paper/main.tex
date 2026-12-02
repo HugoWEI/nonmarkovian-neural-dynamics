@@ -808,7 +808,8 @@ independent operations on individual ADOs.
 
 This formulation allows us to employ Krylov subspace methods without storing
 the explicit reduced matrix. In this work, we use the generalised minimal
-residual method (GMRES), which is applicable to nonsymmetric linear systems.
+residual method (GMRES)~\cite{SaadSchultz1986}, which is applicable to
+nonsymmetric linear systems.
 Starting from an initial approximation $x_0$, with residual
 \begin{equation}
 r_0 = e_x - S_E x_0 ,
@@ -1899,6 +1900,14 @@ subsection, we construct such an approximation using a Neumann series.
 
 \subsection{Approximate inversion through a Neumann series}\label{sec:neumann}
 
+Approximate Schur complements and recursive elimination have been extensively
+investigated in the numerical linear algebra literature, including multilevel
+preconditioners and power-series approximations of Schur-complement
+inverses~\cite{SaadSuchomel2002,ZhengXiSaad2021}. Here, we exploit the specific
+structure of HEOM to define a tier-based decomposition and derive convergence
+bounds that explicitly account for the hierarchy depth, bath decay rates and
+system--bath coupling operators.
+
 Although the first Schur-complement elimination introduces couplings between
 ADOs within tier $N-1$, the local diagonal blocks may still dominate the action
 of the new deepest-tier operator $T$. We therefore decompose $T$ into its
@@ -2791,11 +2800,13 @@ system; these are different quantities.}
 \centering
 \includegraphics[width=\linewidth]{hq2_comparison.pdf}
 \caption{Two-level GMRES against HEOM-QUICK2 on the Anderson impurity model (one
-thread, one run at a time). (a)~Solver phase for $N = 4$, with the speed-up
-over the faster HEOM-QUICK2 solver; bars are medians of five runs and whiskers
-the range. (b)~End-to-end time; the hatched part is our QuTiP generator
-assembly. (c)~Iterations on the stress grid ($N_{\mathrm P} = 5$, $N = 4$;
-$\Gamma$, $T_{\mathrm{bath}}$, $U$ in meV). Runs that did not converge with
+thread per run). (a)~Solver phase for $N = 4$, with the speed-up over the
+faster HEOM-QUICK2 solver, from the isolated timing runs (one run at a time);
+bars are medians of five runs and whiskers the range. (b)~End-to-end time from
+the same isolated runs; the hatched part is our QuTiP generator assembly.
+(c)~Iterations on the stress grid ($N_{\mathrm P} = 5$, $N = 4$; $\Gamma$,
+$T_{\mathrm{bath}}$, $U$ in meV), from separate runs with up to eight
+executing concurrently; iteration counts do not depend on concurrency. Runs that did not converge with
 default settings are on the top band. Jacobi with twice the suggested damping
 shift is the only HEOM-QUICK2 solver that converges throughout. Two converged
 TFQMR runs, whose iteration counts are not reported by the package, and the two
@@ -3421,8 +3432,8 @@ environment, including its \path{Manifest.toml}, in
 \bibitem{Borrelli2019} R.~Borrelli, ``Density matrix dynamics in twin-formulation: An efficient methodology based on tensor-train representation of reduced equations of motion,'' J.\ Chem.\ Phys.\ \textbf{150}, 234102 (2019).
 \bibitem{Ke2022} Y.~Ke, R.~Borrelli, and M.~Thoss, ``Hierarchical equations of motion approach to hybrid fermionic and bosonic environments: Matrix product state formulation in twin space,'' J.\ Chem.\ Phys.\ \textbf{156}, 194102 (2022).
 \bibitem{Huang2023} Y.-T.~Huang, P.-C.~Kuo, N.~Lambert, M.~Cirio, S.~Cross, S.-L.~Yang, F.~Nori, and Y.-N.~Chen, ``An efficient Julia framework for hierarchical equations of motion in open quantum systems,'' Commun.\ Phys.\ \textbf{6}, 313 (2023).
-\bibitem{Cao2025} L.~Cao, L.~Ge, D.~Zhang, X.~Li, Y.~Wang, R.-X.~Xu, Y.~Yan, and X.~Zheng, ``Simulating non-Markovian open quantum dynamics with neural quantum states,'' arXiv:2404.11093.
-\bibitem{Cao2026} L.~Cao, L.~Ge, D.~Zhang, Y.~Wang, R.-X.~Xu, Y.~Yan, and X.~Zheng, ``Simulating non-Markovian open quantum dynamics by exploiting physics-informed neural network,'' arXiv:2603.08081.
+\bibitem{Cao2025} L.~Cao, L.~Ge, D.~Zhang, X.~Li, J.~Pan, Y.~Wang, R.-X.~Xu, Y.~Yan, and X.~Zheng, ``Simulating non-Markovian open quantum dynamics with neural quantum states,'' Phys.\ Rev.\ B \textbf{113}, L140301 (2026).
+\bibitem{Cao2026} L.~Cao, L.~Ge, D.~Zhang, Y.~Wang, R.-X.~Xu, Y.~Yan, and X.~Zheng, ``Simulating non-Markovian open quantum dynamics by exploiting physics-informed neural network,'' J.\ Chem.\ Phys.\ \textbf{164}, 194101 (2026).
 \bibitem{TanimuraWolynes1991} Y.~Tanimura and P.~G.~Wolynes, ``Quantum and classical Fokker--Planck equations for a Gaussian--Markovian noise bath,'' Phys.\ Rev.\ A \textbf{43}, 4131 (1991).
 \bibitem{IshizakiTanimura2005} A.~Ishizaki and Y.~Tanimura, ``Quantum dynamics of system strongly coupled to low-temperature colored noise bath: Reduced hierarchy equations approach,'' J.\ Phys.\ Soc.\ Jpn.\ \textbf{74}, 3131 (2005).
 \bibitem{Hou2015} D.~Hou, S.~Wang, R.~Wang, L.~Ye, R.~Xu, X.~Zheng, and Y.~Yan, ``Improving the efficiency of hierarchical equations of motion approach and application to coherent dynamics in Aharonov--Bohm interferometers,'' J.\ Chem.\ Phys.\ \textbf{142}, 104112 (2015).
@@ -3444,6 +3455,9 @@ environment, including its \path{Manifest.toml}, in
 \bibitem{Ostrowski1961} A.~M.~Ostrowski, ``On some metrical properties of operator matrices and matrices partitioned into blocks,'' J.\ Math.\ Anal.\ Appl.\ \textbf{2}, 161 (1961).
 \bibitem{FeingoldVarga1962} D.~G.~Feingold and R.~S.~Varga, ``Block diagonally dominant matrices and generalizations of the Gerschgorin circle theorem,'' Pacific J.\ Math.\ \textbf{12}, 1241 (1962).
 \bibitem{Krylov2023} A.~Montoison and D.~Orban, ``Krylov.jl: A Julia basket of hand-picked Krylov methods,'' J.\ Open Source Softw.\ \textbf{8}, 5187 (2023).
+\bibitem{SaadSchultz1986} Y.~Saad and M.~H.~Schultz, ``GMRES: A generalized minimal residual algorithm for solving nonsymmetric linear systems,'' SIAM J.\ Sci.\ Stat.\ Comput.\ \textbf{7}, 856--869 (1986).
+\bibitem{SaadSuchomel2002} Y.~Saad and B.~Suchomel, ``ARMS: An algebraic recursive multilevel solver for general sparse linear systems,'' Numer.\ Linear Algebra Appl.\ \textbf{9}, 359--378 (2002).
+\bibitem{ZhengXiSaad2021} Q.~Zheng, Y.~Xi, and Y.~Saad, ``A power Schur complement low-rank correction preconditioner for general sparse linear systems,'' SIAM J.\ Matrix Anal.\ Appl.\ \textbf{42}, 659--682 (2021).
 \end{thebibliography}
 
 \end{document}

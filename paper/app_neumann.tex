@@ -201,15 +201,27 @@ times
 The first inequality adds the nonnegative terms with $k = k'$. The second
 applies the Cauchy--Schwarz inequality to each factor: the first sum has $K$
 terms whose squares add up to $K+p$, and the second has at most $\min(K,p)$
-nonzero terms whose squares add up to $p$. Dividing by the margin and letting
-$\varepsilon\to0$ as in the fermionic case gives
+nonzero terms whose squares add up to $p$. Dividing by the margin gives, for
+every $\varepsilon>0$ and whenever $\Delta_{\mathrm B}>0$,
 \begin{equation}
 \rho(J) \le q_w \le
+\frac{\kappa_\varepsilon^2\sqrt{K(K+p)\min(K,p)\,p}}{\Delta_{\mathrm B}} ,
+\end{equation}
+where $q_w$ refers to the weights built from this $\varepsilon$. Since
+$\rho(J)$ does not depend on $\varepsilon$ and $\kappa_\varepsilon^2\to\kappa^2$,
+the limit $\varepsilon\to0$ yields
+\begin{equation}
+\rho(J) \le
 \frac{\kappa^2\sqrt{K(K+p)\min(K,p)\,p}}{Np\,\gamma_{\min}^2-(K+p)\,\kappa^2},
 \qquad p = N-1,
 \label{eq:apriori-boson}
 \end{equation}
-whenever $\Delta_{\mathrm B}>0$. Bounds~B and~C and $\rho(G)$ are evaluated
+whenever $\Delta_{\mathrm B}>0$. When all $\tilde a_k$ and $\tilde b_k$ are
+positive, $\varepsilon = 0$ is admissible and the positive weights with
+$s_k = \sqrt{\tilde b_k/\tilde a_k}$ give $q_w$ at most the right-hand side of
+Eq.~\eqref{eq:apriori-boson}. If some coupling norm vanishes,
+Eq.~\eqref{eq:apriori-boson} is a bound on $\rho(J)$ obtained as a limit, and
+no positive weight vector need attain it. Bounds~B and~C and $\rho(G)$ are evaluated
 for bosonic hierarchies in the same symmetric normalisation.
 
 \paragraph{Comparison with measured spectral radii.}
