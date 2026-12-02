@@ -12,7 +12,7 @@ was added. Code and data: `experiments/julia_validation/`.
 | spectral deepest-tier inverse with zero restoration (`SpectralDeepestInverse`) | ported (`SpectralInverse`, `preserve_zeros = true`) |
 | dense block inverse (reference) | ported (`_block_inverse_dense`) |
 | block Jacobi on the reduced system, identity on tier 0, right preconditioning | ported (`precond = :blockjacobi`) |
-| reduced direct solve | ported (`method = :direct`, UMFPACK; Python uses SuperLU) |
+| reduced direct solve | ported (`method = :direct`; dense LAPACK or UMFPACK by density, `lu_kind`; Python uses SuperLU) |
 | two-level preconditioner, order (0,0) (`two_level.py`) | **ported** after this validation (`precond = :twolevel`, `TwoLevelPreconditioner`; §5) |
 | two-level orders ≥ 1, residual correction | not ported (not recommended: consolidated report) |
 
@@ -25,7 +25,7 @@ counts unchanged).
 
 Julia 1.13.4, pinned environment `benchmarks/heom_steady_state/julia_env` (HierarchicalEOM
 2.17.0, Krylov 0.10.12; Project.toml and Manifest.toml unchanged). **31/31 tests pass** before
-the changes below and **40/40** after them (9 new two-level tests;
+the changes below and **43/43** after them (12 new tests;
 `experiments/julia_validation/results/pkgtest_*.log`). The code written in the cloud without
 Julia needed no correctness fix.
 
@@ -41,7 +41,16 @@ Changes made (no change of numerical results):
    3.43 → 0.26 s; parity n = 2: 3.95 → 0.57 s; parity n = 3: 105 → 6.1 s). Both trouble spots
    were flagged in `experiments/HANDOFF_julia.md`.
 4. Two-level preconditioner (0,0) ported (§5).
-5. Its coarse LU is dense when M₀ has ≥ 10 % nonzeros (`coarse = :auto`; §5).
+5. `_factorize`: dense LAPACK LU when a matrix has ≥ 10 % nonzeros and ≤ 15 000 rows, UMFPACK
+   otherwise; used by the two-level coarse operator (`coarse = :auto`) and the direct solve
+   (`lu_kind = :auto`). Direct solve, parity n = 2 (reduced matrix 21 % dense): 49.4 → 3.8 s,
+   1.43 → 0.95 GB, identical solution and exact zeros (SuperLU took 3–4 s with any ordering, so
+   the cause was density, not ordering).
+6. Two-level setup computes only the diagonal blocks of T = A_uu − B_u D⁻¹ C_u (one reused
+   workspace; the full intra-tier product is never formed): parity n = 3 memory 5.3 → 1.7 GB.
+   A first block-wise version used one sparse product per block and slowed the Anderson setup
+   (0.76 → 10.4 s at N_k = 7); replaced, now 0.81 s. Checked against the full product to
+   9×10⁻¹⁶ (Python port of the loop) and by a test.
 
 ## 3. Paired Julia/Python benchmark (`bench_julia.jl`, `bench_python.py`, `compare.py`)
 
@@ -73,7 +82,7 @@ Full table: `experiments/julia_validation/results/TABLE.md` (and `comparison.jso
 | | direct | 0.11 / 0.09 | – | 7.1e-16 / 1.1e-16 |
 | parity-only N_k=1 n=2 (35k) | GMRES, sector / spectral | 2.46 / 2.52, 0.57 / 1.59 | 689 / 689 | 2.8e-13 / 2.8e-13 |
 | | BJ, sector / spectral | 2.26 / 2.42, 1.06 / 1.77 | 455 / 451, 454 / 456 | 2.5e-13 / 1.9e-13 |
-| | direct | **49.4 / 2.1** | – | 1.6e-15 / 8.2e-16 |
+| | direct (dense LU after fix 5; was 49.4 s) | **3.8 / 2.1** | – | 1.7e-16 / 8.2e-16 |
 | parity-only N_k=1 n=3 (178k) | GMRES, sector / spectral | 39.2 / 18.9, 6.1 / 15.2 | 942 / 942 | 2.4e-13 / 2.4e-13 |
 | | BJ, sector / spectral | **both fail** (5000 its) | 5000 / 5000 | 2.3e-6 / 2.0e-6 |
 | Anderson N_k=5 n=4 (207k) | GMRES / BJ / direct | 0.98 / 1.62, 0.29 / 0.43, 2.3 / 8.1 | 189 / 189, 38 / 38 | 1.5e-13 / 1.5e-13 |
@@ -84,20 +93,21 @@ Full table: `experiments/julia_validation/results/TABLE.md` (and `comparison.jso
 | | Anderson N_k=5 / N_k=7 | 0.31 / 0.29, 0.76 / 0.94 | 6 / 6 | 3.3e-14, 7.6e-14 (both) |
 
 **Validation results.**
-* **Convergence decisions:** identical in 25/25 pairs, including both languages failing with
+* **Convergence decisions:** identical in 28/28 pairs (with the bosonic chain), including both languages failing with
   block Jacobi on parity n = 3 at the same residual level (2×10⁻⁶): the tier-0 failure
   (consolidated report) is reproduced by an independent implementation.
-* **Iteration counts:** identical in 23/25 pairs (all 5 two-level pairs). The two exceptions (BJ on parity n = 2:
+* **Iteration counts:** identical in 25/28 pairs (all 6 two-level pairs); the others differ by
+  < 1 % (BJ parity n = 2; unpreconditioned bosonic 4294/4298). The two exceptions (BJ on parity n = 2:
   455/451, 454/456) differ by < 1 % and come from the different GMRES implementations
   (Krylov.jl vs SciPy) where ρ(I − S P_BJ) > 1 makes the iteration sensitive to rounding.
 * **Full-hierarchy residuals:** ≤ 5×10⁻¹³ on both sides for every converged GMRES run;
   ≤ 2.2×10⁻¹⁴ for the direct solves.
-* **Physical observables:** for the 23 converged pairs, mode occupations ⟨n_k⟩ agree to
+* **Physical observables:** for the 25 converged pairs, mode occupations ⟨n_k⟩ agree to
   ≤ 1.2×10⁻¹², the spectrum of ρ₀ to ≤ 1.6×10⁻¹², and ρ₀ entry by entry to ≤ 5.4×10⁻¹³
   (≤ 10⁻¹³ except block Jacobi on parity n = 2; two-level ≤ 9.8×10⁻¹⁴), i.e. at the solver
   tolerance.
 * **Symmetry preservation:** the number of exact zeros in the reconstructed ADO vector is
-  identical in Julia and Python and across all methods of a case (25/25 pairs): sector and
+  identical in Julia and Python and across all methods of a case (28/28 pairs): sector and
   spectral (with zero restoration) inverses preserve the symmetry sectors identically in both
   languages.
 * **Runtime:** Julia is faster on the Anderson models (1.5–4×, all methods) and equal or
@@ -106,20 +116,20 @@ Full table: `experiments/julia_validation/results/TABLE.md` (and `comparison.jso
   matrix kept alongside the operator), Julia two-level 1.4–2.8× more (§4); spectral inverse
   lowest in both languages.
 
-## 4. Remaining performance gaps (recorded, not fixed)
+## 4. Performance gaps found, and their status
 
-1. **Julia direct solve on the parity-only double dot: 49 s and 1.4 GB vs 2.1 s and 0.28 GB
-   (SuperLU).** On the Anderson models Julia's direct solve is 3.5× *faster*. The gap is
-   specific to d = 16 with large dense sector blocks: UMFPACK's ordering/fill on
-   A − B D⁻¹ C + E. Not investigated further (it would mean changing the factorisation or
-   ordering, outside a validation). The manuscript's Julia timings use Anderson models.
-2. **Julia two-level on parity n = 3: 7.0 s and 5.3 GB vs 4.6 s and 1.9 GB.** The coarse
-   factorisation is now on par (3.2 s dense LAPACK vs 2.9 s SuperLU); the rest is setup
-   (products B_u D⁻¹ C_u and S_zu T_d⁻¹ S_uz) and memory held by those intermediates. Not
-   optimised further.
-3. **Julia sector-inverse GMRES on parity n = 3 is 2× slower than Python (39 vs 19 s)** at
-   identical iterations; on parity n = 2 the two are equal (2.46 vs 2.52 s). Probably
-   contention (it ran concurrently with the Python parity n = 3 runs); not re-measured.
+| gap (first measurement) | cause | status |
+|---|---|---|
+| spectral inverse 2–7× slower than Python | O(n²) structure check on a sparse matrix | **fixed** (fix 3): equal or faster |
+| direct solve, parity n = 2: 49.4 s vs 2.1 s | reduced matrix 21 % dense; UMFPACK slow there | **fixed** (fix 5): 3.8 s |
+| two-level coarse LU, parity n = 3: 19.4 s | coarse operator 26 % dense; same cause | **fixed** (fix 5): 3.2 s |
+| two-level memory, parity n = 3: 5.3 GB vs 1.9 GB | full product B_u D⁻¹ C_u formed for its diagonal blocks | **fixed** (fix 6): 1.7 GB |
+| sector GMRES, parity n = 3: 39 s vs 19 s | CPU contention (runs were concurrent) | **not a gap**: 16.3 s alone |
+| **two-level memory, bosonic chain: 5.4 GB vs 1.6 GB** | coarse operator below the 10 % rule → UMFPACK, whose fill exceeds SuperLU's | **open**; time is 2.6× better than Python (8.2 vs 21.1 s) |
+
+Open: the bosonic memory. A dense coarse LU would hold about 2.6 GB (n = 8960) and might be
+faster too; the 10 % threshold could be refined with this case. Not changed without a
+measurement.
 
 ## 5. Two-level preconditioner (0,0): port
 
@@ -145,11 +155,12 @@ zeros; bosonic model; clear error at depth 1.
 | Anderson N_k = 5 / 7 | 4816 / 8464 | 1.0 % / 0.8 % | 0.12 / 0.47 s | 4.2 / 21.6 s |
 
 Hence `coarse = :auto`: dense LAPACK LU when nnz(M₀) ≥ 0.1 n² and n ≤ 15 000 (≤ 3.6 GB),
-UMFPACK otherwise. Parity n = 3: 23.9 → 7.0 s (factorisation 19.4 → 3.2 s); Anderson
-unchanged (sparse). The bosonic chain (M₀ 40 % dense, n = 8960) would also take the dense path;
-no Julia bosonic-chain model exists in the benchmark, so this is not measured in Julia.
+UMFPACK otherwise. Parity n = 3: 23.9 → 7.0 s (factorisation 19.4 → 3.2 s), then 6.2 s and
+1.7 GB with fix 6; Anderson unchanged (sparse). The bosonic chain's M₀ (n = 8960) stays below
+the threshold before factorisation (its LU fills to 40 %) and takes the sparse path: 8.2 s,
+5.4 GB (§4).
 
-Validation against Python (table in §3): identical iterations (10, 10, 8, 6, 6), identical
+Validation against Python (table in §3): identical iterations (10, 10, 8, 6, 6, 15), identical
 full-hierarchy residuals, identical exact-zero counts, ρ₀ within 9.8×10⁻¹⁴, and convergence on
 parity n = 3 where block Jacobi fails in both languages.
 
