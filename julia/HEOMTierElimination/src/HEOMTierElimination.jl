@@ -397,7 +397,8 @@ Drop-in alternative to `steadystate(M)`; returns an `ADOs` object.
 - `method = :direct`: LU of the reduced matrix; exact to machine precision, best for small
   and medium hierarchies. `lu_kind = :auto` (default) uses a dense LAPACK LU when the reduced
   matrix has >= 10 % nonzeros and <= 15 000 rows (e.g. double dots with d = 16), UMFPACK
-  otherwise; `:sparse` / `:dense` force one.
+  otherwise; `:sparse` / `:dense` force one. The same rule and keyword select the LU of the
+  two-level coarse operator.
 - `block_inverse`: how the deepest-tier blocks are inverted.
   `:auto`/`:sector` (default): block by block within the symmetry sectors of the system
   Liouvillian (cheap setup, exact zeros, sparse application);
@@ -456,7 +457,8 @@ function steadystate_eliminated(M::HierarchicalEOM.AbstractHEOMLSMatrix; method:
         elseif precond === :twolevel
             Dexp === nothing && ((Dexp, _) = _block_inverse_sector(Dm, blk))
             levels = [_level(nv) for nv in M.hierarchy.idx2nvec]
-            t_pc = @elapsed P = TwoLevelPreconditioner(A + E, B, C, Dexp, levels[low], blk; info = info)
+            t_pc = @elapsed P = TwoLevelPreconditioner(A + E, B, C, Dexp, levels[low], blk;
+                                                       coarse = lu_kind, info = info)
             info === nothing || (info[:precond_setup_s] = t_pc)
             kw = (kw..., N = P)                   # right preconditioning
         elseif precond !== :none
