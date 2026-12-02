@@ -66,8 +66,13 @@ impurity model with $663{,}184$ unknowns, two-level preconditioning reduces the
 iteration count from 39 to 6 and the total computation time by a factor of 1.5
 relative to block-Jacobi preconditioning of the reduced system. It also achieves
 convergence to a residual tolerance of $10^{-12}$ in systems where conventional
-block-Jacobi preconditioning fails. The practical benefits of the reduction are
-further demonstrated in steady-state quantum transport and correlated-quench
+block-Jacobi preconditioning fails.
+
+Comparisons with the specialised stationary solvers of HEOM-QUICK2 show
+speed-ups of 1.4 to 2.5 in the solver phase and convergence across all tested
+physical parameter configurations without problem-specific tuning, albeit at a
+substantially higher memory cost in our current implementation. The practical
+benefits of the reduction are further demonstrated in steady-state quantum transport and correlated-quench
 simulations.
 \end{abstract}
 
