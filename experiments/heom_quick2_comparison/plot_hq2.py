@@ -1,0 +1,110 @@
+"""Figure for the HEOM-QUICK2 comparison (paper Sec. "Comparison with HEOM-QUICK2").
+
+(a) solver phase (ours: reduction + preconditioner set-up + GMRES; HEOM-QUICK2: its
+    solver routine) on the Anderson model, 1 thread, median of 3.
+(b) end-to-end time; ours split into QuTiP generator assembly and solver phase.
+(c) iterations on the 16-point stress grid (Anderson Nk=5, n=4); failures on the top band.
+
+Usage: python plot_hq2.py  -> hq2_comparison.{pdf,png} next to this file
+"""
+import json
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
+
+HERE = Path(__file__).parent
+D = json.load(open(HERE / "results_laptop_summary.json"))
+# fixed categorical order (validated palette): ours first
+OURS, TFQMR, JAC, JAC2, BICG = "#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"
+INK, MUTED, GRID = "#1f1f1f", "#5c5c5c", "#e4e4e4"
+plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 8, "axes.edgecolor": MUTED,
+                     "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED,
+                     "legend.frameon": False, "hatch.linewidth": 0.6})
+
+fig = plt.figure(figsize=(7.2, 6.6))
+gs = fig.add_gridspec(2, 2, height_ratios=[1, 1.15])
+axes = [fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1]), fig.add_subplot(gs[1, :])]
+cases = ["anderson:5:4", "anderson:7:4", "anderson:9:4"]
+clab = [r"$N_k=5$", r"$N_k=7$", r"$N_k=9$"]
+get = lambda c, m: next(r for r in D["speed"] if r["case"] == c and r["method"] == m)
+series = [("ours twolevel0", "two-level GMRES (ours)", OURS),
+          ("HEOM-QUICK2 tfqmr", "HEOM-QUICK2 TFQMR", TFQMR),
+          ("HEOM-QUICK2 jacobi", "HEOM-QUICK2 Jacobi", JAC)]
+x = np.arange(3); w = 0.26
+
+
+def style(ax, title, ylabel):
+    ax.set_title(title, loc="left", fontsize=9, color=INK)
+    ax.set_ylabel(ylabel)
+    ax.grid(axis="y", color=GRID, lw=0.8); ax.set_axisbelow(True)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+
+
+# (a) solver phase
+ax = axes[0]
+for i, (m, lab, col) in enumerate(series):
+    v = [get(c, m)["solver_s"] for c in cases]
+    b = ax.bar(x + (i - 1) * w, v, w - 0.03, color=col, label=lab)
+for j, c in enumerate(cases):
+    o = get(c, "ours twolevel0")["solver_s"]
+    best = min(get(c, "HEOM-QUICK2 tfqmr")["solver_s"], get(c, "HEOM-QUICK2 jacobi")["solver_s"])
+    ax.text(x[j], max(get(c, m)["solver_s"] for m, _, _ in series) * 1.03 + 0.1,
+            f"{best / o:.1f}×", ha="center", va="bottom", fontsize=8.5, color=INK)
+ax.set_xticks(x, clab); style(ax, "(a) solver phase", "time (s), 1 thread")
+ax.text(0.02, 0.98, "residual: ours ≈1e-15\nHEOM-QUICK2 1e-11–1e-12", transform=ax.transAxes,
+        va="top", fontsize=7.5, color=MUTED)
+
+# (b) end-to-end
+ax = axes[1]
+for i, (m, lab, col) in enumerate(series):
+    r = [get(c, m) for c in cases]
+    if m.startswith("ours"):
+        sol = [q["solver_s"] for q in r]; asm = [q["end_to_end_s"] - q["solver_s"] for q in r]
+        ax.bar(x + (i - 1) * w, sol, w - 0.03, color=col)
+        ax.bar(x + (i - 1) * w, asm, w - 0.03, bottom=sol, color="white", edgecolor=col, hatch="////", lw=0.8)
+    else:
+        ax.bar(x + (i - 1) * w, [q["end_to_end_s"] for q in r], w - 0.03, color=col)
+ax.set_xticks(x, clab); style(ax, "(b) end to end", "time (s), 1 thread")
+ax.legend(handles=[Patch(facecolor="white", edgecolor=OURS, hatch="////", label="ours: QuTiP assembly")],
+          loc="upper left", fontsize=7.5)
+
+# (c) robustness grid
+ax = axes[2]
+R = D["robustness"]
+pts = [f"{r['G']:g}/{r['kT']:g}/{r['U']:g}" for r in R]
+FAIL = 2.2e4
+rob = [("ours two-level (0,0)", "two-level GMRES (ours)", OURS, "o"),
+       ("HEOM-QUICK2 TFQMR", "TFQMR", TFQMR, "s"),
+       ("HEOM-QUICK2 Jacobi (default)", "Jacobi (default)", JAC, "D"),
+       ("HEOM-QUICK2 Jacobi x2 damping", "Jacobi, 2× damping (tuned)", JAC2, "^"),
+       ("HEOM-QUICK2 BiCG", "BiCG", BICG, "v")]
+xx = np.arange(len(R))
+for k, (key, lab, col, mk) in enumerate(rob):
+    off = (k - 2) * 0.12
+    ok = [(i, r[key]) for i, r in enumerate(R) if isinstance(r[key], int)]
+    conv_nocount = [i for i, r in enumerate(R) if isinstance(r[key], str)]
+    bad = [i for i, r in enumerate(R) if r[key] is None]
+    if ok:
+        ax.plot([i + off for i, _ in ok], [v for _, v in ok], mk, color=col, ms=6.5,
+                mec="white", mew=0.8, ls="none")
+    if bad:
+        ax.plot([i + off for i in bad], [FAIL] * len(bad), "x", color=col, ms=7, mew=2)
+ax.axhspan(1.3e4, 4e4, color="#f6f6f6", zorder=0)
+ax.text(-0.5, 5.5e4, "not converged (default settings)", ha="left", va="bottom", fontsize=7.5, color=MUTED)
+ax.set_yscale("log"); ax.set_ylim(2.5, 2.5e5)
+ax.set_xticks(xx, pts, rotation=45, ha="right", fontsize=7)
+ax.set_xlabel(r"$\Gamma$ / $k_BT$ / $U$ (meV)")
+style(ax, r"(c) stress grid, $N_k=5$, $n=4$", "iterations")
+handles = [Line2D([], [], marker=mk, color=col, ls="none", ms=6, label=lab) for _, lab, col, mk in rob]
+handles.append(Line2D([], [], marker="x", color=MUTED, ls="none", ms=6, mew=2, label="failed"))
+ax.legend(handles=handles, loc="center left", bbox_to_anchor=(0.0, 0.66), fontsize=7.5, ncol=3, columnspacing=1.0, handletextpad=0.3)
+
+axes[0].legend(loc="upper left", bbox_to_anchor=(0.0, 0.84), fontsize=7.5)
+fig.tight_layout()
+for ext in ("pdf", "png"):
+    fig.savefig(HERE / f"hq2_comparison.{ext}", dpi=200)
+print("wrote", HERE / "hq2_comparison.pdf")

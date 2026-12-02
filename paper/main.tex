@@ -644,6 +644,7 @@ would be smaller. Block Jacobi is, however, not robust: on other models it
 fails to converge (Sec.~\ref{sec:bench-twolevel}).
 
 \input{sec_bench_twolevel}
+\input{sec_bench_hq2}
 
 \section{Validation beyond the impurity benchmark}\label{sec:validation}
 
@@ -905,10 +906,14 @@ by preconditioned conjugate gradients on the normal equations. In our
 reimplementation of their algorithm, both solvers benefit from the closure,
 and preconditioned GMRES converges in far fewer iterations on these
 problems; we did not have access to their optimised implementation, whose
-performance may differ. The self-consistent
-iteration of Zhang \emph{et al.}~\cite{Zhang2017} and the solvers of
-HEOM-QUICK2~\cite{HEOMQUICK2} could likewise be applied to the reduced
-system; we have not benchmarked them, as we found no public implementation.
+performance may differ. The solvers of HEOM-QUICK2~\cite{HEOMQUICK2}, including the
+self-consistent iteration of Zhang \emph{et al.}~\cite{Zhang2017}, were
+compared directly in Sec.~\ref{sec:bench-hq2}. Our two-level solver is
+faster in the solver phase and reaches tighter residuals. It also converges
+without tuning where HEOM-QUICK2's default solvers diverge or stagnate.
+HEOM-QUICK2 stores far fewer unknowns, through symmetry-compressed storage and
+matrix-free products, and the same representation could be combined with the
+reduction and the two-level preconditioner.
 Block-Jacobi preconditioning, which is inexpensive and available in any
 framework, is a larger single improvement for the impurity problems studied
 here than the reduction, and the two combine. It is not a contraction,
@@ -958,7 +963,10 @@ gain from the reduction is smaller, a factor of up to 1.5 in our tests. Block
 Jacobi is not robust, however; a two-level preconditioner that approximately
 eliminates the next tier converges in 6 to 15 iterations in every case tested,
 including those in which block Jacobi fails, and is the fastest of the methods
-compared. Implementations that leave the sparse occupation basis should
+compared. Against the stationary solvers of HEOM-QUICK2 on the same Anderson
+model, its solver phase is 1.4 to 2.5 times faster, at residuals about four
+orders of magnitude tighter. It also converges without parameter tuning on a
+stress grid where HEOM-QUICK2's default solvers diverge or stagnate. Implementations that leave the sparse occupation basis should
 preserve its charge sectors exactly, since rounding-level leakage out of them
 costs GMRES iterations. The
 reduction holds for non-diagonal Hamiltonians and in a biased two-lead
@@ -987,6 +995,8 @@ Secs.~\ref{sec:accuracy}--\ref{sec:validation}
 (\path{src/nonmarkovian_neural_dynamics/two_level.py}), the controlled
 comparison of Sec.~\ref{sec:bench-twolevel} (\path{experiments/consolidated/}),
 the Julia--Python validation (\path{experiments/julia_validation/}), the
+HEOM-QUICK2 comparison with its build scripts
+(\path{experiments/heom_quick2_comparison/}), the
 symmetry-leakage diagnostics (\path{experiments/deepest_blocks/}), the raw results
 and the plotting scripts are available in the repository listed above, at the
 tag \texttt{v0.3.0-paper} for the results of
