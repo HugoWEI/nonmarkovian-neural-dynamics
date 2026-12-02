@@ -710,10 +710,10 @@ R_{\mathrm F}(K,N) =
      {\displaystyle\sum_{l=0}^{N-1} \binom{K}{l}} .
 \end{equation}
 For fixed hierarchy depth $N$ and sufficiently large $K$, both sums are
-dominated by their highest-order terms. Consequently,
+asymptotically dominated by their highest-order terms. Consequently,
 \begin{equation}
-R_{\mathrm F}(K,N) \simeq
-\frac{\binom{K}{N}}{\binom{K}{N-1}} = \frac{K-N+1}{N}
+R_{\mathrm F}(K,N) \sim
+\frac{\binom{K}{N}}{\binom{K}{N-1}}
 \sim \frac{K}{N},
 \qquad K \to \infty .
 \end{equation}
@@ -742,6 +742,84 @@ the Schur-complement term $B D^{-1} C$ introduces new couplings between ADOs in
 tier $N-1$. The resulting computational cost therefore depends on how the
 reduced operator is represented and on the numerical method employed to solve
 the equations. We investigate these aspects in the following section.
+
+\section{Solving the reduced stationary problem}\label{sec:solvers}
+% TODO(author): section title is a placeholder
+
+\subsection{Sparse direct and matrix-free iterative solvers}\label{sec:direct-iterative}
+
+The reduced stationary problem derived in Sec.~\ref{sec:reduction} takes the
+form
+\begin{equation}
+S_E x = e_x ,
+\end{equation}
+with
+\begin{equation}
+S_E = A - B D^{-1} C + e_x \tau_x^{\mathsf T} .
+\end{equation}
+We consider two approaches to solving this system: a sparse direct method,
+which requires the explicit construction of the reduced matrix, and an
+iterative method, which requires only the application of the reduced operator
+to vectors.
+
+\paragraph{Sparse direct method.} The reduced matrix $S_E$ is constructed
+explicitly and factorised using sparse LU factorisation. With appropriate row
+and column permutations, this factorisation takes the form
+\begin{equation}
+P S_E Q = L_{\mathrm{LU}} U_{\mathrm{LU}},
+\end{equation}
+where $P$ and $Q$ are permutation matrices and $L_{\mathrm{LU}}$ and
+$U_{\mathrm{LU}}$ are lower and upper triangular matrices, respectively. The
+solution is subsequently obtained by triangular substitution.
+
+Although the reduced matrix has a smaller dimension than the original hierarchy
+generator, the term $B D^{-1} C$ introduces additional nonzero entries.
+Furthermore, the factorisation itself may introduce nonzero entries at
+positions that were originally zero, a phenomenon known as fill-in. The
+computational benefit of the reduction therefore depends on the sparsity
+patterns of both the reduced matrix and its factors.
+
+\paragraph{Matrix-free iterative method.} Alternatively, the reduced operator
+can be applied to an arbitrary vector $v$ without explicitly constructing the
+Schur complement:
+\begin{equation}
+S_E v = A v - B\left(D^{-1}(C v)\right) + e_x\left(\tau_x^{\mathsf T} v\right).
+\label{eq:matfree-new}
+\end{equation}
+Since $D$ is block diagonal, the application of its inverse consists of
+independent operations on individual ADOs.
+
+This formulation allows us to employ Krylov subspace methods without storing
+the explicit reduced matrix. In this work, we use the generalised minimal
+residual method (GMRES), which is applicable to nonsymmetric linear systems.
+Starting from an initial approximation $x_0$, with residual
+\begin{equation}
+r_0 = e_x - S_E x_0 ,
+\end{equation}
+GMRES constructs successive approximations in the affine space
+\begin{equation}
+x_m \in x_0 + \mathcal{K}_m(S_E, r_0),
+\end{equation}
+where
+\begin{equation}
+\mathcal{K}_m(S_E, r_0) =
+\operatorname{span}\left\{ r_0, S_E r_0, \ldots, S_E^{m-1} r_0 \right\}
+\end{equation}
+is the Krylov subspace of order $m$. At each iteration, GMRES minimises the
+Euclidean norm of the residual over this space:
+\begin{equation}
+x_m = \underset{x \in x_0 + \mathcal{K}_m(S_E, r_0)}{\arg\min}
+\| e_x - S_E x \|_2 .
+\end{equation}
+The construction of the Krylov subspace requires successive applications of
+$S_E$, which can be performed using the matrix-free formulation above. In our
+implementation, the original hierarchy generator remains stored in memory; only
+the explicit construction of the reduced matrix is avoided.
+
+Unlike the sparse direct method, this iterative approach avoids the fill-in
+associated with matrix factorisation. Its computational cost instead depends on
+the cost of applying the reduced operator, the construction of the Krylov basis
+and the number of iterations required to reach the prescribed tolerance.
 
 \section{Model and hierarchy}\label{sec:model}
 
