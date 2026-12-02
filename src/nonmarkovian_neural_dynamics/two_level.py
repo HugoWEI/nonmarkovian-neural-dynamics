@@ -58,10 +58,12 @@ def _block_inverse(M, blk, identity_first=False):
 class ReducedSystem:
     """Exact single-tier reduction S of a HEOM generator L (trace condition in row 0)."""
 
-    def __init__(self, L, labels, d, trace_mode="replace"):
+    def __init__(self, L, labels, d, trace_mode="replace", Dinv=None):
         """trace_mode: "replace" puts the trace functional in place of row 0 (two-level
         investigation); "add" adds it to row 0, E = e0 tau^T (second-elimination
-        investigation, as HEOMTierElimination.jl).  Both have the same exact solution."""
+        investigation, as HEOMTierElimination.jl).  Both have the same exact solution.
+        Dinv: optional callable/operator applying D^{-1} (default: zero-preserving sector
+        inverse, formed explicitly)."""
         t0 = time.perf_counter()
         if trace_mode not in ("replace", "add"):
             raise ValueError(trace_mode)
@@ -71,7 +73,7 @@ class ReducedSystem:
         self.A = L[self.keep][:, self.keep].tocsr()
         self.B = L[self.keep][:, self.last].tocsr()
         self.C = L[self.last][:, self.keep].tocsr()
-        self.Dinv = SectorBlockInverse(L[self.last][:, self.last], blk).M
+        self.Dinv = SectorBlockInverse(L[self.last][:, self.last], blk).M if Dinv is None else Dinv
         self.tr = np.array([i * d + i for i in range(d)])
         A0 = self.A.tolil()
         if trace_mode == "replace":

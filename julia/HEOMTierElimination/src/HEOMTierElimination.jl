@@ -262,7 +262,7 @@ end
 """
     steadystate_eliminated(M; method = :gmres, block_inverse = :auto, H = nothing,
                            precond = :none, rtol = 1e-12, atol = 1e-14,
-                           restart = 0, verbose = false, info = nothing) -> ADOs
+                           restart = 0, itmax = 0, verbose = false, info = nothing) -> ADOs
 
 Stationary state of the HEOM Liouvillian `M` (from `M_Boson`, `M_Fermion` or
 `M_Boson_Fermion`), computed after exact elimination of the deepest tier.
@@ -285,12 +285,15 @@ Drop-in alternative to `steadystate(M)`; returns an `ADOs` object.
   prevent convergence in other models, so it is off by default).
 - `restart`: GMRES memory; `0` means no restart. Use e.g. `100` for very large
   hierarchies to bound memory.
+- `itmax`: maximum number of GMRES iterations; `0` keeps the previous defaults (50 000 with
+  restarts, Krylov.jl's own default without).
 - `info`: optionally a `Dict` that receives the GMRES iteration count and timings.
 """
 function steadystate_eliminated(M::HierarchicalEOM.AbstractHEOMLSMatrix; method::Symbol = :gmres,
                                 block_inverse::Symbol = :auto, H = nothing, precond::Symbol = :none,
                                 rtol::Real = 1e-12, atol::Real = 1e-14,
-                                restart::Int = 0, verbose::Bool = false, info = nothing)
+                                restart::Int = 0, itmax::Int = 0, verbose::Bool = false,
+                                info = nothing)
     typeof(M.parity) == typeof(EVEN) || error("The parity of M should be EVEN.")
     L = _generator(M)
     n = size(L, 1)
@@ -322,8 +325,8 @@ function steadystate_eliminated(M::HierarchicalEOM.AbstractHEOMLSMatrix; method:
             throw(ArgumentError("precond must be :none or :blockjacobi"))
         end
         x, st = restart > 0 ?
-            gmres(S, b; kw..., memory = restart, restart = true, itmax = 50_000) :
-            gmres(S, b; kw...)
+            gmres(S, b; kw..., memory = restart, restart = true, itmax = itmax > 0 ? itmax : 50_000) :
+            gmres(S, b; kw..., itmax = itmax)
         st.solved || @warn "GMRES did not reach the requested tolerance" st
         verbose && println("GMRES iterations: $(st.niter)")
         info === nothing || (info[:iterations] = st.niter; info[:solved] = st.solved)
