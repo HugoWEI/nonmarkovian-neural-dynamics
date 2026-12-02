@@ -1,0 +1,13 @@
+{
+ "Nk": 7,
+ "depth": 4,
+ "unknowns": 663184,
+ "method": "reduced GMRES + block Jacobi",
+ "seconds": 4.856554470999981,
+ "iterations": 46,
+ "converged": true,
+ "n_up": 0.5039049808651739,
+ "res_inf": 6.486993007806193e-14,
+ "res_rel": 2.3565759896146147e-15,
+ "trace_err": 3.108624469086318e-15
+}

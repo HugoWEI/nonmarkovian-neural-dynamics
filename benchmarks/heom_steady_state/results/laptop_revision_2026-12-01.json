@@ -1,0 +1,15 @@
+{
+ "note": "Transcribed from the console output of bench_revision.jl (one process per solve), local machine (i7-13650HX, 32 GB, Windows 11), Julia one thread, one BLAS thread, Windows power mode 'Best performance'. Runs marked battery were made on battery with the minimum and maximum processor state set to 100% (powercfg); a calibration run of 7,3 full on battery gave the same timing range as on mains. Iteration counts of the reduced solves are not returned by steadystate_eliminated and are taken from the earlier run in laptop_final_2026-11-28.json.",
+ "cases": [
+  {"Nk": 7, "depth": 3, "unknowns": 87824,   "full": {"median_s": 1.90, "min_s": 1.88, "max_s": 2.06, "iters": 165, "res_inf": 1.4e-13, "peak_rss_gb": 0.88, "power": "battery"},
+                                             "reduced": {"median_s": 0.14, "min_s": 0.14, "max_s": 1.80, "iters_earlier_run": 107, "res_inf": 2.8e-13, "peak_rss_gb": 0.77, "power": "mains"}},
+  {"Nk": 5, "depth": 4, "unknowns": 207216,  "full": {"median_s": 5.35, "min_s": 5.26, "max_s": 6.44, "iters": 166, "res_inf": 2.2e-13, "peak_rss_gb": 1.24, "power": "mains"},
+                                             "reduced": {"median_s": 0.82, "min_s": 0.81, "max_s": 2.55, "iters_earlier_run": 144, "res_inf": 2.3e-13, "peak_rss_gb": 1.07, "power": "mains"}},
+  {"Nk": 7, "depth": 4, "unknowns": 663184,  "full": {"median_s": 21.27, "min_s": 21.10, "max_s": 21.41, "iters": 177, "res_inf": 2.3e-13, "peak_rss_gb": 2.70, "power": "mains"},
+                                             "reduced": {"median_s": 3.91, "min_s": 3.78, "max_s": 5.81, "iters_earlier_run": 155, "res_inf": 2.3e-13, "peak_rss_gb": 1.56, "power": "battery"}},
+  {"Nk": 5, "depth": 5, "unknowns": 887280,  "full": {"median_s": 44.68, "min_s": 42.70, "max_s": 46.55, "iters": 184, "res_inf": 2.3e-13, "peak_rss_gb": 3.57, "power": "battery"},
+                                             "reduced": {"median_s": 7.98, "min_s": 7.66, "max_s": 11.55, "iters_earlier_run": 165, "res_inf": 2.1e-13, "peak_rss_gb": 2.07, "power": "battery"}},
+  {"Nk": 7, "depth": 5, "unknowns": 3885200, "restart": 100, "full": {"median_s": 153.87, "min_s": 151.44, "max_s": 154.27, "iters": 288, "res_inf": 2.3e-13, "peak_rss_gb": 8.57, "power": "mains"},
+                                             "reduced": {"median_s": 41.81, "min_s": 39.70, "max_s": 42.76, "iters_earlier_run": 255, "res_inf": 2.3e-13, "peak_rss_gb": 7.07, "power": "battery"}}
+ ]
+}
