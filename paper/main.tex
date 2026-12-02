@@ -73,15 +73,36 @@ simulations.
 
 \section{Introduction}
 
-Conventional Markovian master equations may become inaccurate at low
-temperatures or strong system--bath coupling, where environmental memory
-effects can play a significant role. The hierarchical equations of motion (HEOM)~\cite{TanimuraKubo1989,Tanimura2020},
-and their fermionic generalisation~\cite{Jin2008}, treat this memory exactly for
-Gaussian environments by propagating the reduced density matrix together with a
-hierarchy of auxiliary density operators (ADOs). The main computational limitation
-of HEOM is the combinatorial growth of the hierarchy with both the truncation
-depth and the number of exponential terms required to represent the bath
-correlation function, particularly at low temperatures.
+The dynamics of open quantum systems are often described using Markovian master
+equations, which neglect memory effects arising from interactions with the
+environment. This approximation is appropriate when environmental correlations
+decay much faster than the characteristic timescales of the system. However, it
+may become inaccurate at low temperatures or in regimes of strong system--bath
+coupling, where environmental memory effects can play a significant role.
+
+The hierarchical equations of motion (HEOM)~\cite{TanimuraKubo1989,Tanimura2020},
+initially developed for bosonic environments and subsequently extended to
+fermionic systems~\cite{Jin2008}, provide a systematic approach to describing
+these non-Markovian effects. By representing bath correlation functions as sums
+of exponentials, HEOM incorporates the influence of the environment through a
+hierarchy of auxiliary density operators (ADOs) coupled to the reduced density
+matrix of the system. The accuracy of this representation can be systematically
+improved by increasing the number of bath exponents and the truncation depth of
+the hierarchy. However, the number of auxiliary density operators grows
+combinatorially with these parameters, making HEOM calculations increasingly
+demanding, both in terms of computation time and memory.
+
+While HEOM is most commonly associated with the simulation of quantum dynamics,
+the computation of stationary states is itself an important problem. In quantum
+transport, stationary solutions provide access to steady-state observables such
+as electronic currents. They also allow dynamical simulations to start from
+correlated system--bath equilibrium, rather than from an initially uncorrelated
+state.
+
+Computing such a stationary solution requires solving a large system of coupled
+linear equations involving the entire hierarchy. The computational cost of this
+operation can become a substantial obstacle as the hierarchy grows, even when
+only a small number of physical observables are ultimately required.
 
 Much recent work aims at reducing this cost. Optimised decompositions of the
 bath correlation function reduce the number of exponentials at low
@@ -95,10 +116,7 @@ back to the early HEOM literature~\cite{TanimuraWolynes1991,IshizakiTanimura2005
 a recent analysis shows that Schur-complement-type terminators converge
 spectrally to the full HEOM~\cite{Vadimov2026}.
 
-The stationary state of the hierarchy is a central quantity in its own right:
-it is the initial condition for quenches from correlated system--bath
-equilibrium, and in steady-state transport calculations currents and other
-observables are read off from it. Several specialised stationary solvers exist.
+Several specialised stationary solvers exist.
 Zhang \emph{et al.}\ introduced a self-consistent, blocked Jacobi iteration
 that sets the time derivatives of all ADOs to zero and updates them tier by
 tier~\cite{Zhang2017}. Hou \emph{et al.}\ proposed closing the hierarchy by
