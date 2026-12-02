@@ -24,6 +24,9 @@ def vm(key):
 
 nk, depth, method = int(spec[0]), int(spec[1]), spec[2]
 rtol = float(spec[3]) if len(spec) > 3 else 1e-12
+kw = {k: float(v) for k, v in (x.split("=") for x in spec[4:])}          # G= T= U=
+G, T, U = kw.get("G", 0.1), kw.get("T", 0.03), kw.get("U", 1.0)
+bench.GAMMA, bench.U, bench.EPS, bench.RATIO = G, U, -U / 2, T / G
 d = 4
 rss0 = vm("VmRSS:")
 t0 = time.perf_counter()
@@ -42,7 +45,7 @@ else:
     y = R.reconstruct(x); size = R.size
 t3 = time.perf_counter()
 met = rc.metrics(L, y, d)
-rec = dict(case=f"anderson:{nk}:{depth}", method=method, rtol=rtol, assembly_s=t1 - t0, setup_s=t2 - t1,
+rec = dict(case=f"anderson:{nk}:{depth}", method=method, rtol=rtol, G=G, kT=T, U=U, assembly_s=t1 - t0, setup_s=t2 - t1,
            solve_s=t3 - t2, solver_total_s=t3 - t1, end_to_end_s=t3 - t0, iterations=its, converged=info == 0,
            unknowns_full=L.shape[0], unknowns_solved=size, peak_rss_MiB=vm("VmHWM:"), baseline_rss_MiB=rss0,
            solver_res_rel=float(np.linalg.norm(b - A @ x) / np.linalg.norm(b)),

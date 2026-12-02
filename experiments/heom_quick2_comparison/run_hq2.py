@@ -21,13 +21,13 @@ TEMPLATE = """     2
      2
      1
 5.0d0
-0.1d0
-0.03d0
+{G}d0
+{T}d0
 0.05d0  0.05d0
 5000.0
 0.01
 
-$para1    eup=-0.5d0    edown= -0.5d0    uu= 1.0d0     $end
+$para1    eup={E}d0    edown= {E}d0    uu= {U}d0     $end
 
 $converge    maxit0={maxit}    crit= {crit}    $end
 
@@ -39,24 +39,30 @@ $field fieldtype=0 $end
 1.0d-20 1.0d-20
 """
 
-def run(binary, nk, depth, method, crit, root):
+def run(binary, nk, depth, method, crit, root, G=0.1, T=0.03, U=1.0, timeout=600):
+    E = -U / 2
     der = method == "tfqmr_der"
     ntier = depth if der else depth + 1
     meth = 4 if method == "jacobi" else 2
     maxit = 200000 if method == "jacobi" else 40000
-    wd = root / f"a{nk}_{depth}_{method}_{crit:.0e}_{os.getpid()}"
+    wd = root / f"a{nk}_{depth}_G{G}_T{T}_U{U}_{method}_{crit:.0e}_{os.getpid()}"
     wd.mkdir(parents=True, exist_ok=True)
     (wd / "input.gr").write_text(TEMPLATE.format(ntier=ntier, nk=nk, maxit=maxit, crit=f"{crit:.2E}",
-                                                 der=".true." if der else ".false.", meth=meth))
+                                                 der=".true." if der else ".false.", meth=meth, G=G, T=T, U=U, E=E))
     before = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     t0 = time.perf_counter()
     with open(wd / "input.gr") as fi, open(wd / "out.gr", "w") as fo:
-        p = subprocess.run([binary], stdin=fi, stdout=fo, stderr=subprocess.STDOUT, cwd=wd)
+        try:
+            p = subprocess.run([binary], stdin=fi, stdout=fo, stderr=subprocess.STDOUT, cwd=wd, timeout=timeout)
+            rc = p.returncode
+        except subprocess.TimeoutExpired:
+            rc = "timeout"
     wall = time.perf_counter() - t0
     rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss  # KiB, max over children so far
     out = (wd / "out.gr").read_text(errors="replace")
     g = lambda pat, conv=float: (lambda m: conv(m[-1]) if m else None)(re.findall(pat, out))
-    rec = dict(case=f"anderson:{nk}:{depth}", method=method, crit=crit, rc=p.returncode,
+    rec = dict(case=f"anderson:{nk}:{depth}", method=method, crit=crit, rc=rc, G=G, kT=T, U=U,
+               converged=(rc == 0 and ("converged" in out or "succesfully" in out)),
                wall_s=wall, peak_rss_MiB=rss / 1024, rss_is_running_max=rss <= before,
                n_up=g(r"occupation, spin up =\s+([-\d.Ee+]+)"),
                iterations=g(r"(?:converged|stopped)\s+after\s+(\d+)", int) if method != "jacobi" else g(r"residue norm\s+(\d+)", int),
@@ -75,7 +81,8 @@ if __name__ == "__main__":
         parts = spec.split(":")
         nk, depth, method = int(parts[0]), int(parts[1]), parts[2]
         crit = float(parts[3]) if len(parts) > 3 else 1e-10
-        rec = run(binary, nk, depth, method, crit, root)
+        kw = {k: float(v) for k, v in (x.split("=") for x in parts[4:])}   # G= T= U= timeout=
+        rec = run(binary, nk, depth, method, crit, root, **kw)
         print(json.dumps(rec), flush=True)
         with open(outp, "a") as f:
             f.write(json.dumps(rec) + "\n")
