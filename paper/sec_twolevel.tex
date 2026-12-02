@@ -121,9 +121,8 @@ and is replaced by the identity. On tier 0, $I - S_EP$ therefore reduces to
 $I - S_{E,00}$, whose eigenvalues reach $|1 - \lambda(-i\Lc_S)|$, and
 $\rho(I - S_EP_{\mathrm{BJ}}) \approx 1 + \|S_{E,00}\|$ independently of the
 system--bath coupling (between 1.2 and 9 in every model we tested). Block Jacobi is thus never
-a contraction; GMRES with it converges only when the few eigenvalues that
-tier 0 places away from the cluster at 1 do not surround the origin, which
-depends on the model. Inverting the tier-0 block exactly does not help, since
+a contraction, and whether GMRES with it converges quickly depends on the
+model. Inverting the tier-0 block exactly does not help, since
 it is singular to working precision (condition number $\approx 10^{19}$). The
 two-level preconditioner avoids both problems by handling tier 0 inside the
 exact coarse solve, together with the couplings to tier 1 that make the system

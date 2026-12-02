@@ -1,49 +1,57 @@
 \section{The two-level preconditioner and the approximate second elimination}
 \label{app:twolevel}
 
-With the notation of Eqs.~\eqref{eq:twolevel-split}--\eqref{eq:twolevel}, let
+With the notation of Sec.~\ref{sec:twolevel-construction}, let
 $K_m = P_mS_{vz}M_m^{-1}S_{zv}$ and let $x = (z, v)$ be the exact solution of
-$S_Ex = e_0$.
+$S_Ex = e_x$, where $e_x = (e_z, 0)$.
 
 \begin{proposition}\label{prop:twolevel}
 Assume that $P_m$ and $M_m$ are invertible.
 \begin{enumerate}
 \item[(i)] $\mathcal{P}_m = \tilde S^{-1}$ with
   $\tilde S = \begin{pmatrix} S_{zz} & S_{zv}\\ S_{vz} & P_m^{-1}\end{pmatrix}$.
-\item[(ii)] $x_m \equiv \mathcal{P}_me_0$ is the approximate second elimination
-  $z_m = M_m^{-1}e_0$, $v_m = -P_mS_{vz}z_m$. Its first block row is satisfied
-  exactly, $S_{zz}z_m + S_{zv}v_m = e_0$; in particular the trace condition,
+\item[(ii)] $x_m \equiv \mathcal{P}_me_x$ is the approximate second elimination
+  $z_m = M_m^{-1}e_z$, $v_m = -P_mS_{vz}z_m$. Its first block row is satisfied
+  exactly, $S_{zz}z_m + S_{zv}v_m = e_z$; in particular the trace condition,
   which lies in that block row, holds exactly.
 \item[(iii)] The errors are $z_m - z = M_m^{-1}S_{zv}J^{m+1}v$ and
   $v_m - v = -(I + K_m)J^{m+1}v$.
-\item[(iv)] The residual correction $x_{k+1} = x_k + \mathcal{P}_m(e_0 - S_Ex_k)$
-  has the iteration matrix $G = I - \mathcal{P}_mS_E$, whose nonzero spectrum is
+\item[(iv)] The residual correction $x_{k+1} = x_k + \mathcal{P}_m(e_x - S_Ex_k)$
+  has the iteration matrix $R_m = I - \mathcal{P}_mS_E$ of
+  Eq.~\eqref{eq:rc-iteration}, whose nonzero spectrum is
   that of $(I + K_m)J^{m+1}$. It converges for every start if and only if
   $\rho\big((I+K_m)J^{m+1}\big) < 1$; a sufficient condition is
   $(1 + \|K_m\|_w)\,q_w^{m+1} < 1$ with $q_w$ of Theorem~\ref{thm:neumann}.
-\item[(v)] If it converges, $x - x_k = (I - G)^{-1}\delta_{k+1}$ with
+\item[(v)] If it converges, $x - x_k = (I - R_m)^{-1}\delta_{k+1}$ with
   $\delta_{k+1} = x_{k+1} - x_k$, so that $\|\delta_1\|/\|x_m\|$ estimates the
   relative error of the approximate second elimination to first order in
-  $\|G\|$.
+  $\|R_m\|$.
 \end{enumerate}
 \end{proposition}
 
 \begin{proof}
 (i) The block-LU factorisation of $\tilde S$ with Schur complement
 $S_{zz} - S_{zv}P_mS_{vz} = M_m$ is inverted by exactly the three steps
-of Eq.~\eqref{eq:twolevel}. (ii) For $r = e_0$, $r_v = 0$ gives $v' = 0$,
-$z = M_m^{-1}e_0$ and $v = -P_mS_{vz}z$; then
-$S_{zz}z_m + S_{zv}v_m = M_mz_m = e_0$. (iii) Subtracting $S_{zz}z + S_{zv}v
-= e_0$ and $v = -T^{-1}S_{vz}z$ from the relations of (ii) and using
+of Eq.~\eqref{eq:twolevel-steps}, which gives
+\begin{equation*}
+\mathcal P_m = \begin{pmatrix} M_m^{-1} & -M_m^{-1}S_{zv}P_m \\
+-P_mS_{vz}M_m^{-1} & (I + K_m)P_m \end{pmatrix}.
+\end{equation*}
+(ii) For $r = e_x$, $r_v = 0$ gives $v' = 0$,
+$z = M_m^{-1}e_z$ and $v = -P_mS_{vz}z$; then
+$S_{zz}z_m + S_{zv}v_m = M_mz_m = e_z$. (iii) Subtracting $S_{zz}z + S_{zv}v
+= e_z$ and $v = -T^{-1}S_{vz}z$ from the relations of (ii) and using
 $T^{-1} - P_m = J^{m+1}T^{-1}$ gives both identities after one line of algebra.
 (iv) $S_E - \tilde S$ is nonzero only in the $vv$ block, $T - P_m^{-1}$, so
-$G = \mathcal{P}_m(\tilde S - S_E)$ is nonzero only in its last block column,
-and its nonzero spectrum is that of its $vv$ block,
-$-(\mathcal{P}_m)_{vv}(T - P_m^{-1}) = -(I + K_m)P_m(T - P_m^{-1})
-= (I+K_m)J^{m+1}$, where $(\mathcal{P}_m)_{vv} = (I + K_m)P_m$ follows from (i)
-and $P_mT = I - J^{m+1}$. The sufficient condition follows from
-$\|J^{m+1}\|_w \le q_w^{m+1}$. (v) $x - x_{k+1} = G(x - x_k)$ implies
-$\delta_{k+1} = (I - G)(x - x_k)$.
+$R_m = \mathcal{P}_m(\tilde S - S_E)$ is nonzero only in its last block column,
+which equals $(\mathcal P_m)_{\cdot v}(P_m^{-1} - T)$. With the block form of
+$\mathcal P_m$ above and $P_m(P_m^{-1} - T) = I - P_mT = J^{m+1}$, its $zv$ block
+is $-M_m^{-1}S_{zv}P_m(P_m^{-1} - T) = -M_m^{-1}S_{zv}J^{m+1}$
+and its $vv$ block is $(I + K_m)P_m(P_m^{-1} - T) = (I+K_m)J^{m+1}$, as in
+Eq.~\eqref{eq:rc-iteration}. The matrix is block upper triangular with a
+zero $zz$ block, so its nonzero spectrum is that of $(I+K_m)J^{m+1}$. The sufficient condition follows from
+$\|J^{m+1}\|_w \le q_w^{m+1}$. (v) $x - x_{k+1} = R_m(x - x_k)$ implies
+$\delta_{k+1} = (I - R_m)(x - x_k)$.
 \end{proof}
 
 Statement (ii) explains why the approximate elimination is exact in the
@@ -64,7 +72,7 @@ $|\tr\rho_{\mathbf 0} - 1| \le 2\times10^{-14}$ at every step. One-shot
 relative errors of the approximate second elimination in $\langle
 n_\uparrow\rangle$, $\langle n_\uparrow n_\downarrow\rangle$ and the lead
 current are $10^{-3}$ to $10^{-7}$ depending on $m$, and reach 22\% ($m = 0$)
-and 0.75\% ($m = 1$) for the current in the two-lead model with $N_k = 3$; after
+and 0.75\% ($m = 1$) for the current in the two-lead model with $N_{\mathrm P} = 3$; after
 2 to 11 correction steps, every observable agrees with the direct
 single-reduction solution to $10^{-11}$ relative. The exact second Schur
 complement reproduces the solution as well, but forming it took 1.5--6.4\,s

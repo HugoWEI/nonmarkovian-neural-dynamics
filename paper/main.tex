@@ -11,6 +11,7 @@
 \usepackage[font=small,labelfont=bf]{caption}
 \usepackage{xcolor}
 \usepackage{tikz}
+\usetikzlibrary{arrows.meta,decorations.pathreplacing}
 \definecolor{heomblue}{HTML}{257DE0}
 \definecolor{heomorange}{HTML}{F47230}
 \newcommand{\pending}[1]{\textcolor{red}{[#1]}}
@@ -1780,7 +1781,11 @@ T_{\mathbf n,\mathbf n'} =
 \end{equation}
 The second term contributes only when $\mathbf n$ and $\mathbf n'$ share a
 common neighbour $\mathbf m$ in the eliminated tier
-(Fig.~\ref{fig:induced-couplings}).
+(Fig.~\ref{fig:induced-couplings}). For $\mathbf n = \mathbf n'$, the same term contributes
+a correction to the local block: the diagonal blocks $T_{\mathbf n,\mathbf n}$
+contain the correction induced by the eliminated tier and therefore differ from
+the original local blocks $D_{\mathbf n}$. In particular, their invertibility is
+not established by Proposition~\ref{prop:invertibility}.
 
 For a fermionic hierarchy, each ADO in tier $N-1$ contains $N-1$ occupied bath
 exponents and $K-N+1$ unoccupied bath exponents. Two distinct ADOs in this tier
@@ -1810,9 +1815,6 @@ In the Anderson impurity benchmarks, the LU factors of $T$ alone contain 63\%
 to 86\% of the nonzero entries of the LU factors of the entire reduced matrix
 $S$. A second exact elimination would therefore retain a substantial part of
 the computational cost that we seek to avoid.
-% NOTE(Claude): author draft said "factorising T accounts for 75-94% of the time";
-% recursive_structure.json gives T_lu_nnz/S_lu_nnz = 0.63-0.86 (no S factorisation time recorded);
-% 80-94% is tier N-1's share of the reduced unknowns.
 
 This motivates replacing $T^{-1}$ by an approximation that exploits the
 structure of $T$, rather than computing its exact inverse. In the following
@@ -2152,6 +2154,192 @@ approximation converges rapidly, replacing $T^{-1}$ by $P_m$ in the stationary
 equations generally introduces an error in the solution. Rather than
 introducing this additional approximation into the stationary problem itself,
 we use it to construct a preconditioner for the exact reduced equations.
+
+\subsection{Construction of the two-level preconditioner}\label{sec:twolevel-construction}
+
+\paragraph{Approximate second elimination.} Consider again the reduced
+stationary operator,
+\begin{equation}
+S_E = \begin{pmatrix} S_{zz} & S_{zv} \\ S_{vz} & T \end{pmatrix}.
+\end{equation}
+If $T$ is invertible, its exact elimination leads to the Schur complement
+\begin{equation}
+M = S_{zz} - S_{zv} T^{-1} S_{vz} .
+\end{equation}
+Replacing $T^{-1}$ by the Neumann approximation $P_m$ introduced in
+Sec.~\ref{sec:neumann-new}, we define the approximate Schur complement
+\begin{equation}
+M_m = S_{zz} - S_{zv} P_m S_{vz} .
+\label{eq:Mm}
+\end{equation}
+We refer to $M_m$ as the coarse operator, since it acts only on the ADOs
+belonging to tiers $0, \ldots, N-2$. Provided that $M_m$ is invertible, an
+approximate stationary solution can be obtained by solving
+\begin{equation}
+M_m z_m = e_z ,
+\end{equation}
+and reconstructing the penultimate tier as
+\begin{equation}
+v_m = -P_m S_{vz} z_m .
+\end{equation}
+Unlike the first elimination, this second elimination is not generally exact.
+The resulting hierarchy may differ from the solution of the original stationary
+equations. Instead of using this approximation as our final solution, we exploit
+it to construct a preconditioner for $S_E$.
+
+\paragraph{Application of the preconditioner.} Consider an arbitrary
+right-hand side
+\begin{equation}
+r = \begin{pmatrix} r_z \\ r_v \end{pmatrix}.
+\end{equation}
+The exact solution of $S_E y = r$, with $y = (y_z, y_v)$, can be obtained by
+block elimination:
+\begin{equation}
+T y_v = r_v - S_{vz} y_z ,
+\end{equation}
+and therefore
+\begin{equation}
+y_v = T^{-1}(r_v - S_{vz} y_z).
+\end{equation}
+Substituting this expression into the first block equation gives
+\begin{equation}
+\left(S_{zz} - S_{zv} T^{-1} S_{vz}\right) y_z = r_z - S_{zv} T^{-1} r_v .
+\end{equation}
+Replacing every occurrence of $T^{-1}$ by $P_m$ yields the following three-step
+procedure:
+\begin{equation}
+v' = P_m r_v ,
+\qquad
+y_z = M_m^{-1}(r_z - S_{zv} v') ,
+\qquad
+y_v = P_m(r_v - S_{vz} y_z) .
+\label{eq:twolevel-steps}
+\end{equation}
+We define the two-level preconditioning operator $\mathcal P_m$ through
+\begin{equation}
+\mathcal P_m r = \begin{pmatrix} y_z \\ y_v \end{pmatrix}.
+\end{equation}
+Its data flow is shown in Fig.~\ref{fig:twolevel-flow}. Throughout, $P_m$
+denotes the approximate inverse of the penultimate-tier operator $T$, acting on
+tier $N-1$ only, whereas $\mathcal P_m$ denotes the complete two-level
+preconditioning operator, acting on the whole reduced hierarchy.
+
+\input{fig_twolevel_flow}
+
+The coarse operator $M_m$ is constructed and factorised once during the
+preparation of the preconditioner, by sparse LU factorisation or, when $M_m$ is
+small and comparatively dense, by dense LU factorisation. Each subsequent
+application of $\mathcal P_m$ requires two applications of $P_m$, two
+inter-tier matrix--vector products and one solution of the coarse system using
+the precomputed LU factors.
+
+\paragraph{Algebraic interpretation.} Assuming that both $P_m$ and $M_m$ are
+invertible, the two-level preconditioner is the exact inverse of the modified
+operator
+\begin{equation}
+\widetilde S_m = \begin{pmatrix} S_{zz} & S_{zv} \\ S_{vz} & P_m^{-1} \end{pmatrix}.
+\end{equation}
+In other words,
+\begin{equation}
+\mathcal P_m = \widetilde S_m^{-1} .
+\end{equation}
+This interpretation shows that the approximation affects only the deepest-tier
+block of the reduced stationary operator. All other blocks, including the trace
+constraint and the couplings between the coarse and penultimate tiers, are
+retained.
+
+We apply $\mathcal P_m$ as a right preconditioner to the exact reduced
+stationary equations:
+\begin{equation}
+S_E \mathcal P_m \xi = e_x , \qquad x = \mathcal P_m \xi .
+\end{equation}
+Since GMRES minimises the residual of the exact equations,
+\begin{equation}
+\|e_x - S_E \mathcal P_m \xi\|_2 = \|e_x - S_E x\|_2 ,
+\end{equation}
+the approximation introduced in the preconditioner does not modify the
+stationary solution in exact arithmetic.
+
+\paragraph{Relation to iterative residual correction.} The same preconditioning
+operator can also be used in a stationary iterative method based on residual
+correction,
+\begin{equation}
+x^{(k+1)} = x^{(k)} + \mathcal P_m\left(e_x - S_E x^{(k)}\right).
+\end{equation}
+Starting from $x^{(0)} = 0$, the first iteration gives
+\begin{equation}
+x^{(1)} = \mathcal P_m e_x ,
+\end{equation}
+which is precisely the approximate second elimination introduced at the
+beginning of this subsection. Let $x^\star$ denote the exact stationary solution
+and define the error at iteration $k$ by
+\begin{equation}
+\epsilon^{(k)} = x^{(k)} - x^\star .
+\end{equation}
+The error then evolves according to
+\begin{equation}
+\epsilon^{(k+1)} = (I - \mathcal P_m S_E)\,\epsilon^{(k)} .
+\end{equation}
+Introducing
+\begin{equation}
+K_m = P_m S_{vz} M_m^{-1} S_{zv} ,
+\end{equation}
+we show in Appendix~\ref{app:twolevel} that
+\begin{equation}
+I - \mathcal P_m S_E =
+\begin{pmatrix}
+0 & -M_m^{-1} S_{zv} J^{m+1} \\
+0 & (I + K_m) J^{m+1}
+\end{pmatrix}.
+\label{eq:rc-iteration}
+\end{equation}
+Since this matrix is block upper triangular with a vanishing first diagonal
+block, the spectral radius of the iteration matrix is
+\begin{equation}
+\rho(I - \mathcal P_m S_E) = \rho\left((I + K_m) J^{m+1}\right).
+\end{equation}
+The residual correction converges for every initial approximation if and only if
+\begin{equation}
+\rho\left((I + K_m) J^{m+1}\right) < 1 .
+\end{equation}
+Using the weighted norm introduced in Sec.~\ref{sec:weighted-norm}, we obtain the
+sufficient convergence condition
+\begin{equation}
+(1 + \|K_m\|_w)\, q_w^{m+1} < 1 .
+\end{equation}
+This condition illustrates why the convergence of the Neumann approximation
+alone is insufficient to establish the convergence of the complete
+residual-correction method: the couplings between the coarse and penultimate
+tiers must also be taken into account.
+
+This analysis concerns the stationary residual-correction iteration only. It
+provides a mathematical characterisation of the approximation underlying the
+two-level preconditioner, but it does not determine the iteration count of
+preconditioned GMRES, which depends on the full spectrum and departure from
+normality of $S_E\mathcal P_m$ and can converge even when the residual
+correction does not.
+
+\paragraph{Difference from conventional block Jacobi.} At Neumann order zero,
+the approximation of $T^{-1}$ reduces to
+\begin{equation}
+P_0 = T_{\mathrm d}^{-1} .
+\end{equation}
+Nevertheless, the resulting two-level preconditioner $\mathcal P_0$ differs
+substantially from the conventional block-Jacobi preconditioner introduced in
+Sec.~\ref{sec:conv-precond}. Block Jacobi approximates the hierarchy as a
+collection of independent local ADO blocks and leaves the physical tier
+unpreconditioned. In contrast, the two-level approach incorporates the physical
+tier and its couplings to the remaining hierarchy into the coarse operator.
+
+This distinction is particularly important because the local operator
+associated with the physical tier is singular before coupling to the remaining
+hierarchy. Independently inverting the local blocks therefore cannot fully
+account for the mechanism determining the stationary state. By including the
+physical tier within a coupled coarse problem, the two-level preconditioner
+avoids the need to invert its local block independently. As we show in the
+following subsection, this modification alone can substantially improve
+convergence, even without including higher-order terms in the Neumann
+approximation.
 
 \section{Model and hierarchy}\label{sec:model}
 
