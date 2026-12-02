@@ -11,7 +11,7 @@ R = Path(__file__).resolve().parent / "results"
 load = lambda f: [json.loads(l) for l in open(R / f)] if (R / f).exists() else []
 J = {(r["case"], r["method"]): r for r in load("julia.jsonl")}
 P = {(r["case"], r["method"]): r for r in load("python.jsonl") if r.get("status") == "ok"}
-cases = ["number:1:2", "parity:1:2", "parity:1:3", "anderson:5:4", "anderson:7:4"]
+cases = ["number:1:2", "parity:1:2", "parity:1:3", "anderson:5:4", "anderson:7:4", "bosonic:0.5:5"]
 out = []
 print("| case | method | time J / P s | its J / P | solved J / P | full ‖Ly‖∞ J / P | mem J / P MiB | max Δ⟨n_k⟩ | max Δ eig ρ₀ | max |Δρ₀| | zeros J / P |")
 print("|---|---|---|---|---|---|---|---|---|---|---|")

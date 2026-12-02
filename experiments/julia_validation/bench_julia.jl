@@ -14,7 +14,7 @@
 # Memory: peak RSS of the process (Sys.maxrss) minus its RSS right after loading the cached
 # model; the peak also includes the deserialisation, as the Python side's includes unpickling.
 #
-# CASE:   number:1:2  parity:1:2  parity:1:3  anderson:5:4  anderson:7:4
+# CASE:   number:1:2  parity:1:2  parity:1:3  anderson:5:4  anderson:7:4  bosonic:0.5:5
 # METHOD: gmres:none:sector  gmres:bj:sector  gmres:none:spectral  gmres:bj:spectral
 #         gmres:twolevel:sector (two-level preconditioner, order (0,0))
 #         direct:none:sector (spectral only for the double dot; the Anderson deepest tier is
@@ -58,8 +58,22 @@ function ddot(nk, depth; pair = 0.0, bx = 0.0, U = 1.0, U12 = 0.5, t = 0.2, V = 
     return M_Fermion(H, depth, baths; verbose = false), H, nn
 end
 
+# Bosonic spin chain, as experiments/two_level/bench_two_level.py: bosonic (4 spins, Drude-Lorentz
+# baths on the end spins, lambda = lam, gamma = 1, T = 0.5, one Matsubara term: QuTiP
+# DrudeLorentzBath(Nk = 1) <-> HierarchicalEOM Boson_DrudeLorentz_Matsubara(N = 1)).
+# Observables: <sigma_z> of every spin.
+function bosonic(lam, depth)
+    NS = 4
+    site(op, k) = tensor([j == k ? op : qeye(2) for j in 0:(NS - 1)]...)
+    H = sum(1.0 * site(sigmaz(), i) * site(sigmaz(), i + 1) for i in 0:(NS - 2))
+    H += sum(0.7 * site(sigmax(), i) + 0.3 * site(sigmaz(), i) for i in 0:(NS - 1)) + 0.25 * site(sigmaz(), 0)
+    baths = [Boson_DrudeLorentz_Matsubara(site(sigmaz(), k), lam, 1.0, 0.5, 1) for k in (0, NS - 1)]
+    return M_Boson(H, depth, baths; verbose = false), H, [site(sigmaz(), k) for k in 0:(NS - 1)]
+end
+
 function build(case)
     kind, a, b = split(case, ":")
+    kind == "bosonic" && return bosonic(parse(Float64, a), parse(Int, b))
     nk, n = parse(Int, a), parse(Int, b)
     kind == "anderson" && return anderson(nk, n)
     kind == "number" && return ddot(nk, n)

@@ -113,6 +113,10 @@ using HEOMTierElimination
         Sapprox = copy(S); Sapprox[iu, iu] = Td          # P = exact inverse of S with T -> T_d
         v = randn(ComplexF64, size(S, 1))
         @test norm(P * v - Sapprox \ v) / norm(Sapprox \ v) < 1e-10
+        # block diagonal of T computed block by block == block diagonal of the full product
+        Tfull = HEOMTierElimination._block_diag_part((A + E)[P.iu, P.iu] - B[P.iu, :] * Dexp * C[:, P.iu], blk)
+        Tblk = HEOMTierElimination._block_diag_schur(A + E, B, C, Dexp, P.iu, blk)
+        @test maximum(abs, nonzeros(Tfull - Tblk); init = 0.0) < 1e-12 * maximum(abs, nonzeros(Tfull))
         for ck in (:sparse, :dense)                      # both coarse factorisations agree
             Pk = TwoLevelPreconditioner(A + E, B, C, Dexp, levels, blk; coarse = ck)
             @test norm(Pk * v - Sapprox \ v) / norm(Sapprox \ v) < 1e-10
@@ -133,6 +137,12 @@ using HEOMTierElimination
         Mb = M_Boson(Hb, 4, Boson_DrudeLorentz_Pade(sigmaz(), 0.1, 0.5, 0.5, 2); verbose = false)
         @test getRho(steadystate_eliminated(Mb; precond = :twolevel)).data ≈
               getRho(steadystate_eliminated(Mb; method = :direct)).data atol = 1e-9
+        # dense and sparse direct solves agree (the parity double dot is >= 10 % dense: auto -> dense)
+        idir = Dict{Symbol, Any}()
+        ad = steadystate_eliminated(M; method = :direct, info = idir)
+        as = steadystate_eliminated(M; method = :direct, lu_kind = :sparse)
+        @test getRho(ad).data ≈ getRho(as).data atol = 1e-12
+        @test count(iszero, ad.data) == count(iszero, as.data)
         # (e) depth 1 has a single kept tier: clear error
         M1 = M_Fermion(H, 1, [bL, bR]; verbose = false)
         @test_throws ErrorException steadystate_eliminated(M1; precond = :twolevel)

@@ -256,11 +256,39 @@ end
 # Every factor is a sparse product, a sector-wise inverse with exact zeros, or the LU of M_0,
 # so the symmetry sectors are preserved.
 
+# LU of a sparse matrix: dense LAPACK when it has >= 10 % nonzeros and <= 15 000 rows
+# (<= 3.6 GB), UMFPACK otherwise.  UMFPACK is very slow on such dense matrices: 49 s vs ~3 s
+# dense for the reduced parity double dot (n = 4352, 21 % dense) and 19 s vs 3 s for a 26 %
+# dense two-level coarse operator; the Anderson matrices are ~1 % dense, where UMFPACK wins.
+function _factorize(M::SparseMatrixCSC, kind::Symbol = :auto)
+    n = size(M, 1)
+    kind === :auto && (kind = (nnz(M) >= 0.1 * n^2 && n <= 15_000) ? :dense : :sparse)
+    kind in (:sparse, :dense) || throw(ArgumentError("LU kind must be :auto, :sparse or :dense"))
+    return (kind === :dense ? lu(Matrix(M)) : lu(M)), kind
+end
+
 # block-diagonal part of a sparse matrix (blocks of size blk)
 function _block_diag_part(M::SparseMatrixCSC, blk::Int)
     I, J, V = findnz(M)
     keep = (I .- 1) .÷ blk .== (J .- 1) .÷ blk
     return sparse(I[keep], J[keep], V[keep], size(M)...)
+end
+
+# Block diagonal of T = AE[iu,iu] - B[iu,:] D^-1 C[:,iu], computed block by block: the full
+# product B_u D^-1 C_u (all intra-tier couplings) is never formed.
+function _block_diag_schur(AE::SparseMatrixCSC, B::SparseMatrixCSC, C::SparseMatrixCSC,
+                           Dexp::SparseMatrixCSC, iu::Vector{Int}, blk::Int)
+    nu = length(iu)
+    I, J, V = findnz(_block_diag_part(AE[iu, iu], blk))
+    BuT = sparse(transpose(B[iu, :]))              # columns = rows of B_u (CSC slicing is cheap)
+    Cu = C[:, iu]
+    for b in 0:(nu ÷ blk - 1)
+        r = (b * blk + 1):((b + 1) * blk)
+        Pb = transpose(BuT[:, r]) * (Dexp * Cu[:, r])   # blk x blk block of B_u D^-1 C_u
+        ii, jj, vv = findnz(sparse(Pb))
+        append!(I, r[ii]); append!(J, r[jj]); append!(V, -vv)
+    end
+    return sparse(I, J, V, nu, nu)                 # duplicates are summed
 end
 
 struct TwoLevelPreconditioner{TF}
@@ -306,16 +334,11 @@ function TwoLevelPreconditioner(AE::SparseMatrixCSC, B::SparseMatrixCSC, C::Spar
     iu = _expand(findall(==(top), levels_kept), blk)
     t0 = time()
     Szz = AE[iz, iz]; Szu = AE[iz, iu]; Suz = AE[iu, iz]
-    Td = _block_diag_part(AE[iu, iu] - B[iu, :] * Dexp * C[:, iu], blk)
+    Td = _block_diag_schur(AE, B, C, Dexp, iu, blk)
     Tdinv, _ = _block_inverse_sector(Td, blk)
     M0 = Szz - Szu * (Tdinv * Suz)
     t1 = time()
-    nc = size(M0, 1)
-    if coarse === :auto
-        coarse = (nnz(M0) >= 0.1 * nc^2 && nc <= 15_000) ? :dense : :sparse
-    end
-    coarse in (:sparse, :dense) || throw(ArgumentError("coarse must be :auto, :sparse or :dense"))
-    F = coarse === :dense ? lu(Matrix(M0)) : lu(M0)
+    F, coarse = _factorize(M0, coarse)
     t2 = time()
     if info !== nothing
         info[:coarse_size] = size(M0, 1); info[:coarse_nnz] = nnz(M0)
@@ -349,7 +372,8 @@ end
 """
     steadystate_eliminated(M; method = :gmres, block_inverse = :auto, H = nothing,
                            precond = :none, rtol = 1e-12, atol = 1e-14,
-                           restart = 0, itmax = 0, verbose = false, info = nothing) -> ADOs
+                           restart = 0, itmax = 0, lu_kind = :auto, verbose = false,
+                           info = nothing) -> ADOs
 
 Stationary state of the HEOM Liouvillian `M` (from `M_Boson`, `M_Fermion` or
 `M_Boson_Fermion`), computed after exact elimination of the deepest tier.
@@ -357,8 +381,10 @@ Drop-in alternative to `steadystate(M)`; returns an `ADOs` object.
 
 - `method = :gmres` (default): GMRES on the reduced operator, applied matrix-free.
   Same default tolerances as `HierarchicalEOM.steadystate`.
-- `method = :direct`: sparse LU of the reduced matrix; exact to machine precision,
-  best for small and medium hierarchies.
+- `method = :direct`: LU of the reduced matrix; exact to machine precision, best for small
+  and medium hierarchies. `lu_kind = :auto` (default) uses a dense LAPACK LU when the reduced
+  matrix has >= 10 % nonzeros and <= 15 000 rows (e.g. double dots with d = 16), UMFPACK
+  otherwise; `:sparse` / `:dense` force one.
 - `block_inverse`: how the deepest-tier blocks are inverted.
   `:auto`/`:sector` (default): block by block within the symmetry sectors of the system
   Liouvillian (cheap setup, exact zeros, sparse application);
@@ -382,7 +408,8 @@ Drop-in alternative to `steadystate(M)`; returns an `ADOs` object.
 function steadystate_eliminated(M::HierarchicalEOM.AbstractHEOMLSMatrix; method::Symbol = :gmres,
                                 block_inverse::Symbol = :auto, H = nothing, precond::Symbol = :none,
                                 rtol::Real = 1e-12, atol::Real = 1e-14,
-                                restart::Int = 0, itmax::Int = 0, verbose::Bool = false,
+                                restart::Int = 0, itmax::Int = 0, lu_kind::Symbol = :auto,
+                                verbose::Bool = false,
                                 info = nothing)
     typeof(M.parity) == typeof(EVEN) || error("The parity of M should be EVEN.")
     L = _generator(M)
@@ -402,7 +429,9 @@ function steadystate_eliminated(M::HierarchicalEOM.AbstractHEOMLSMatrix; method:
 
     if method === :direct
         Dexp === nothing && ((Dexp, _) = _block_inverse_sector(Dm, blk))
-        x = (A - B * Dexp * C + E) \ b
+        F, kind = _factorize(A - B * Dexp * C + E, lu_kind)
+        x = F \ b
+        info === nothing || (info[:lu_kind] = kind)
     elseif method === :gmres
         S = ReducedOperator(A, B, C, Dinv, E, zeros(ComplexF64, length(last)),
                             zeros(ComplexF64, length(last)))

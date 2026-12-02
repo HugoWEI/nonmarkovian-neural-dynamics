@@ -23,7 +23,8 @@ from pathlib import Path
 import numpy as np, scipy.sparse.linalg as spla
 
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]
-for p in (ROOT / "benchmarks" / "heom_steady_state", ROOT / "src", ROOT / "experiments" / "consolidated"):
+for p in (ROOT / "benchmarks" / "heom_steady_state", ROOT / "src", ROOT / "experiments" / "consolidated",
+          ROOT / "experiments" / "two_level"):
     sys.path.insert(0, str(p))
 import bench, revision_checks as rc  # noqa: E402
 from nonmarkovian_neural_dynamics.two_level import (ReducedSystem, TwoLevelPreconditioner, block_jacobi,  # noqa: E402
@@ -44,7 +45,14 @@ def number_ops(dim):
 
 
 def build(case):
-    kind, a, b = case.split(":"); nk, n = int(a), int(b)
+    kind, a, b = case.split(":")
+    if kind == "bosonic":                                  # 4-spin chain; observables <sigma_z>
+        from bench_two_level import bosonic
+        from qutip import qeye, sigmaz, tensor
+        solver, d = bosonic(lam=float(a), depth=int(b))
+        sz = [tensor(*([qeye(2)] * k + [sigmaz()] + [qeye(2)] * (3 - k))).full() for k in range(4)]
+        return rc.generator(solver).tocsr(), list(solver.ados.labels), d, None, sz   # no spectral runs
+    nk, n = int(a), int(b)
     if kind == "anderson":
         solver = bench.build(nk, n)[0]; H = None; d = 4
     else:
@@ -118,7 +126,7 @@ def main():
     for case in a.cases:
         L, labels, d, H, nops = build(case)
         for method in a.methods.split(";"):
-            if case.startswith("anderson") and "spectral" in method:
+            if H is None and "spectral" in method:          # Anderson (diagonal D), bosonic: not run
                 continue
             p_, c_ = ctx.Pipe(duplex=False)
             pr = ctx.Process(target=_child, args=(c_, method, L, labels, d, H, nops, a.repeats)); pr.start(); c_.close()
