@@ -97,7 +97,7 @@ ax.axhspan(1.3e4, 4e4, color="#f6f6f6", zorder=0)
 ax.text(-0.5, 5.5e4, "not converged (default settings)", ha="left", va="bottom", fontsize=7.5, color=MUTED)
 ax.set_yscale("log"); ax.set_ylim(2.5, 2.5e5)
 ax.set_xticks(xx, pts, rotation=45, ha="right", fontsize=7)
-ax.set_xlabel(r"$\Gamma$ / $k_BT$ / $U$ (meV)")
+ax.set_xlabel(r"$\Gamma$ / $T_{\mathrm{bath}}$ / $U$ (meV)")
 style(ax, r"(c) stress grid, $N_k=5$, $n=4$", "iterations")
 handles = [Line2D([], [], marker=mk, color=col, ls="none", ms=6, label=lab) for _, lab, col, mk in rob]
 handles.append(Line2D([], [], marker="x", color=MUTED, ls="none", ms=6, mew=2, label="failed"))

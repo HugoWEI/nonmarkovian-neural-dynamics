@@ -2526,6 +2526,286 @@ approximate elimination of the penultimate tier used exclusively for
 preconditioning, and an iterative solution of the exact reduced stationary
 equations.
 
+\subsubsection{Independent validation of the Julia implementation}\label{sec:julia-validation}
+
+To verify that the performance and convergence properties of the two-level
+solver are not specific to a single implementation, we independently implement
+the order-zero preconditioner in the Julia package HEOMTierElimination.jl, where
+it is available through the option \texttt{precond = :twolevel} of the function
+\texttt{steadystate\_eliminated}. The package's 43 unit tests pass.
+
+We compare the Julia and Python implementations using identical convergence
+tolerances, restart lengths, iteration limits and preconditioning conventions
+(right preconditioning, the trace functional added to the first row, restart
+100). The comparison comprises 28 pairs of calculations involving different
+solver configurations and six physical systems: five of the models of
+Table~\ref{tab:twolevel-main} (all but the bosonic chain with $\lambda = 0.1$)
+and the number-conserving double dot. Both implementations reach the same
+convergence decision in all 28 comparisons, including the cases in which
+block-Jacobi-preconditioned GMRES fails. The iteration counts are identical in
+25 comparisons and differ by less than 1\% in the remaining three. The number of
+exactly zero entries in the reconstructed hierarchies is identical in every
+comparison, consistent with the preservation of the same symmetry sectors. For
+the converged calculations, the reduced density matrices and impurity
+occupations agree to within $1.6\times10^{-12}$. Table~\ref{tab:julia-python}
+gives the two-level runs.
+
+\begin{table}[h]
+\centering\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lrcccc}
+\toprule
+model & unknowns & iter.\ J / P & time J / P & incr.\ memory J / P & $\|Ly\|_\infty$ J / P\\
+\midrule
+number-cons.\ dot, $N = 2$ & 35{,}072 & 10 / 10 & 0.066 / 0.056 s & 57 / 33 MiB & $2.2 / 2.2\times10^{-14}$\\
+parity dot, $N = 2$ & 35{,}072 & 10 / 10 & 0.43 / 0.39 s & 255 / 258 MiB & $9.4 / 9.4\times10^{-15}$\\
+parity dot, $N = 3$ & 178{,}432 & 8 / 8 & 6.2 / 4.6 s & 1.7 / 1.9 GiB & $4.1 / 4.1\times10^{-14}$\\
+Anderson, $N_{\mathrm P}{=}5$, $N{=}4$ & 207{,}216 & 6 / 6 & 0.29 / 0.29 s & 209 / 146 MiB & $3.3 / 3.3\times10^{-14}$\\
+Anderson, $N_{\mathrm P}{=}7$, $N{=}4$ & 663{,}184 & 6 / 6 & 0.81 / 0.94 s & 691 / 438 MiB & $7.6 / 7.6\times10^{-14}$\\
+bosons, $\lambda{=}0.5$, $N{=}5$ & 32{,}256 & 15 / 15 & 8.2 / 21.1 s & 5.4 / 1.6 GiB & $2.4 / 2.3\times10^{-14}$\\
+\bottomrule
+\end{tabular}
+\caption{Two-level preconditioner of order zero in HEOMTierElimination.jl (J)
+and in Python (P), local machine, one BLAS thread, medians of three runs, each in
+its own process; the two implementations ran concurrently. The double dots use
+$N_{\mathrm P} = 1$. Incremental peak memory: peak resident set of the process
+minus its value after loading the model.}
+\label{tab:julia-python}
+\end{table}
+
+The differences in computation time and memory consumption reflect
+implementation choices, particularly in the factorisation of the coarse
+operator. In the Julia implementation, we use dense LU factorisation (LAPACK)
+when the fraction of nonzero entries in the matrix being factorised reaches a
+prescribed threshold of 10\%, and sparse LU factorisation (UMFPACK) otherwise.
+For the relatively dense operators encountered in the double-dot models, whose
+reduced and coarse matrices contain 21--50\% nonzero entries, sparse LU
+factorisation using UMFPACK was up to 13 times slower than dense factorisation
+using LAPACK. Furthermore, for the construction of the order-zero
+preconditioner, only the diagonal blocks of $T$ are explicitly formed, avoiding
+the construction of the complete Schur-complement correction $B_v D^{-1} C_v$.
+
+The memory requirements nevertheless remain sensitive to the factorisation of
+the coarse operator. For the bosonic chain, the coarse matrix contains
+approximately 5\% nonzero entries, but its LU factors contain approximately 43\%,
+and UMFPACK's working memory dominates the Julia peak. In this case, replacing
+sparse LU by dense LU (option \texttt{lu\_kind = :dense}) reduces the
+incremental peak memory of the Julia implementation from 5.4 to 2.9\,GiB, at the
+expense of approximately doubling the factorisation time. These comparisons
+demonstrate the reproducibility of the convergence behaviour across the two
+implementations, while illustrating the importance of choosing an appropriate
+representation and factorisation strategy for the coarse problem.
+
+\subsection{Comparison with HEOM-QUICK2}\label{sec:hq2-new}
+
+The preceding comparisons establish the computational benefits of the
+two-level preconditioner relative to conventional block Jacobi. We now compare
+our implementation with HEOM-QUICK2~\cite{HEOMQUICK2}, a specialised Fortran
+package for fermionic impurity problems with OpenMP parallelism.
+
+\subsubsection{Differences in hierarchy representation}\label{sec:hq2-representation}
+
+HEOM-QUICK2 provides three stationary solvers: the damped self-consistent
+block-Jacobi iteration developed by Zhang \emph{et al.}~\cite{Zhang2017}, the
+transpose-free quasi-minimal residual method (TFQMR), which it uses without a
+preconditioner and as its default, and the biconjugate gradient method (BiCG),
+which requires dense storage of the ADOs.
+
+The package also provides an option, \texttt{ltrun\_der}, which sets the time
+derivatives of the deepest-tier ADOs to zero. As discussed in
+Sec.~\ref{sec:elimination}, this closure is equivalent to an exact
+Schur-complement elimination for the stationary problem. For the Anderson
+impurity model with $N_{\mathrm P} = 3$ and $N = 3$, the occupation obtained
+using this option agrees with that obtained from our Schur-complement reduction
+to within $5\times10^{-16}$. However, in HEOM-QUICK2, the closure is evaluated
+during each matrix--vector product and approximately doubles the computation
+time in the tested configuration. We therefore compare our solver against the
+full-hierarchy solvers of HEOM-QUICK2.
+
+An important distinction between the two implementations concerns their
+representation of the hierarchy. HEOM-QUICK2 exploits charge and spin
+conservation to store only the symmetry-allowed entries of each ADO. It
+additionally exploits Hermitian-conjugate relationships between ADOs and uses
+real arithmetic. The hierarchy generator is never explicitly assembled. Our
+implementation, in contrast, retains the original generator in memory and
+preserves symmetry-imposed zeros without eliminating the corresponding
+coordinates from the numerical representation. Consequently, although our exact
+reduction decreases the dimension of the hierarchy, HEOM-QUICK2 may still
+operate on a substantially smaller number of unknowns: for $N_{\mathrm P} = 7$,
+$N = 4$, it solves for $39{,}844$ complex unknowns, against $87{,}824$ in our
+reduced hierarchy and $663{,}184$ in the unrestricted full hierarchy.
+
+\subsubsection{Computational performance}\label{sec:hq2-performance}
+
+We compare the two implementations on the Anderson impurity model introduced in
+Sec.~\ref{sec:anderson}, using identical physical parameters, Padé
+decompositions and hierarchy depths; the bath exponents generated by the two
+codes are identical. We compiled the public HEOM-QUICK2 code (commit
+\texttt{45f92ac}) with gfortran~15.2 and MKL~2024.2 instead of the Intel
+compiler; the changes were confined to portability (I/O formats, logical
+comparisons and include paths), with no numerical modifications. The build
+reproduces the package's own stationary benchmark, with the same 150 iterations
+and $\langle n_\uparrow\rangle$ to $2\times10^{-12}$.
+
+Both implementations are executed in the same Linux environment (WSL2) on the
+local machine, using one computational thread and a fresh process for each run,
+with four runs executing concurrently. The reported times are medians of three
+runs. We distinguish the solver phase, which includes the reduction and
+preconditioner construction in our implementation, from the end-to-end
+calculation, which additionally includes the preparation of the hierarchy. Our
+solver-phase times are wall-clock times, whereas HEOM-QUICK2 reports the CPU time
+of its solver routine; with a single thread the two are comparable but not
+identical. End-to-end times are wall-clock times for both codes.
+
+The convergence criteria differ. HEOM-QUICK2 stops when the Euclidean norm of
+the residual of its own compressed real system, with $\|b\|_2 = 1$, falls below
+$\mathtt{crit} = 10^{-10}$, checked every 50 iterations; we stop when
+$\|e_x - S_E x\|_2 \le 10^{-12}$. The residuals reported by the two codes are
+therefore different quantities and are not directly comparable. We instead
+compare the physical observable $\langle n_\uparrow\rangle$, which agrees to
+within $6\times10^{-12}$ across all three configurations.
+
+\begin{table}[h]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrrrrc}
+\toprule
+$N_{\mathrm P}$ & method & solver phase & end to end & iterations & peak memory & unknowns & own residual\\
+\midrule
+5 & \textbf{two-level GMRES} & \textbf{0.37 s} & \textbf{1.30 s} & 6 & 403 MiB & 37{,}200 & $1.5\times10^{-15}$\\
+  & HEOM-QUICK2 TFQMR & 0.92 s & 1.57 s & 200 & 22 MiB & 13{,}492 & $2.5\times10^{-11}$\\
+  & HEOM-QUICK2 Jacobi & 0.77 s & 1.42 s & 150 & 21 MiB & 13{,}492 & $3.0\times10^{-12}$\\
+\midrule
+7 & \textbf{two-level GMRES} & \textbf{1.18 s} & \textbf{3.50 s} & 6 & 889 MiB & 87{,}824 & $2.8\times10^{-15}$\\
+  & HEOM-QUICK2 TFQMR & 3.39 s & 4.23 s & 250 & 28 MiB & 39{,}844 & $2.5\times10^{-12}$\\
+  & HEOM-QUICK2 Jacobi & 2.99 s & 3.83 s & 200 & 25 MiB & 39{,}844 & $9.9\times10^{-13}$\\
+\midrule
+9 & \textbf{two-level GMRES} & \textbf{3.72 s} & 11.09 s & 6 & 2024 MiB & 171{,}216 & $1.5\times10^{-15}$\\
+  & HEOM-QUICK2 TFQMR & 7.87 s & 9.09 s & 250 & 42 MiB & 93{,}444 & $1.9\times10^{-11}$\\
+  & HEOM-QUICK2 Jacobi & 5.26 s & \textbf{6.48 s} & 150 & 32 MiB & 93{,}444 & $1.1\times10^{-11}$\\
+\bottomrule
+\end{tabular}
+\caption{Two-level GMRES ($m = 0$) and HEOM-QUICK2 on the Anderson impurity model
+with $N = 4$ (local machine, WSL2, one thread, median of three runs). Solver
+phase: wall-clock time of the reduction, preconditioner set-up and GMRES for
+ours; CPU time of the solver routine for HEOM-QUICK2. End to end: wall-clock time
+of the process, including our QuTiP generator assembly (0.9, 2.4 and 7.3\,s).
+Iterations: GMRES iterations for ours; matrix--vector products (TFQMR) or sweeps
+(Jacobi) for HEOM-QUICK2, in multiples of 50. Peak memory: peak resident set of
+the process. Unknowns: complex unknowns solved for (our reduced hierarchy;
+HEOM-QUICK2's symmetry-compressed hierarchy). Own residual: relative residual
+$\|e_x - S_Ex\|_2$ for ours and HEOM-QUICK2's own residual norm for its compressed
+system; these are different quantities.}
+\label{tab:hq2-new}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{hq2_comparison.pdf}
+\caption{Two-level GMRES against HEOM-QUICK2 on the Anderson impurity model (one
+thread). (a)~Solver phase for $N = 4$, with the speed-up over the faster
+HEOM-QUICK2 solver. (b)~End-to-end time; the hatched part is our QuTiP generator
+assembly. (c)~Iterations on the stress grid ($N_{\mathrm P} = 5$, $N = 4$;
+$\Gamma$, $T_{\mathrm{bath}}$, $U$ in meV). Runs that did not converge with
+default settings are on the top band. Jacobi with twice the suggested damping
+shift is the only HEOM-QUICK2 solver that converges throughout. Two converged
+TFQMR runs, whose iteration counts are not reported by the package, and the two
+converged BiCG runs are omitted.}
+\label{fig:hq2-new}
+\end{figure}
+
+The two-level solver is faster than both HEOM-QUICK2 solvers during the solver
+phase in all three configurations [Table~\ref{tab:hq2-new} and
+Fig.~\ref{fig:hq2-new}(a)]. Relative to the fastest HEOM-QUICK2 solver, the
+acceleration ranges from 1.4 to 2.5. Our solver requires six GMRES iterations in
+each configuration. HEOM-QUICK2 requires between 150 and 250 matrix--vector
+products or self-consistent sweeps, depending on the algorithm. These counts are
+not directly comparable, since the individual iterations involve different
+operations.
+
+The end-to-end computation times are comparable for Padé orders five and seven
+[Fig.~\ref{fig:hq2-new}(b)]. At Padé order nine, however, HEOM-QUICK2 is faster,
+despite the shorter solver phase of our implementation. Approximately two thirds
+of our total computation time is then spent assembling the hierarchy generator,
+an operation avoided entirely by HEOM-QUICK2.
+
+The difference in memory consumption is even more pronounced, with the peak
+memory of HEOM-QUICK2 being lower by factors of 18 to 63 in these benchmarks.
+This difference has several sources: the explicitly stored hierarchy generator
+and the uncompressed representation of the ADOs in our implementation, but also
+the LU factors of the coarse operator and the Python runtime. These results
+reveal a limitation of our current implementation: although the two-level
+preconditioner substantially reduces the number of iterations required for
+convergence, its computational advantages are partly offset by the cost of
+constructing and storing the hierarchy and the coarse operator.
+
+\subsubsection{Robustness across physical parameters}\label{sec:hq2-robustness}
+
+To assess the sensitivity of the stationary solvers to changes in the physical
+parameters, we consider a grid of 16 configurations of the Anderson impurity
+model, with
+\begin{equation}
+N_{\mathrm P} = 5, \qquad N = 4,
+\end{equation}
+\begin{equation}
+\Gamma \in \{0.1, 0.5, 1, 2\}\ \mathrm{meV},
+\qquad
+T_{\mathrm{bath}} \in \{0.03, 0.005\}\ \mathrm{meV},
+\qquad
+U \in \{1, 3\}\ \mathrm{meV}, \quad \varepsilon = -U/2 .
+\end{equation}
+Each run was limited to 300\,s (180\,s for the damping sweep), with eight runs
+executing concurrently. Iteration counts are shown in Fig.~\ref{fig:hq2-new}(c).
+
+With their default settings, the three HEOM-QUICK2 solvers exhibit different
+convergence behaviours. The damped block-Jacobi iteration diverges for all four
+configurations with $\Gamma = 2$\,meV: its residual grows from about 10 to
+between $10^2$ and $2\times10^3$ within the first 50 sweeps and subsequently
+overflows. TFQMR stagnates above the prescribed convergence tolerance for one
+configuration, $\Gamma = 1$\,meV, $T_{\mathrm{bath}} = 0.03$\,meV, $U = 3$\,meV,
+where its residual remains at $2.9\times10^{-10}$ for approximately
+$4\times10^4$ iterations, although its occupation still agrees with ours to
+about $10^{-12}$. BiCG reaches the prescribed tolerance in only two of the
+sixteen configurations; in the others, its residual is still between
+$4\times10^{-5}$ and $10^{5}$ after 3,800 to 6,800 iterations. These are genuine
+divergence or stagnation, not slow convergence interrupted by the time limit.
+
+The convergence of the self-consistent block-Jacobi iteration can be restored by
+adjusting its damping parameter, an input option. Doubling the value suggested
+by the package allows it to converge in all sixteen configurations, although
+between 250 and 950 sweeps are then required. Five and ten times the suggested
+value also converge throughout, but more slowly, in 550 to 2,300 and 1,100 to
+4,550 sweeps, respectively.
+
+Using the same order-zero preconditioner throughout the parameter grid, without
+problem-specific tuning, our two-level solver converges in all sixteen
+configurations, requiring between five and seventeen GMRES iterations, to
+relative residuals of about $10^{-15}$. The end-to-end computation times range
+from 1.2 to 1.9 seconds. For comparison, our conventional
+block-Jacobi-preconditioned GMRES solver also converges in all sixteen
+configurations, but requires between 34 and 742 iterations. The two-level
+approach therefore improves convergence across a range of interaction
+strengths, temperatures and system--bath coupling strengths in the tested grid,
+without requiring adjustments to the preconditioner for individual
+configurations.
+
+The parity-only double dot and the bosonic chain, on which block Jacobi fails,
+cannot be configured in the tested HEOM-QUICK2 implementation without
+modifying its source code. We therefore make no direct performance comparison
+on those models.
+
+\paragraph{Perspectives arising from the comparison.} The comparison with
+HEOM-QUICK2 is balanced. Our solver phase is faster and converges robustly
+across the tested parameter grid, but HEOM-QUICK2 has a substantial memory
+advantage and is faster end to end at the largest tested Padé order. Its
+symmetry compression and generator-free representation are promising
+directions for improving our implementation. In particular, restricting the
+numerical representation to symmetry-allowed coordinates, exploiting conjugate
+relationships between ADOs and applying the hierarchy generator without
+explicitly assembling it could substantially reduce the memory requirements of
+our implementation. Such developments are complementary to the mathematical
+reduction and preconditioning methods introduced in this work.
+
 \section{Model and hierarchy}\label{sec:model}
 
 We consider a spinful single-level impurity,
