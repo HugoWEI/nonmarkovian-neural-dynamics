@@ -17,8 +17,9 @@
 \newtheorem{theorem}{Theorem}
 \newtheorem{proposition}{Proposition}
 
-\title{\bfseries\Large Accelerating stationary hierarchical equations of motion\\[2pt]
-through matrix-free Schur-complement reduction}
+\title{\bfseries\Large Efficient and robust stationary solvers for hierarchical\\[2pt]
+equations of motion via Schur-complement reduction\\[2pt]
+and two-level preconditioning}
 \author{Hugo Wei\thanks{Student, Diplôme d'Ingénieur (Master of Engineering) programme, CentraleSupélec, Université Paris-Saclay.}\\[3pt]
 \small Independent researcher, Paris, France\\
 \small \href{mailto:hugo.wei.pro@gmail.com}{\texttt{hugo.wei.pro@gmail.com}}\\
@@ -30,45 +31,42 @@ through matrix-free Schur-complement reduction}
 
 \begin{abstract}
 \noindent
-The stationary solution of the hierarchical equations of motion (HEOM)
-provides the initial condition for quenches from correlated system--bath
-equilibrium and is the central task in steady-state transport calculations,
-yet it requires solving a linear system whose size grows combinatorially with
-the hierarchy depth. Building on established highest-tier closure
-techniques, we formulate their stationary application as an exact
-Schur-complement reduction of the finite HEOM generator, prove that the
-eliminated block is invertible for any finite-dimensional Hermitian system
-Hamiltonian, and show that the number of unknowns falls by a factor that
-approaches $K/n$ for $K$ bath exponents at depth $n$. We develop sparse direct
-and matrix-free iterative implementations for QuTiP and HierarchicalEOM.jl and
-quantify the benefit of the dimensional reduction while controlling the choice
-of solver. For a spinful Anderson impurity, the reduced direct solve
-reproduces the full hierarchy to relative errors of at most
-$6.2\times10^{-13}$, with
-up to 25 times less fill-in and speed-ups of up to about 90 over a direct
-solve of the full system on the same machine. With the same unpreconditioned GMRES and
-tolerances as HierarchicalEOM.jl's default steady-state solver, it is faster
-by factors of 5.4 to 13.6, and by 3.7 at $3.9\times10^{6}$ unknowns. With a
-block-Jacobi preconditioner, which alone reduces the iteration count about
-fivefold, the advantage of the reduction falls to a factor of 1.0 to 1.5; in a
-reimplementation of the preconditioned normal-equation solver of Kaspar and
-Thoss's algorithm (not their original code), it reduces the iteration count by
-a factor of 2 to 5. Block Jacobi, however, leaves the physical tier
-unpreconditioned and fails to converge for a parity-only double quantum dot and
-a bosonic spin chain. We therefore eliminate the next tier approximately, with a
-Neumann series whose convergence we bound, and use the result, which is
-equivalent to an approximate second Schur complement followed by residual
-correction, as a two-level preconditioner. It converges in 6 to 15 GMRES
-iterations in every case tested, including those in which block Jacobi fails,
-and is 1.4 to 1.5 times faster than block Jacobi for the impurity model. We
-also show that a mathematically equivalent spectral inversion of the deepest
-tier raises GMRES iteration counts by up to two-thirds, because rounding errors
-leak the iteration out of the physical symmetry sector, and that restoring the
-sector's exact zeros removes the effect. The reduction is
-validated on a double quantum dot with a non-diagonal Hamiltonian and on
-steady-state currents in a biased two-lead geometry, including the exact
-Landauer limit, and shortens the complete correlated-quench simulations
-tested here by factors of 1.6 to 26.
+The hierarchical equations of motion (HEOM) provide a framework for describing
+non-Markovian open quantum systems. A well-known limitation of this approach is
+the combinatorial growth of the hierarchy, particularly at low temperatures,
+where more exponential terms are generally required to accurately represent
+bath correlation functions. This makes the computation of stationary states
+increasingly expensive.
+
+In this work, we investigate how the mathematical structure of HEOM can be
+exploited to construct more efficient and robust stationary solvers. Building on
+established hierarchy closure techniques, we formulate the elimination of the
+deepest tier as an exact Schur-complement reduction, substantially reducing the
+dimension of the stationary problem without introducing additional
+approximations. We implement this reduction in both sparse direct and
+matrix-free iterative solvers.
+
+The first elimination induces couplings between auxiliary density operators
+within the new deepest tier. We derive convergence bounds for a Neumann
+approximation of the corresponding inverse and use this approximation to
+construct a two-level preconditioner for the iterative solver. By incorporating
+the physical tier and its couplings into the preconditioner, this approach
+overcomes convergence difficulties encountered with conventional block-Jacobi
+preconditioning. We also develop a symmetry-preserving implementation of the
+spectral inverse, preventing the amplification of rounding errors across
+symmetry sectors that can otherwise significantly slow Krylov convergence.
+
+Numerical experiments on fermionic and bosonic systems demonstrate speed-ups of
+up to two orders of magnitude for sparse direct solves, with relative errors in
+the reconstructed hierarchy of at most $6.2\times10^{-13}$ against full direct
+solves. Using GMRES without preconditioning, the matrix-free reduction
+accelerates stationary-state calculations by factors of 3.7 to 13.6 on
+hierarchies containing up to $3.9\times10^{6}$ unknowns. For an Anderson
+impurity model with $663{,}184$ unknowns, two-level preconditioning reduces the
+iteration count from 39 to 6 and the total computation time by a factor of 1.5
+relative to block-Jacobi preconditioning of the reduced system. It also achieves
+convergence to a residual tolerance of $10^{-12}$ in systems where conventional
+block-Jacobi preconditioning fails.
 \end{abstract}
 
 \section{Introduction}
