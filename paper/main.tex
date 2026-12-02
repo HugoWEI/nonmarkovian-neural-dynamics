@@ -10,6 +10,9 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage[font=small,labelfont=bf]{caption}
 \usepackage{xcolor}
+\usepackage{tikz}
+\definecolor{heomblue}{HTML}{257DE0}
+\definecolor{heomorange}{HTML}{F47230}
 \newcommand{\pending}[1]{\textcolor{red}{[#1]}}
 
 \newcommand{\Lc}{\mathcal{L}}
@@ -1620,6 +1623,15 @@ The spectral implementation increases the number of iterations required for
 convergence by up to 67\% in the number-conserving model, despite producing a
 numerically equivalent final solution.
 
+This slowdown cannot be attributed to generic rounding errors in the
+application of the operator. Perturbing the sector-preserving reduced operator
+multiplicatively by random relative errors of magnitude up to $10^{-12}$,
+which leave its exact zeros intact and exceed the difference between the two
+implementations by more than three orders of magnitude, changes the iteration
+count of restarted GMRES by at most approximately 2\%. The slowdown is therefore specifically associated with the
+loss of the symmetry structure rather than with the size of the rounding
+errors.
+
 \paragraph{Evolution of symmetry leakage.} To understand this difference, we
 monitor the norm of the component of each Arnoldi vector outside the physical
 symmetry sector,
@@ -1629,7 +1641,7 @@ symmetry sector,
 With the explicit sector-preserving inverse, this quantity remains exactly zero
 throughout the iteration. With the spectral inverse, however, components of
 order $10^{-17}$ appear outside the physical sector during the first
-iterations.
+iterations [Fig.~\ref{fig:leakage-new}(a)].
 
 In the number-conserving model, these components subsequently grow by an
 average factor of approximately 1.9 per iteration during the growth phase.
@@ -1648,6 +1660,7 @@ approximately 5.2,
 \end{equation}
 while orthogonalisation removes relatively little of this component. After
 normalisation, the resulting amplification is approximately
+[Fig.~\ref{fig:leakage-new}(b)]
 \begin{equation}
 \frac{5.2}{2.8} \approx 1.9,
 \end{equation}
@@ -1668,12 +1681,46 @@ restart cycle.
 symmetry-imposed zeros are restored after each application of the spectral
 inverse, the leakage remains exactly zero throughout the Arnoldi process. Across
 all tested configurations, the resulting iteration counts agree with those
-obtained using the explicit sector-preserving inverse to within two iterations.
+obtained using the explicit sector-preserving inverse to within two iterations,
+and the residual histories of the two implementations coincide
+[Fig.~\ref{fig:leakage-new}(c)].
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{symmetry_leakage.pdf}
+\caption{Symmetry leakage in unrestarted GMRES on the reduced system of the
+spinful double quantum dot ($N_{\mathrm P}=1$, $N=2$). (a)~Norm of the Arnoldi
+vectors outside the physical symmetry sector with the spectral inverse, for the
+number-conserving model (420 of 4,352 unknowns in the sector) and with only
+fermionic parity conserved (2,176 of 4,352). With the explicit
+sector-preserving inverse and with the symmetry-preserving spectral inverse,
+the leakage is exactly zero at every iteration. (b)~The two factors of the
+per-iteration growth $\|\ell_{j+1}\|_2/\|\ell_j\|_2 = (\|Qw_j\|_2/\|Qv_j\|_2)/h_{j+1,j}$
+in the growth phase. (c)~Residual of the exact operator for the three
+implementations of the local inverse; the symmetry-preserving spectral inverse
+(dotted) coincides with the explicit inverse.}
+\label{fig:leakage-new}
+\end{figure}
 
 The impact of symmetry leakage on convergence is considerably smaller for the
-parity-conserving model. In this case, the spectra of the two parity sectors
-are similar, suggesting that the additional directions explored by GMRES do not
-introduce substantially different spectral components. Symmetry leakage
+parity-conserving model. A possible explanation lies in the spectra of the
+reduced operator restricted to the two sectors. For each eigenvalue $\mu$ of
+the restriction to the complementary sector, we measure its distance to the
+spectrum of the restriction to the physical sector relative to the spectral
+radius of the latter,
+\begin{equation}
+\delta(\mu) = \frac{\min_{\lambda} |\lambda - \mu|}{\rho_{\Pi}},
+\end{equation}
+where $\lambda$ runs over the eigenvalues of the physical-sector restriction
+and $\rho_{\Pi}$ denotes its spectral radius. In the parity-conserving model,
+every eigenvalue of the complementary sector satisfies
+$\delta(\mu) \le 2.4\%$, and the spectral radius of the complementary
+restriction is smaller than $\rho_{\Pi}$. In the number-conserving model,
+$\delta(\mu)$ reaches 21\%, and the complementary spectral radius exceeds
+$\rho_{\Pi}$. When the complementary spectrum lies close to the physical
+one, the additional directions explored by GMRES may introduce few spectral
+components that it would not need to resolve anyway. This comparison supports,
+but does not establish, this interpretation. Symmetry leakage
 therefore does not necessarily lead to slower convergence. Its impact depends on
 the properties of the operator in both the physical sector and its complement.
 
@@ -1688,6 +1735,13 @@ numerical accuracy.
 These results motivate explicitly preserving the symmetry structure of the
 hierarchy whenever the application of its generator involves transformations
 that may introduce numerical components outside the physical sector.
+
+\section{Two-level preconditioning}\label{sec:twolevel-new}
+% TODO(author): section and subsection titles are placeholders; text to follow
+
+\subsection{Induced intra-tier couplings}\label{sec:induced}
+
+\input{fig_induced_couplings}
 
 \section{Model and hierarchy}\label{sec:model}
 
