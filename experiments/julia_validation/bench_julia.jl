@@ -87,14 +87,8 @@ end
 
 cachefile(case) = joinpath(HERE, "cache", replace(case, ":" => "_") * ".jls")
 
-if ARGS[1] == "build"
-    case = ARGS[2]; mkpath(joinpath(HERE, "cache"))
-    t = @elapsed (M, H, nops) = build(case)
-    serialize(cachefile(case), (M, Matrix(H.data), [Matrix(x.data) for x in nops]))
-    @printf("built %s in %.1f s: %d unknowns\n", case, t, size(generator(M), 1))
-elseif ARGS[1] == "run"
-    case, method = ARGS[2], ARGS[3]
-    reps = length(ARGS) >= 4 ? parse(Int, ARGS[4]) : 3
+# timed run (a function, so that the loop variables are not soft-scope globals)
+function run_case(case, method, reps)
     let (Mw, Hw, _) = ddot(1, 1)                  # warm-up: compile this method's code path
         solve(Mw, Hw, method)
     end
@@ -130,6 +124,15 @@ elseif ARGS[1] == "run"
     open(joinpath(HERE, "results", "julia.jsonl"), "a") do io; println(io, JSON.json(rec)) end
     @printf("julia  %-14s %-20s %8.3f s  it=%5d  solved=%s  res=%.1e  mem=%.0f MiB  zeros=%d\n", case, method,
             rec["median_s"], rec["iterations"], rec["solved"], rec["res_inf"], rec["peak_increase_MiB"], rec["exact_zeros"])
+end
+
+if ARGS[1] == "build"
+    case = ARGS[2]; mkpath(joinpath(HERE, "cache"))
+    t = @elapsed (M, H, nops) = build(case)
+    serialize(cachefile(case), (M, Matrix(H.data), [Matrix(x.data) for x in nops]))
+    @printf("built %s in %.1f s: %d unknowns\n", case, t, size(generator(M), 1))
+elseif ARGS[1] == "run"
+    run_case(ARGS[2], ARGS[3], length(ARGS) >= 4 ? parse(Int, ARGS[4]) : 3)
 else
     error("usage: bench_julia.jl build CASE | run CASE METHOD [REPEATS]")
 end
