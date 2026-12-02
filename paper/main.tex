@@ -445,6 +445,71 @@ where
 g_{\mathbf n} = \sum_{k=1}^{K} n_k \gamma_k .
 \end{equation}
 
+\subsection{The stationary problem}\label{sec:stationary}
+
+For a time-independent hierarchy generator $L$, a stationary solution $y_\star$
+satisfies
+\begin{equation}
+L y_\star = 0 .
+\end{equation}
+Since the zeroth-tier ADO represents the reduced density matrix of the system,
+the stationary solution must also satisfy the normalisation condition
+\begin{equation}
+\operatorname{Tr}(\rho_{\mathbf 0,\star}) = 1 .
+\end{equation}
+We introduce the trace vector
+\begin{equation}
+\tau =
+\begin{pmatrix}
+\operatorname{vec}(I_d) \\ 0 \\ \vdots \\ 0
+\end{pmatrix}
+\in \mathbb{R}^{\mathcal N},
+\end{equation}
+so that the stationary problem can be written as
+\begin{equation}
+L y_\star = 0, \qquad \tau^{\mathsf T} y_\star = 1 .
+\end{equation}
+Trace preservation of the reduced density matrix implies that
+\begin{equation}
+\tau^{\mathsf T} L = 0,
+\end{equation}
+and therefore that $L$ is singular. Throughout this work, we assume that the
+truncated hierarchy admits a unique trace-normalised stationary solution, with
+\begin{equation}
+\dim\ker L = 1 .
+\end{equation}
+
+Rather than solving a homogeneous system subject to a separate normalisation
+constraint, we incorporate the trace condition directly into the equations. Let
+$e_0 \in \mathbb{R}^{\mathcal N}$ denote the first coordinate vector. Since
+$\tau^{\mathsf T} e_0 = 1$, we define
+\begin{equation}
+L_E = L + e_0 \tau^{\mathsf T}.
+\end{equation}
+The stationary problem is then equivalent to the inhomogeneous linear system
+\begin{equation}
+L_E y_\star = e_0 .
+\label{eq:stationary-inhom}
+\end{equation}
+Indeed, multiplying this equation from the left by $\tau^{\mathsf T}$ yields
+$\tau^{\mathsf T} y_\star = 1$, which, upon substitution, gives $L y_\star = 0$.
+Conversely, any trace-normalised stationary solution satisfies the inhomogeneous
+system.
+
+Under the uniqueness assumption, $L_E$ is invertible. To see this, suppose
+$L_E z = 0$. Multiplication by $\tau^{\mathsf T}$ gives $\tau^{\mathsf T} z = 0$,
+from which $L z = 0$. Since the kernel of $L$ is spanned by the trace-normalised
+stationary solution, $z = c\, y_\star$ for some $c \in \mathbb{C}$, and
+$c = \tau^{\mathsf T} z = 0$. It follows that $z = 0$.
+
+This formulation allows us to apply standard numerical methods for nonsingular
+linear systems. Moreover, since the trace constraint involves only the
+zeroth-tier ADO, the modification preserves the block structure of the
+hierarchy established in Sec.~\ref{sec:liouville}.
+
+In the following section, we exploit this structure to reduce the dimension of
+the stationary problem without changing its solution.
+
 \section{Model and hierarchy}\label{sec:model}
 
 We consider a spinful single-level impurity,
