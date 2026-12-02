@@ -10,7 +10,7 @@ WORK=$HOME/hq2cmp; PY=$WORK/venv/bin/python; BIN=$WORK/hq2_build/bin/heom_quick2
 JOBS=${JOBS:-8}; THREADS=${THREADS:-1}; CASE=${CASE:-5:4}; TIMEOUT=${TIMEOUT:-300}
 GAMMAS=${GAMMAS:-"0.1 0.5 1 2"}; TEMPS=${TEMPS:-"0.03 0.005"}; US=${US:-"1 3"}
 OUT=$HERE/results_laptop; mkdir -p "$OUT"; F=$OUT/robust_${CASE/:/_}.jsonl
-export OMP_NUM_THREADS=$THREADS OPENBLAS_NUM_THREADS=$THREADS MKL_NUM_THREADS=$THREADS
+export PYTHONWARNINGS=ignore OMP_NUM_THREADS=$THREADS OPENBLAS_NUM_THREADS=$THREADS MKL_NUM_THREADS=$THREADS
 jobs_file=$(mktemp)
 for G in $GAMMAS; do for T in $TEMPS; do for U in $US; do
   P="G=$G:T=$T:U=$U"

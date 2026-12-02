@@ -76,7 +76,9 @@ def run(binary, nk, depth, method, crit, root, G=0.1, T=0.03, U=1.0, timeout=600
 
 if __name__ == "__main__":
     binary, outp = sys.argv[1], Path(sys.argv[2])
-    root = outp.parent / "hq2_runs"
+    # run directories on the native Linux filesystem: HEOM-QUICK2 flushes its output after every
+    # line and writes scratch files, which is very slow on /mnt/c under WSL
+    root = Path(os.environ.get("HQ2_RUNDIR", Path.home() / "hq2cmp" / "runs"))
     for spec in sys.argv[3:]:
         parts = spec.split(":")
         nk, depth, method = int(parts[0]), int(parts[1]), parts[2]
