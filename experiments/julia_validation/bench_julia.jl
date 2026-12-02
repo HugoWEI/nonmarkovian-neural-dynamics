@@ -90,7 +90,8 @@ cachefile(case) = joinpath(HERE, "cache", replace(case, ":" => "_") * ".jls")
 
 # timed run (a function, so that the loop variables are not soft-scope globals)
 function run_case(case, method, reps)
-    let (Mw, Hw, _) = ddot(1, 1)                  # warm-up: compile this method's code path
+    # warm-up: compile this method's code path (two-level needs depth >= 2)
+    let (Mw, Hw, _) = occursin("twolevel", method) ? ddot(1, 2) : ddot(1, 1)
         solve(Mw, Hw, method)
     end
     M, H, nops = deserialize(cachefile(case))
