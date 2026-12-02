@@ -14,7 +14,7 @@ using LinearAlgebra
 using SparseArrays
 using Krylov
 
-export steadystate_eliminated
+export steadystate_eliminated, SpectralInverse
 
 # ---------------------------------------------------------------------------
 # Access to the HEOM Liouvillian and its hierarchy
@@ -50,35 +50,178 @@ end
 
 _expand(ados, blk) = vec([(i - 1) * blk + j for j in 1:blk, i in ados])
 
-# inverse of a block-diagonal matrix with square blocks of size blk
-function _block_inverse(D::SparseMatrixCSC, blk::Int)
+# ---------------------------------------------------------------------------
+# Inverses of the block-diagonal deepest-tier block D
+# ---------------------------------------------------------------------------
+
+# Dense inverse of every blk x blk block (reference implementation).
+function _block_inverse_dense(D::SparseMatrixCSC, blk::Int)
     n = size(D, 1)
-    if isdiag(D)
-        dg = diag(D)
-        any(iszero, dg) && throw(SingularException(findfirst(iszero, dg)))
-        return spdiagm(0 => 1 ./ dg)
-    end
     I, J, V = Int[], Int[], ComplexF64[]
     for b in 0:(n ÷ blk - 1)
         r = (b * blk + 1):((b + 1) * blk)
         Binv = inv(Matrix(D[r, r]))
         for j in 1:blk, i in 1:blk
+            iszero(Binv[i, j]) && continue
             push!(I, r[i]); push!(J, r[j]); push!(V, Binv[i, j])
         end
     end
     return sparse(I, J, V, n, n)
 end
 
+# Symmetry sectors: connected components of the union of the sparsity patterns of the
+# blocks (all blocks share the off-diagonal pattern of L_S).  For a charge Q diagonal in
+# the basis with [H, Q] = 0, these are the (q_ket, q_bra) sectors.
+function _sectors(D::SparseMatrixCSC, blk::Int)
+    parent = collect(1:blk)
+    findroot(x) = (while parent[x] != x; parent[x] = parent[parent[x]]; x = parent[x]; end; x)
+    rows = rowvals(D)
+    for col in 1:size(D, 2), k in nzrange(D, col)
+        r = rows[k]
+        (r - 1) ÷ blk == (col - 1) ÷ blk || error("D couples different ADOs")
+        a, b = findroot((r - 1) % blk + 1), findroot((col - 1) % blk + 1)
+        a != b && (parent[a] = b)
+    end
+    groups = Dict{Int, Vector{Int}}()
+    for i in 1:blk
+        push!(get!(groups, findroot(i), Int[]), i)
+    end
+    return collect(values(groups))
+end
+
+# Sector-wise inverse: each block inverted sector by sector; exact zeros outside sectors.
+function _block_inverse_sector(D::SparseMatrixCSC, blk::Int)
+    n = size(D, 1); nado = n ÷ blk
+    secs = _sectors(D, blk)
+    I, J, V = Int[], Int[], ComplexF64[]
+    for b in 0:(nado - 1)
+        r = (b * blk + 1):((b + 1) * blk)
+        Db = D[r, r]
+        for idx in secs
+            Binv = inv(Matrix(Db[idx, idx]))
+            for (jj, j) in enumerate(idx), (ii, i) in enumerate(idx)
+                iszero(Binv[ii, jj]) && continue
+                push!(I, r[i]); push!(J, r[j]); push!(V, Binv[ii, jj])
+            end
+        end
+    end
+    return sparse(I, J, V, n, n), secs
+end
+
+"""
+    SpectralInverse
+
+Matrix-free inverse of the deepest tier under the structure D_j = L_S - g_j I,
+L_S X = -i[H, X]: with H = U E U', D_j^{-1} Y = U ((U' Y U) ./ (-i(E_a - E_b) - g_j)) U'.
+O(d^3) per ADO, O(d^2) storage per ADO.  With `preserve_zeros = true` the exact zeros of
+the symmetry sectors are restored (strongly recommended inside Krylov solvers: without it,
+rounding-level leakage into other sectors is amplified by GMRES and inflates the iteration
+count, by up to two orders of magnitude with block-Jacobi preconditioning).
+"""
+struct SpectralInverse
+    d::Int
+    nado::Int
+    U::Matrix{ComplexF64}
+    invlam::Array{ComplexF64, 3}        # d x d x nado
+    sector_of::Vector{Int}              # empty if zeros are not preserved
+    nsec::Int
+    X::Matrix{ComplexF64}; Y::Matrix{ComplexF64}
+end
+
+function SpectralInverse(D::SparseMatrixCSC, H::AbstractMatrix; preserve_zeros::Bool = true,
+                         check::Bool = true, tol::Real = 1e-10)
+    Hm = Matrix{ComplexF64}(H)
+    ishermitian(Hm) || (norm(Hm - Hm') < 1e-12 * max(1, maximum(abs, Hm)) || error("H must be Hermitian"))
+    d = size(Hm, 1); blk = d * d; nado = size(D, 1) ÷ blk
+    Id = Matrix{ComplexF64}(LinearAlgebra.I, d, d)
+    Ls = -im * (kron(Id, Hm) - kron(transpose(Hm), Id))      # column stacking, as in the ADO vectors
+    dg = reshape(diag(D), blk, nado)
+    g = vec(-sum(dg .- diag(Ls), dims = 1) ./ blk)
+    if check
+        model = kron(sparse(LinearAlgebra.I, nado, nado), sparse(Ls)) - spdiagm(0 => repeat(g, inner = blk))
+        err = maximum(abs, D - model; init = 0.0)
+        err <= tol * max(1, maximum(abs, nonzeros(D))) ||
+            error("deepest-tier block is not L_S - g_j I (max deviation $err): use the sector inverse")
+    end
+    all(real.(g) .> 0) || error("Re g_j <= 0")
+    E, U = eigen(Hermitian(Hm))
+    invlam = Array{ComplexF64}(undef, d, d, nado)
+    for k in 1:nado, b in 1:d, a in 1:d
+        invlam[a, b, k] = 1 / (-im * (E[a] - E[b]) - g[k])
+    end
+    sector_of = Int[]; nsec = 0
+    if preserve_zeros
+        secs = _sectors(D, blk); nsec = length(secs)
+        sector_of = zeros(Int, blk)
+        for (s, idx) in enumerate(secs), i in idx
+            sector_of[i] = s
+        end
+    end
+    return SpectralInverse(d, nado, U, invlam, sector_of, nsec, zeros(ComplexF64, d, d), zeros(ComplexF64, d, d))
+end
+
+Base.size(S::SpectralInverse) = (S.nado * S.d^2, S.nado * S.d^2)
+Base.size(S::SpectralInverse, i::Int) = S.nado * S.d^2
+Base.eltype(::SpectralInverse) = ComplexF64
+function LinearAlgebra.mul!(y::AbstractVector, S::SpectralInverse, x::AbstractVector)
+    d, blk = S.d, S.d^2
+    active = falses(max(S.nsec, 1))
+    for k in 1:S.nado
+        r = ((k - 1) * blk + 1):(k * blk)
+        xk = reshape(view(x, r), d, d)
+        mul!(S.Y, xk, S.U); mul!(S.X, S.U', S.Y)              # U' X U
+        S.X .*= view(S.invlam, :, :, k)
+        mul!(S.Y, S.U, S.X); mul!(S.X, S.Y, S.U')              # U X~ U'
+        yk = reshape(view(y, r), d, d)
+        yk .= S.X
+        if S.nsec > 0
+            fill!(active, false)
+            @inbounds for i in 1:blk
+                x[r[i]] != 0 && (active[S.sector_of[i]] = true)
+            end
+            @inbounds for i in 1:blk
+                active[S.sector_of[i]] || (y[r[i]] = 0)
+            end
+        end
+    end
+    return y
+end
+Base.:*(S::SpectralInverse, x::AbstractVector) = mul!(similar(x, ComplexF64), S, x)
+
+# Choose the inverse.  Returns (operator to apply, explicit sparse inverse or nothing).
+function _deepest_inverse(D::SparseMatrixCSC, blk::Int, kind::Symbol, H)
+    if isdiag(D)
+        dg = diag(D)
+        any(iszero, dg) && throw(SingularException(findfirst(iszero, dg)))
+        M = spdiagm(0 => 1 ./ dg)
+        return M, M
+    end
+    kind === :auto && (kind = :sector)
+    if kind === :dense
+        M = _block_inverse_dense(D, blk); return M, M
+    elseif kind === :sector
+        M, _ = _block_inverse_sector(D, blk); return M, M
+    elseif kind === :spectral
+        H === nothing && throw(ArgumentError("block_inverse = :spectral needs the system Hamiltonian, H = ..."))
+        return SpectralInverse(D, H isa AbstractMatrix ? H : Matrix(H.data)), nothing
+    else
+        throw(ArgumentError("block_inverse must be :auto, :sector, :spectral or :dense"))
+    end
+end
+
+# backwards-compatible name used by older scripts
+_block_inverse(D::SparseMatrixCSC, blk::Int) = first(_deepest_inverse(D, blk, :sector, nothing))
+
 # trace condition Tr(rho) = 1, added to the first row (as HierarchicalEOM does)
 _constraint(d, n) = sparse(ones(Int, d), [(k - 1) * (d + 1) + 1 for k in 1:d],
                            ones(ComplexF64, d), n, n)
 
 # reduced operator S x = A x - B (D^-1 (C x)) + E x, applied matrix-free
-struct ReducedOperator
+struct ReducedOperator{TD}
     A::SparseMatrixCSC{ComplexF64, Int}
     B::SparseMatrixCSC{ComplexF64, Int}
     C::SparseMatrixCSC{ComplexF64, Int}
-    Dinv::SparseMatrixCSC{ComplexF64, Int}
+    Dinv::TD
     E::SparseMatrixCSC{ComplexF64, Int}
     t1::Vector{ComplexF64}
     t2::Vector{ComplexF64}
@@ -99,9 +242,27 @@ end
 # Public API
 # ---------------------------------------------------------------------------
 
+# block-diagonal part of a matrix (blocks of size blk), inverted block by block;
+# the first block (the physical density operator, singular local block) is the identity,
+# as in the preconditioner of Kaspar and Thoss.
+function _block_jacobi(Mat::SparseMatrixCSC, blk::Int)
+    n = size(Mat, 1)
+    I, J, V = Int[], Int[], ComplexF64[]
+    for b in 0:(n ÷ blk - 1)
+        r = (b * blk + 1):((b + 1) * blk)
+        Binv = b == 0 ? Matrix{ComplexF64}(LinearAlgebra.I, blk, blk) : inv(Matrix(Mat[r, r]))
+        for j in 1:blk, i in 1:blk
+            iszero(Binv[i, j]) && continue
+            push!(I, r[i]); push!(J, r[j]); push!(V, Binv[i, j])
+        end
+    end
+    return sparse(I, J, V, n, n)
+end
+
 """
-    steadystate_eliminated(M; method = :gmres, rtol = 1e-12, atol = 1e-14,
-                           restart = 0, verbose = false) -> ADOs
+    steadystate_eliminated(M; method = :gmres, block_inverse = :auto, H = nothing,
+                           precond = :none, rtol = 1e-12, atol = 1e-14,
+                           restart = 0, verbose = false, info = nothing) -> ADOs
 
 Stationary state of the HEOM Liouvillian `M` (from `M_Boson`, `M_Fermion` or
 `M_Boson_Fermion`), computed after exact elimination of the deepest tier.
@@ -111,12 +272,25 @@ Drop-in alternative to `steadystate(M)`; returns an `ADOs` object.
   Same default tolerances as `HierarchicalEOM.steadystate`.
 - `method = :direct`: sparse LU of the reduced matrix; exact to machine precision,
   best for small and medium hierarchies.
+- `block_inverse`: how the deepest-tier blocks are inverted.
+  `:auto`/`:sector` (default): block by block within the symmetry sectors of the system
+  Liouvillian (cheap setup, exact zeros, sparse application);
+  `:spectral`: matrix-free through one eigendecomposition of `H` (pass `H`, a matrix or a
+  QuantumObject; cheapest setup and memory, best without conserved quantities;
+  exact sector zeros are restored automatically);
+  `:dense`: dense inverse of every block (reference).
+  A diagonal deepest-tier block is always inverted directly.
+- `precond = :blockjacobi`: right block-Jacobi preconditioner built from the diagonal
+  blocks of the reduced operator (helps strongly for fermionic impurity models; it can
+  prevent convergence in other models, so it is off by default).
 - `restart`: GMRES memory; `0` means no restart. Use e.g. `100` for very large
   hierarchies to bound memory.
+- `info`: optionally a `Dict` that receives the GMRES iteration count and timings.
 """
 function steadystate_eliminated(M::HierarchicalEOM.AbstractHEOMLSMatrix; method::Symbol = :gmres,
+                                block_inverse::Symbol = :auto, H = nothing, precond::Symbol = :none,
                                 rtol::Real = 1e-12, atol::Real = 1e-14,
-                                restart::Int = 0, verbose::Bool = false)
+                                restart::Int = 0, verbose::Bool = false, info = nothing)
     typeof(M.parity) == typeof(EVEN) || error("The parity of M should be EVEN.")
     L = _generator(M)
     n = size(L, 1)
@@ -127,25 +301,36 @@ function steadystate_eliminated(M::HierarchicalEOM.AbstractHEOMLSMatrix; method:
     low, top = _split_ados(M)
     keep, last = _expand(low, blk), _expand(top, blk)
     A = L[keep, keep]; B = L[keep, last]; C = L[last, keep]; Dm = L[last, last]
-    Dinv = _block_inverse(Dm, blk)
+    t_setup = @elapsed (Dinv, Dexp) = _deepest_inverse(Dm, blk, block_inverse, H)
     E = _constraint(d, length(keep))
     b = zeros(ComplexF64, length(keep)); b[1] = 1
     verbose && println("eliminated $(length(top)) of $(M.N) ADOs; " *
                        "solving $(length(keep)) instead of $n unknowns")
 
     if method === :direct
-        x = (A - B * Dinv * C + E) \ b
+        Dexp === nothing && ((Dexp, _) = _block_inverse_sector(Dm, blk))
+        x = (A - B * Dexp * C + E) \ b
     elseif method === :gmres
         S = ReducedOperator(A, B, C, Dinv, E, zeros(ComplexF64, length(last)),
                             zeros(ComplexF64, length(last)))
+        kw = (rtol = rtol, atol = atol)
+        if precond === :blockjacobi
+            Dexp === nothing && ((Dexp, _) = _block_inverse_sector(Dm, blk))
+            P = _block_jacobi(A + E - B * Dexp * C, blk)
+            kw = (kw..., N = P)                   # right preconditioning
+        elseif precond !== :none
+            throw(ArgumentError("precond must be :none or :blockjacobi"))
+        end
         x, st = restart > 0 ?
-            gmres(S, b; rtol = rtol, atol = atol, memory = restart, restart = true, itmax = 50_000) :
-            gmres(S, b; rtol = rtol, atol = atol)
+            gmres(S, b; kw..., memory = restart, restart = true, itmax = 50_000) :
+            gmres(S, b; kw...)
         st.solved || @warn "GMRES did not reach the requested tolerance" st
         verbose && println("GMRES iterations: $(st.niter)")
+        info === nothing || (info[:iterations] = st.niter; info[:solved] = st.solved)
     else
         throw(ArgumentError("method must be :gmres or :direct"))
     end
+    info === nothing || (info[:deepest_inverse_setup_s] = t_setup)
 
     y = zeros(ComplexF64, n)
     y[keep] = x

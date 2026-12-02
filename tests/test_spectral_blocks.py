@@ -54,3 +54,19 @@ def test_sector_matches_dense_and_keeps_zeros():
     ref = np.linalg.inv(D.toarray())
     assert np.allclose(inv.M.toarray(), ref, atol=1e-13)
     assert inv.M.nnz == np.count_nonzero(np.abs(ref) > 1e-14)
+
+
+def test_spectral_preserve_zeros_restores_sector_zeros():
+    rng = np.random.default_rng(2)
+    H = np.zeros((4, 4), complex)
+    H[0, 0], H[3, 3] = 0.3, -0.7
+    H[1:3, 1:3] = _random_hermitian(rng, 2)
+    D, _ = _deepest_block(rng, H, 6)
+    inv = SpectralDeepestInverse(D, H, preserve_zeros=True)
+    dense = np.linalg.inv(D.toarray())
+    v = np.zeros(D.shape[0], complex)
+    v[[0, 5, 16 + 6]] = [1.0, 2.0 - 1j, 0.5]          # a few sector components only
+    w = inv.apply(v)
+    exact = dense @ v
+    assert np.allclose(w, exact, atol=1e-14)
+    assert np.all(w[np.abs(exact) == 0] == 0)       # exact zeros preserved

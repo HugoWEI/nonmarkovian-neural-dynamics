@@ -40,7 +40,7 @@ class SpectralDeepestInverse:
         terminator or Lindblad term has been added to the deepest tier).
     """
 
-    def __init__(self, D, H, check: bool = True, tol: float = 1e-10):
+    def __init__(self, D, H, check: bool = True, tol: float = 1e-10, preserve_zeros: bool = False):
         H = np.asarray(H, dtype=complex)
         if not np.allclose(H, H.conj().T, atol=1e-12 * max(1.0, np.abs(H).max())):
             raise ValueError("H must be Hermitian")
@@ -68,6 +68,16 @@ class SpectralDeepestInverse:
         # denominators lambda_{j,a,b} = -i (E_a - E_b) - g_j, stored as their inverse
         dE = self.E[:, None] - self.E[None, :]
         self.inv_lam = 1.0 / (-1j * dE[None, :, :] - self.g[:, None, None])
+        # Optional: restore the exact zeros that the eigenbasis transformation destroys.
+        # D^{-1} maps each symmetry sector of each ADO into itself, so an output part can
+        # only be nonzero where the corresponding input part is.  Without this, rounding-level
+        # leakage into other sectors is amplified by GMRES (see experiments/deepest_blocks).
+        self.sector_of = None
+        if preserve_zeros:
+            from scipy.sparse.csgraph import connected_components
+            coo = D.tocoo(); blk = d * d
+            pat = sp.csr_matrix((np.ones(coo.nnz), (coo.row % blk, coo.col % blk)), shape=(blk, blk))
+            self.n_sectors, self.sector_of = connected_components(pat + pat.T, directed=False)
 
     # -- matrix-free application ---------------------------------------------------
     def apply(self, v):
@@ -88,7 +98,13 @@ class SpectralDeepestInverse:
         Y = Z.reshape(n * d, d) @ self.U.T           # back: (U Xt U^dagger)^T = conj(U) Xt^T U^T
         Y = Y.reshape(n, d, d).transpose(1, 0, 2).reshape(d, n * d)
         Y = self.U.conj() @ Y
-        return Y.reshape(d, n, d).transpose(1, 0, 2).reshape(-1)
+        out = Y.reshape(d, n, d).transpose(1, 0, 2).reshape(-1)
+        if self.sector_of is not None:
+            vin = (v.reshape(n, d * d) != 0)
+            active = np.zeros((n, self.n_sectors), bool)
+            np.logical_or.at(active, (np.repeat(np.arange(n), d * d), np.tile(self.sector_of, n)), vin.reshape(-1))
+            out = out * active[:, self.sector_of].reshape(-1)
+        return out
 
     __matmul__ = apply
 

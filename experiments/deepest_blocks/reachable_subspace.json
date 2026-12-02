@@ -1,0 +1,65 @@
+[
+ {
+  "case": "Anderson (paper), Nk=3, n=3",
+  "full": 11152,
+  "full_reachable": 932,
+  "reduced": 2192,
+  "reduced_reachable": 228,
+  "full_fraction": 0.08357245337159254,
+  "reduced_fraction": 0.10401459854014598
+ },
+ {
+  "case": "Anderson (paper), Nk=7, n=3",
+  "full": 87824,
+  "full_reachable": 6724,
+  "reduced": 8464,
+  "reduced_reachable": 836,
+  "full_fraction": 0.07656221533977045,
+  "reduced_fraction": 0.09877126654064272
+ },
+ {
+  "case": "Anderson (paper), Nk=5, n=4",
+  "full": 207216,
+  "full_reachable": 14236,
+  "reduced": 37200,
+  "reduced_reachable": 2932,
+  "full_fraction": 0.06870125859007027,
+  "reduced_fraction": 0.07881720430107526
+ },
+ {
+  "case": "spinful double dot, Nk=1, n=2",
+  "full": 35072,
+  "full_reachable": 2740,
+  "reduced": 4352,
+  "reduced_reachable": 420,
+  "full_fraction": 0.078125,
+  "reduced_fraction": 0.09650735294117647
+ },
+ {
+  "case": "spinful double dot, Nk=1, n=3",
+  "full": 178432,
+  "full_reachable": 11956,
+  "reduced": 35072,
+  "reduced_reachable": 2740,
+  "full_fraction": 0.06700591822094691,
+  "reduced_fraction": 0.078125
+ },
+ {
+  "case": "spinful dd, parity only, Nk=1, n=2",
+  "full": 35072,
+  "full_reachable": 17536,
+  "reduced": 4352,
+  "reduced_reachable": 2176,
+  "full_fraction": 0.5,
+  "reduced_fraction": 0.5
+ },
+ {
+  "case": "spinless double dot + pairing, Nk=3, n=4",
+  "full": 40272,
+  "full_reachable": 20136,
+  "reduced": 11152,
+  "reduced_reachable": 5576,
+  "full_fraction": 0.5,
+  "reduced_fraction": 0.5
+ }
+]

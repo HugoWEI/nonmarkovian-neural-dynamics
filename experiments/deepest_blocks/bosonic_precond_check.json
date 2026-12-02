@@ -1,0 +1,18 @@
+{
+ "BJ(A)": {
+  "right_precond_iterations": 6000,
+  "final_true_rel_res": 0.6550182806202399,
+  "min_block_singular_value": 0.9999999999999986,
+  "median_block_singular_value": 3.641592653589791
+ },
+ "BJ(S)": {
+  "right_precond_iterations": 6000,
+  "final_true_rel_res": 0.6348857754801726,
+  "min_block_singular_value": 0.9999999999999986,
+  "median_block_singular_value": 3.6333010138465154
+ },
+ "none": {
+  "iterations": 3053,
+  "final_true_rel_res": 9.983041240135862e-13
+ }
+}

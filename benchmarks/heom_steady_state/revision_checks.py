@@ -484,7 +484,11 @@ def cmd_transport(quick):
 # --------------------------------------------------------------------------- #
 # 4. non-diagonal system Hamiltonian: serial double quantum dot
 # --------------------------------------------------------------------------- #
-def build_ddot(nk, depth, spinful, V_meV=0.1, t_meV=0.2, U12_meV=0.5, U_meV=1.0):
+def build_ddot(nk, depth, spinful, V_meV=0.1, t_meV=0.2, U12_meV=0.5, U_meV=1.0, pair_meV=0.0, bx_meV=0.0):
+    """pair_meV: pairing term pair*(d1 d2 + h.c.) (spinless) or pair*(d1up d2dn + d2up d1dn + h.c.)
+    (spinful), which breaks particle-number conservation but keeps fermion parity.
+    bx_meV: transverse field bx*sum_i (d_i,up^dag d_i,dn + h.c.) (spinful), which breaks S_z;
+    with pairing, only fermion parity is conserved."""
     from qutip import destroy, qeye, sigmaz, tensor
     from qutip.solver.heom import HEOMSolver, LorentzianPadeBath
     modes = 4 if spinful else 2
@@ -498,11 +502,20 @@ def build_ddot(nk, depth, spinful, V_meV=0.1, t_meV=0.2, U12_meV=0.5, U_meV=1.0)
         H += (U_meV / HBAR) * (n[0] * n[1] + n[2] * n[3])
         H += (U12_meV / HBAR) * (n[0] + n[1]) * (n[2] + n[3])
         H += (t_meV / HBAR) * sum(a.dag() * b + b.dag() * a for a, b in zip(d1, d2))
+        if pair_meV:
+            P = ops[0] * ops[3] + ops[2] * ops[1]
+            H += (pair_meV / HBAR) * (P + P.dag())
+        if bx_meV:
+            F = ops[0].dag() * ops[1] + ops[2].dag() * ops[3]
+            H += (bx_meV / HBAR) * (F + F.dag())
         coupled = [("L", d1, V_meV / 2), ("R", d2, -V_meV / 2)]
     else:
         d1, d2 = [ops[0]], [ops[1]]
         H = (0.1 / HBAR) * n[0] - (0.1 / HBAR) * n[1] + (U12_meV / HBAR) * n[0] * n[1]
         H += (t_meV / HBAR) * (ops[0].dag() * ops[1] + ops[1].dag() * ops[0])
+        if pair_meV:
+            P = ops[0] * ops[1]
+            H += (pair_meV / HBAR) * (P + P.dag())
         coupled = [("L", d1, V_meV / 2), ("R", d2, -V_meV / 2)]
     baths = []
     for lead, dops, mu in coupled:

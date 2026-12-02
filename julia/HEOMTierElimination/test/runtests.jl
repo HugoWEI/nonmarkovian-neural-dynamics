@@ -39,4 +39,52 @@ using HEOMTierElimination
         a2 = steadystate_eliminated(M; method = :gmres, restart = 20)
         @test getRho(a2).data ≈ getRho(a1).data atol = 1e-8
     end
+
+    @testset "deepest-tier inverses: sector, spectral, dense agree (non-diagonal H)" begin
+        # spinless serial double dot with hopping and interdot interaction; with and
+        # without a pairing term (then only fermion parity is conserved)
+        d1 = tensor(destroy(2), qeye(2)); d2 = tensor(sigmaz(), destroy(2))
+        for pair in (0.0, 0.15)
+            H = 0.1 * d1' * d1 - 0.1 * d2' * d2 + 0.2 * (d1' * d2 + d2' * d1) + 0.5 * (d1' * d1) * (d2' * d2) +
+                pair * (d1 * d2 + d2' * d1')
+            bL = Fermion_Lorentz_Pade(d1, 0.1, 0.05, 5.0, 0.03, 2)
+            bR = Fermion_Lorentz_Pade(d2, 0.1, -0.05, 5.0, 0.03, 2)
+            M = M_Fermion(H, 3, [bL, bR]; verbose = false)
+            L = HEOMTierElimination._generator(M)
+            blk = 16
+            low, top = HEOMTierElimination._split_ados(M)
+            last = HEOMTierElimination._expand(top, blk)
+            D = L[last, last]
+            Md = HEOMTierElimination._block_inverse_dense(D, blk)
+            Ms, secs = HEOMTierElimination._block_inverse_sector(D, blk)
+            @test length(secs) == (pair == 0 ? 9 : 4)
+            @test maximum(abs, Ms - Md) < 1e-12
+            Sp = SpectralInverse(D, Matrix(H.data))
+            v = randn(ComplexF64, size(D, 1))
+            @test norm(Sp * v - Md * v) / norm(Md * v) < 1e-12
+            ref = steadystate_eliminated(M; method = :direct, block_inverse = :dense)
+            for bi in (:sector, :spectral), pc in (:none, :blockjacobi)
+                info = Dict{Symbol, Any}()
+                a = steadystate_eliminated(M; block_inverse = bi, H = H, precond = pc, info = info)
+                @test getRho(a).data ≈ getRho(ref).data atol = 1e-9
+                @test info[:solved]
+            end
+        end
+    end
+
+    @testset "spectral inverse keeps exact sector zeros" begin
+        d1 = tensor(destroy(2), qeye(2)); d2 = tensor(sigmaz(), destroy(2))
+        H = 0.1 * d1' * d1 - 0.1 * d2' * d2 + 0.2 * (d1' * d2 + d2' * d1)
+        M = M_Fermion(H, 2, [Fermion_Lorentz_Pade(d1, 0.1, 0.0, 5.0, 0.03, 2)]; verbose = false)
+        L = HEOMTierElimination._generator(M)
+        low, top = HEOMTierElimination._split_ados(M)
+        last = HEOMTierElimination._expand(top, 16)
+        D = L[last, last]
+        Md = HEOMTierElimination._block_inverse_dense(D, 16)
+        Sp = SpectralInverse(D, Matrix(H.data))
+        v = zeros(ComplexF64, size(D, 1)); v[1] = 1; v[6] = 2 - 1im
+        w = Sp * v; ex = Md * v
+        @test norm(w - ex) < 1e-13
+        @test all(w[iszero.(ex)] .== 0)
+    end
 end
