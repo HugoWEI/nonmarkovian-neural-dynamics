@@ -510,6 +510,83 @@ hierarchy established in Sec.~\ref{sec:liouville}.
 In the following section, we exploit this structure to reduce the dimension of
 the stationary problem without changing its solution.
 
+\section{Exact reduction of the stationary hierarchy}\label{sec:reduction}
+
+\subsection{Exact elimination of the deepest tier}\label{sec:elimination}
+
+Consider a hierarchy truncated at depth $N \ge 1$. We partition the stationary
+hierarchy vector into two components,
+\begin{equation}
+y_\star = \begin{pmatrix} x \\ u \end{pmatrix},
+\end{equation}
+where $x$ contains the ADOs belonging to tiers $0, \ldots, N-1$, and $u$
+contains those belonging to tier $N$. Under this partition, the hierarchy
+generator takes the block form
+\begin{equation}
+L = \begin{pmatrix} A & B \\ C & D \end{pmatrix}.
+\end{equation}
+The stationary equations $L y_\star = 0$ can therefore be written as
+\begin{equation}
+\begin{aligned}
+A x + B u &= 0, \\
+C x + D u &= 0.
+\end{aligned}
+\end{equation}
+If $D$ is invertible, the second equation determines the deepest-tier ADOs
+entirely in terms of the remaining hierarchy:
+\begin{equation}
+u = -D^{-1} C x .
+\end{equation}
+Substituting this expression into the first equation yields
+\begin{equation}
+\left(A - B D^{-1} C\right) x = 0 .
+\end{equation}
+We define the reduced operator
+\begin{equation}
+S = A - B D^{-1} C,
+\label{eq:schur}
+\end{equation}
+which is the Schur complement of $D$ in $L$.
+
+Since the trace constraint involves only the zeroth-tier ADO, it is unaffected
+by the elimination. Let $\tau_x$ denote the restriction of the trace vector
+$\tau$ to the retained components. The reduced stationary problem becomes
+\begin{equation}
+S x = 0, \qquad \tau_x^{\mathsf T} x = 1 .
+\end{equation}
+Following the formulation introduced in Sec.~\ref{sec:stationary}, we
+incorporate the normalisation condition by defining
+\begin{equation}
+S_E = S + e_x \tau_x^{\mathsf T},
+\end{equation}
+where $e_x$ denotes the first coordinate vector of the reduced space. We thus
+obtain the linear system
+\begin{equation}
+S_E x = e_x .
+\label{eq:reduced-system}
+\end{equation}
+Once this system has been solved, the stationary solution of the original
+hierarchy is reconstructed as
+\begin{equation}
+y_\star = \begin{pmatrix} x \\ -D^{-1} C x \end{pmatrix}.
+\label{eq:reconstruction}
+\end{equation}
+The elimination therefore introduces no additional approximation beyond those
+already associated with the bath correlation decomposition and the truncation
+of the hierarchy.
+
+This reduction is algebraically equivalent to the hierarchy closure introduced
+in Refs.~\cite{Hou2015,KasparThoss2021}, where the deepest-tier ADOs are
+expressed in terms of those of the preceding tier by setting their time
+derivatives to zero. While this closure generally constitutes an approximation
+for time-dependent calculations, it is exact for the stationary problem
+whenever $D$ is invertible.
+
+The computational interest of this reduction depends on whether the inversion
+of $D$ can be performed efficiently. The structure of HEOM allows us to
+establish both its invertibility and a bound on the norm of its inverse, as
+shown in the following subsection.
+
 \section{Model and hierarchy}\label{sec:model}
 
 We consider a spinful single-level impurity,
