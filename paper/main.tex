@@ -1050,6 +1050,144 @@ that of the reduced density matrix, is particularly important when the
 stationary solution is subsequently used to initialise a simulation of
 correlated quantum dynamics.
 
+\subsection{Performance of the exact reduction}\label{sec:perf-reduction}
+
+\subsubsection{Sparse direct solvers}\label{sec:perf-direct}
+
+We first investigate the effect of the dimensional reduction on sparse direct
+solvers. Table~\ref{tab:direct-qutip} compares the stationary solver provided
+by QuTiP, which performs a sparse direct solve of the full hierarchy, with a
+sparse direct solve of the reduced stationary equations.
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rrrrrrr}
+\toprule
+$N_{\mathrm P}$ & $N$ & Full dimension & QuTiP (local) & Reduced (local) & QuTiP (cloud) & Reduced (cloud) \\
+\midrule
+3 & 3 & 11{,}152 & 0.25 s & 0.046 s & 0.20 s & 0.035 s \\
+3 & 4 & 40{,}272 & 6.5 s & 0.55 s & 7.5 s & 0.62 s \\
+7 & 3 & 87{,}824 & 71.0 s & 0.62 s & 94.1 s & 0.59 s \\
+5 & 4 & 207{,}216 & $> 25$ min & 7.1 s & Out of memory & 14.1 s \\
+7 & 4 & 663{,}184 & --- & 153 s & --- & 193 s \\
+\bottomrule
+\end{tabular}
+\caption{Stationary-solution times for QuTiP's direct solver and the reduced
+direct solver, on the local machine (32\,GB) and a cloud virtual machine
+(2 cores, 7\,GB), with one BLAS thread. Medians of three measurements for
+completed benchmarks; the out-of-memory failure and the run stopped after
+25 minutes were each observed in a single run.}
+\label{tab:direct-qutip}
+\end{table}
+
+The computational advantage of the reduction increases substantially with the
+size of the hierarchy in these benchmarks. For the system containing $87{,}824$
+unknowns, the reduced solver is approximately 115 times faster on the local
+machine and 159 times faster on the cloud virtual machine. For larger
+hierarchies, the reduction makes stationary calculations possible in cases
+where the full direct solve becomes prohibitively expensive.
+
+However, this comparison involves two different implementations. To isolate the
+effect of the dimensional reduction more precisely, we apply the same sparse LU
+factorisation algorithm (SuperLU) to both the full and reduced stationary
+systems.
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rrrrrr}
+\toprule
+Full dimension & Full solve & Reduced solve & Speed-up & LU nonzeros (full) & LU nonzeros (reduced) \\
+\midrule
+11{,}152 & 0.147 s & 0.052 s & 2.8 & 1.6 million & 0.22 million \\
+40{,}272 & 5.23 s & 0.55 s & 9.5 & 20 million & 3.5 million \\
+87{,}824 & 69.5 s & 0.77 s & 90.3 & 82 million & 3.3 million \\
+207{,}216 & --- & 12.6 s & --- & --- & 35 million \\
+\bottomrule
+\end{tabular}
+\caption{Comparison using the same sparse LU factorisation algorithm for the
+full and reduced systems (SuperLU through SciPy, cloud virtual machine, one
+BLAS thread, median of five repeats).}
+\label{tab:superlu}
+\end{table}
+
+The acceleration observed in these experiments can substantially exceed the
+dimensional reduction factor. For example, eliminating the deepest tier of the
+hierarchy containing $87{,}824$ unknowns reduces the dimension by a factor of
+10.4, whereas the number of nonzero entries in the LU factors decreases by a
+factor of approximately 25 and the computation time decreases by a factor of
+90.
+
+Although the Schur-complement reduction introduces additional couplings between
+the retained ADOs, eliminating the deepest tier before factorisation
+substantially reduces the size of the resulting LU factors. The incremental
+peak memory decreases by factors of 3.2 to 16 across the three systems for which
+both factorisations complete.
+
+The reconstructed stationary hierarchies agree with those obtained from the full
+direct solves to relative errors of at most $6.2\times10^{-13}$. For the matched
+SuperLU comparisons, the residuals of the original stationary equations remain
+below $3\times10^{-15}$, confirming that the computational gains are obtained
+without a significant loss of numerical accuracy.
+
+\subsubsection{Matrix-free iterative solvers}\label{sec:perf-gmres}
+
+We next investigate the effect of the dimensional reduction on GMRES. Unlike
+sparse direct solvers, GMRES does not require the factorisation of the
+stationary operator. As discussed in Sec.~\ref{sec:complexity}, the expected
+computational benefit arises primarily from reducing the cost of constructing
+and storing the Krylov basis.
+
+To isolate this effect, we apply the same GMRES implementation from Krylov.jl
+to the full and reduced hierarchies, using the relative and absolute
+convergence tolerances of the default stationary solver in HierarchicalEOM.jl,
+$10^{-12}$ and $10^{-14}$, respectively. Neither system is preconditioned in
+this comparison.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{rrrrr}
+\toprule
+Full dimension & Full GMRES & Reduced GMRES & Iterations (full $\to$ reduced) & Speed-up \\
+\midrule
+87{,}824 & 1.90 s & 0.14 s & 165 $\to$ 107 & 13.6 \\
+207{,}216 & 5.35 s & 0.82 s & 166 $\to$ 144 & 6.5 \\
+663{,}184 & 21.3 s & 3.91 s & 177 $\to$ 155 & 5.4 \\
+887{,}280 & 44.7 s & 7.98 s & 184 $\to$ 165 & 5.6 \\
+3{,}885{,}200 & 154 s & 41.8 s & 288 $\to$ 255 & 3.7 \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of full and reduced GMRES with identical solver settings
+(Krylov.jl, $\mathrm{rtol} = 10^{-12}$, $\mathrm{atol} = 10^{-14}$; restart
+every 100 iterations for the largest system), on one thread of the local
+machine, median of three to five runs, each solve in its own process.}
+\label{tab:gmres-unprec}
+\end{table}
+
+The dimensional reduction accelerates the stationary calculation in every case
+considered, with speed-ups ranging from 3.7 to 13.6. For the largest hierarchy,
+containing approximately 3.9 million unknowns, the computation time decreases
+from 154 to 41.8 seconds.
+
+In addition to reducing the cost of each iteration, the elimination decreases
+the number of iterations required for convergence in all five benchmarks. The
+acceleration therefore results from two distinct effects: the reduction in the
+dimension of the Krylov vectors and the change in the convergence behaviour of
+GMRES.
+
+The total peak memory also decreases, by 12\% to 42\% across the five
+benchmarks. These reductions are smaller than the corresponding dimensional
+reduction factors because the original hierarchy generator, the associated data
+structures and the runtime environment remain resident in memory.
+
+So far, neither the full nor the reduced system has been preconditioned in our
+GMRES comparisons. Introducing an effective preconditioner can substantially
+reduce the number of Krylov iterations, making orthogonalisation less
+significant in the overall computational cost. We therefore examine whether the
+benefits of the dimensional reduction persist when preconditioning is
+introduced.
+
 \section{Model and hierarchy}\label{sec:model}
 
 We consider a spinful single-level impurity,
