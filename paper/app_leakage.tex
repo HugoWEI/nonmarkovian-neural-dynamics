@@ -2,21 +2,21 @@
 \label{app:leakage}
 
 This appendix collects the linear algebra behind
-Sec.~\ref{sec:leakage}. Nothing in it is specific to the HEOM. Parts of it
+Secs.~\ref{sec:symmetry} and~\ref{sec:leak-numerics}. Nothing in it is specific to the HEOM. Parts of it
 restate standard facts in the notation we need, and we say so where this is
 the case; the purpose is to make the argument in the main text checkable.
 
 \subsection{Setting}
 
-Let $A\in\mathbb{C}^{N\times N}$ be the exact operator, here the reduced
-operator $S$ of Eq.~\eqref{eq:matfree} with the trace row, and let
-$b$ be the right-hand side. Let $P$ be an orthogonal projector and $Q=I-P$ such that
+Let $A\in\mathbb{C}^{n\times n}$ be the exact operator, here the reduced
+operator $S_E$ of Eq.~\eqref{eq:matfree}, including the trace term, and let
+$b$ be the right-hand side. Let $\Pi$ be an orthogonal projector and $Q=I-\Pi$ such that
 \begin{equation}
-QAP = 0, \qquad Pb = b,
+QA\Pi = 0, \qquad Pb = b,
 \label{eq:app-inv}
 \end{equation}
-that is, $\operatorname{range}P$ is an invariant subspace of $A$ that
-contains $b$. We do not need $PAQ=0$, although it holds for the HEOM (see
+that is, $\operatorname{range}\Pi$ is an invariant subspace of $A$ that
+contains $b$. We do not need $\Pi AQ=0$, although it holds for the HEOM (see
 below). The implemented operator is
 \begin{equation}
 \tilde A = A + \Delta A,
@@ -35,18 +35,18 @@ leakage vector
 
 \paragraph{The invariant subspace in the HEOM.}
 Every unknown of the reduced system is a matrix element
-$\langle a|\rho_{\mathbf{j}}|b\rangle$ of an ADO $\rho_{\mathbf{j}}$ in the
+$\langle a|\rho_{\mathbf{n}}|b\rangle$ of an ADO $\rho_{\mathbf{n}}$ in the
 Fock basis. For each spin $\sigma$ we assign it the charge
-$q_\sigma = n_\sigma(a) - n_\sigma(b) - \sum_{k\in\mathbf{j}} s_k\,
+$q_\sigma = n_\sigma(a) - n_\sigma(b) - \sum_{k\in\mathbf{n}} s_k\,
 \delta_{\sigma_k\sigma}$, where $s_k=\pm1$ is the type of the fermionic
 exponent $k$ and $\sigma_k$ its spin. For the spinful double quantum dot
-of Sec.~\ref{sec:validation} the set of unknowns reachable from
-$b=e_0$ through the sparsity graph of the exact $S$ coincides exactly with
+of Sec.~\ref{sec:leak-numerics} the set of unknowns reachable from
+$b=e_x$ through the sparsity graph of the exact $S_E$ coincides exactly with
 the sector $q_\uparrow=q_\downarrow=0$: 420 of 4,352 unknowns at depth 2 and
-2,740 of 35,072 at depth 3. $P$ is therefore the coordinate projector onto
-this sector, and we also find $PSQ=0$, so the sector is a reducing subspace.
+2,740 of 35,072 at depth 3. $\Pi$ is therefore the coordinate projector onto
+this sector, and we also find $\Pi S_EQ=0$, so the sector is a reducing subspace.
 When pairing and a transverse field break both number conservations, only
-fermion parity survives and $P$ selects half of the unknowns.
+fermion parity survives and $\Pi$ selects half of the unknowns.
 
 \subsection{Leakage recurrence}
 
@@ -58,8 +58,8 @@ w_j \equiv \tilde A v_j - \sum_{i=1}^{j} h_{ij} v_i,
 \qquad h_{j+1,j}=\|w_j\|_2, \qquad v_{j+1} = w_j / h_{j+1,j}.
 \label{eq:app-arnoldi}
 \end{equation}
-Applying $Q$ and using $QAv_j = QA(P+Q)v_j = QAQ\,v_j = A_Q\ell_j$, which
-follows from $QAP=0$, gives
+Applying $Q$ and using $QAv_j = QA(\Pi +Q)v_j = QAQ\,v_j = A_Q\ell_j$, which
+follows from $QA\Pi =0$, gives
 \begin{equation}
 Qw_j = A_Q\ell_j + Q\,\Delta A\, v_j - \sum_{i=1}^{j} h_{ij}\ell_i ,
 \qquad
@@ -70,27 +70,27 @@ Qw_j = A_Q\ell_j + Q\,\Delta A\, v_j - \sum_{i=1}^{j} h_{ij}\ell_i ,
 with $\ell_1=0$. The three terms are propagation of existing leakage
 through the complementary subspace, \emph{injection} by the operator
 perturbation, and removal by the orthogonalisation. Injection is the only
-source: if $Q\,\Delta A\,P = 0$, then $Q\,\Delta A\,v_j = Q\,\Delta A\,\ell_j$
+source: if $Q\,\Delta A\,\Pi = 0$, then $Q\,\Delta A\,v_j = Q\,\Delta A\,\ell_j$
 and~\eqref{eq:app-rec} is homogeneous in the $\ell_i$, so $\ell_1=0$
 implies $\ell_j=0$ for all $j$.
 
 \begin{proposition}[Symmetry-preserving implementations]
 \label{prop:app-preserve}
 Let~\eqref{eq:app-inv} hold and let $\hat A$ be any implementation with
-$Q\hat AP=0$. Then, in exact arithmetic, every Arnoldi vector of $\hat A$
-started from $b$ lies in $\operatorname{range}P$, every GMRES iterate with
-$x_0\in\operatorname{range}P$ lies in $\operatorname{range}P$, and the
+$Q\hat A\Pi =0$. Then, in exact arithmetic, every Arnoldi vector of $\hat A$
+started from $b$ lies in $\operatorname{range}\Pi$, every GMRES iterate with
+$x_0\in\operatorname{range}\Pi$ lies in $\operatorname{range}\Pi$, and the
 iterates coincide with those of GMRES applied to the restriction
-$P\hat AP|_{\operatorname{range}P}$. Natural choices are
-$\hat A=\tilde A-Q\tilde AP$, which removes only the symmetry-breaking
-block, or $\hat A=P\tilde AP+Q\tilde AQ$.
+$\Pi \hat A\Pi |_{\operatorname{range}\Pi}$. Natural choices are
+$\hat A=\tilde A-Q\tilde A\Pi$, which removes only the symmetry-breaking
+block, or $\hat A=\Pi \tilde A\Pi +Q\tilde AQ$.
 \end{proposition}
 
 \begin{proof}
 The induction above, applied to $\hat A$, gives $Qv_j=0$ for all $j$. Hence
-$\hat Av_j = P\hat APv_j$ for all $j$, so the Arnoldi relation, the
+$\hat Av_j = \Pi \hat APv_j$ for all $j$, so the Arnoldi relation, the
 Hessenberg matrix and the least-squares problems of GMRES are those of
-$P\hat AP$ on $\operatorname{range}P$.
+$\Pi \hat A\Pi$ on $\operatorname{range}\Pi$.
 \end{proof}
 
 \subsection{Closed form and bounds}
@@ -153,11 +153,11 @@ normalisation coefficients, and that a single small $h_{j+1,j}$ multiplies
 all injections made before step $j$ by its inverse. It is
 far from sharp, and we do not use it quantitatively. What~\eqref{eq:app-closed}
 does make clear is the mechanism. The Ritz values that are the roots of $\chi$
-are produced by the part of the problem in $\operatorname{range}P$, and the
+are produced by the part of the problem in $\operatorname{range}\Pi$, and the
 products of $h_{i+1,i}$ decrease as that part is resolved. Nothing in the
 process makes $|\chi|$ small on the spectrum of $A_Q$, because the
 Krylov space has never seen $A_Q$. Leakage injected early is therefore
-amplified relative to the content in $\operatorname{range}P$.
+amplified relative to the content in $\operatorname{range}\Pi$.
 
 Two exact one-step identities are more useful in practice. From
 $\ell_{j+1}=Qw_j/h_{j+1,j}$,
@@ -188,9 +188,9 @@ exhausts a five-dimensional invariant subspace.
 \paragraph{Leakage in the solution versus leakage in the basis.}
 The exact solution of the implemented problem barely leaves the sector. If
 $Q\tilde AQ$ is invertible on $\operatorname{range}Q$, the $Q$-block of
-$\tilde A\tilde x=b$ (with $Qb=0$ and $Q\tilde AP=Q\Delta AP$) gives
-$Q\tilde x = -(Q\tilde AQ)^{-1}Q\,\Delta A\,P\tilde x$, so
-$\|Q\tilde x\|/\|P\tilde x\|\le\|(Q\tilde AQ)^{-1}\|\,\|Q\Delta AP\|$, a
+$\tilde A\tilde x=b$ (with $Qb=0$ and $Q\tilde A\Pi =Q\Delta A\Pi$) gives
+$Q\tilde x = -(Q\tilde AQ)^{-1}Q\,\Delta A\,\Pi \tilde x$, so
+$\|Q\tilde x\|/\|\Pi \tilde x\|\le\|(Q\tilde AQ)^{-1}\|\,\|Q\Delta A\Pi \|$, a
 first-order invariant-subspace perturbation of the usual
 kind~\cite{Stewart1973}. The $\mathcal{O}(1)$ leakage seen in the Arnoldi
 vectors is a property of the Krylov process, not of the problem.
@@ -206,16 +206,16 @@ understood: Paige linked it to the convergence of Ritz
 values~\cite{Paige1980}, and modified Gram--Schmidt GMRES remains backward
 stable despite it~\cite{PaigeRozloznikStrakos2006}. With respect to an
 invariant subspace, the errors enter~\eqref{eq:app-rec} exactly like
-injections, $e_j\to Q(\Delta Av_j+g_j+f_j)$, so for a general $P$
+injections, $e_j\to Q(\Delta Av_j+g_j+f_j)$, so for a general $\Pi$
 the orthogonalisation itself leaks at the level of the unit roundoff $u$.
 This is the mechanism behind the escape of finite-precision Lanczos vectors
 from the exact Krylov space or symmetry sector reported in
 Ref.~\cite{Eckseler2025}.
 
-The HEOM case is more favourable. Here $P$ is a \emph{coordinate}
+The HEOM case is more favourable. Here $\Pi$ is a \emph{coordinate}
 projector. If the implementation of the matrix--vector product is
 structurally zero-preserving, so that every output entry in
-$\operatorname{range}Q$ of an input supported in $\operatorname{range}P$
+$\operatorname{range}Q$ of an input supported in $\operatorname{range}\Pi$
 is a sum of products each of which contains an exact zero, then IEEE
 arithmetic keeps these entries exactly zero ($0\cdot x=0$, $0+0=0$ and
 $0-h\cdot0=0$ for finite $x,h$). Normalisation and Gram--Schmidt updates
@@ -235,40 +235,43 @@ $d\times d$ basis changes, is not.
 \label{prop:app-solution}
 Let $A$ be invertible and let~\eqref{eq:app-inv} hold. Then:
 \begin{enumerate}
-\item[(i)] $A_P = PAP|_{\operatorname{range}P}$ is invertible and the
-solution $x_\star = A^{-1}b$ lies in $\operatorname{range}P$, with
-$x_\star = A_P^{-1}b$.
-\item[(ii)] For any $\hat A$ with $Q\hat AP=0$ and $P\hat AP=PAP$, the
-vector $x_\star$ solves $\hat Ax=b$. Starting from $x_0\in\operatorname{range}P$,
-GMRES on $\hat A$ reaches $x_\star$ after at most $\dim\operatorname{range}P$
+\item[(i)] $A_\Pi = \Pi A\Pi |_{\operatorname{range}\Pi}$ is invertible and the
+solution $x_\star = A^{-1}b$ lies in $\operatorname{range}\Pi$, with
+$x_\star = A_\Pi ^{-1}b$.
+\item[(ii)] For any $\hat A$ with $Q\hat A\Pi =0$ and $\Pi \hat A\Pi =\Pi A\Pi$, the
+vector $x_\star$ solves $\hat Ax=b$. Starting from $x_0\in\operatorname{range}\Pi$,
+GMRES on $\hat A$ reaches $x_\star$ after at most $\dim\operatorname{range}\Pi$
 steps in exact arithmetic. This holds even if $Q\hat AQ$ is singular.
-\item[(iii)] If instead $P\hat AP=P\tilde AP$ (the implementation is
+\item[(iii)] If instead $\Pi \hat A\Pi =\Pi \tilde A\Pi$ (the implementation is
 perturbed inside the sector as well), the projected problem has the
-solution $\hat x=(P\tilde AP|_{\operatorname{range}P})^{-1}b$, and
+solution $\hat x=(\Pi \tilde A\Pi |_{\operatorname{range}\Pi})^{-1}b$, and
 $\|\hat x-x_\star\|/\|x_\star\|$ obeys the usual perturbation bound with
-$\|P\Delta AP\|$ and $\kappa(A_P)$. The projection adds no error to that of
+$\|\Pi \Delta A\Pi \|$ and $\kappa(A_\Pi )$. The projection adds no error to that of
 the implementation.
-\item[(iv)] Invariance is necessary. If $QAP\neq0$, replacing $A$ by
-$PAP+QAQ$ changes the solution in general.
+\item[(iv)] Invariance is necessary. If $QA\Pi \neq0$, replacing $A$ by
+$\Pi A\Pi +QAQ$ changes the solution in general.
 \end{enumerate}
 \end{proposition}
 
 \begin{proof}
-(i) For $x\in\operatorname{range}P$, $Ax=PAx+QAPx=A_Px$, so $A_Px=0$
-implies $x=0$; $A_P$ is injective on a finite-dimensional space, hence
-invertible, and $x=A_P^{-1}b\in\operatorname{range}P$ satisfies $Ax=b$;
+(i) For $x\in\operatorname{range}\Pi$, $Ax=\Pi Ax+QAPx=A_Px$, so $A_Px=0$
+implies $x=0$; $A_\Pi$ is injective on a finite-dimensional space, hence
+invertible, and $x=A_\Pi ^{-1}b\in\operatorname{range}\Pi$ satisfies $Ax=b$;
 by uniqueness $x=x_\star$.
-(ii) $\hat Ax_\star = P\hat APx_\star + Q\hat APx_\star = PAPx_\star = b$.
+(ii) $\hat Ax_\star = \Pi \hat APx_\star + Q\hat APx_\star = \Pi APx_\star = b$.
 By Proposition~\ref{prop:app-preserve} the iteration is GMRES for the
-invertible $A_P$ on $\operatorname{range}P$, which terminates with
-$x_\star$ in at most $\dim\operatorname{range}P$ steps; $Q\hat AQ$ is never
+invertible $A_\Pi$ on $\operatorname{range}\Pi$, which terminates with
+$x_\star$ in at most $\dim\operatorname{range}\Pi$ steps; $Q\hat AQ$ is never
 applied to a nonzero vector.
-(iii) Same argument with $P\tilde AP$ in place of $PAP$.
+(iii) Same argument with $\Pi \tilde A\Pi$ in place of $\Pi A\Pi$.
 (iv) A random $A$ provides a counterexample (Sec.~\ref{app:checks}).
 \end{proof}
 
-For the HEOM, (i) requires the trace condition replacing the first row of
-the generator, which makes $S$ invertible. Its row lies in the
+For the HEOM, (i) holds for the trace-constrained operator $S_E$ of
+Sec.~\ref{sec:elimination}, which is invertible under the uniqueness assumption
+of Sec.~\ref{sec:stationary}; replacing the first row of $S$ by the trace
+condition, as in our Python implementation, gives an invertible operator with
+the same solution. The trace row lies in the
 sector, because the diagonal elements $\langle a|\rho_{\mathbf 0}|a\rangle$
 have zero charge. Condition (ii) is met by the zero-preserving spectral
 inverse used in the main text. That implementation zeroes each
@@ -277,7 +280,7 @@ zero. Since $D^{-1}$ maps each sector of each deepest-tier ADO into itself,
 this removes only rounding and keeps exact the action on every vector
 supported in the physical sector. Strictly speaking, it is a
 zero-pattern-dependent rather than a linear map, and it agrees with the
-linear projection $\hat A=\tilde A-Q\tilde AP$ on the
+linear projection $\hat A=\tilde A-Q\tilde A\Pi$ on the
 vectors that occur in the iteration.
 
 \subsection{Numerical checks}
@@ -289,13 +292,13 @@ subspace and a random perturbation of size $10^{-16}$, ten Arnoldi steps
 reproduce the recurrence~\eqref{eq:app-rec} and the closed
 form~\eqref{eq:app-closed} to relative errors below $3\times10^{-60}$,
 and the bound~\eqref{eq:app-bound} holds, exceeding the actual leakage by
-factors of 1 to 17. With $\hat A = \tilde A-Q\tilde AP$ the leakage is
+factors of 1 to 17. With $\hat A = \tilde A-Q\tilde A\Pi$ the leakage is
 exactly zero, whereas without the projection the sixth Arnoldi vector,
 produced after the Krylov space has exhausted the invariant subspace
 ($h_{6,5}\approx10^{-14}$, against $h_{j+1,j}\approx1$--3 otherwise), lies entirely in
 $\operatorname{range}Q$. Proposition~\ref{prop:app-solution}(i)--(ii)
 holds to working precision. For (iv), a dense random $A$ gives a relative
-change of the solution of 1.4 under $A\to PAP+QAQ$.
+change of the solution of 1.4 under $A\to \Pi A\Pi +QAQ$.
 
 \emph{HEOM.} With the double-precision GMRES of the main text, the
 recurrence~\eqref{eq:app-rec} is satisfied at every iteration to a

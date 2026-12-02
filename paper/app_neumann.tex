@@ -170,14 +170,17 @@ temperature, coupling strength and depth. For the fermionic configurations, the
 a priori entry of Table~\ref{tab:bounds-main} is Eq.~\eqref{eq:apriori}; for
 the spin--boson configurations, it is Eq.~\eqref{eq:apriori-boson}. A script
 checked 1032 inequalities (every upper bound at least $\rho(J)$, every lower
-bound at most $\rho(J)$) and found no violation.
+bound at most $\rho(J)$), at tier $N-1$ and at the deeper levels of a recursive
+analysis (120 levels in total), and found no violation. The scripts, results and
+a description of the procedure are in \path{experiments/neumann_bounds/}; a fresh
+rerun reproduces the stored results exactly.
 
-The a priori bounds deteriorate like $1/\gamma_{\min}^2 \propto 1/T^2$ as the
+The a priori bounds deteriorate like $1/\gamma_{\min}^2 \propto 1/T_{\mathrm{bath}}^2$ as the
 temperature falls, because the slowest Padé exponent sets $\gamma_{\min}$; the
 measured $\rho(J)$ barely moves (for the resonant level it stays between 0.0038
-and 0.0049 from $T/\Gamma = 3$ down to 0.1), because the slow exponents also
-carry coefficients proportional to $T$, which only the individual-rate bounds
-can resolve. The largest measured value, $\rho(J) = 0.50$, occurs one level
+and 0.0049 from $T_{\mathrm{bath}}/\Gamma = 3$ down to 0.1), because the slow exponents also
+carry coefficients proportional to $T_{\mathrm{bath}}$, which only the individual-rate bounds
+can resolve. The largest value over all levels, $\rho(J) = 0.50$, occurs one level
 deeper, for an underdamped mode, where the Perron root (0.52) is nearly tight.
 
 The truncation bound of Theorem~\ref{thm:neumann} was checked directly: the
@@ -191,7 +194,7 @@ The Neumann series converges for every right-hand side if and only if
 $\rho(J) < 1$, which is classical~\cite{Varga2000}; every bound above is
 sufficient only. None of their validity conditions (a positive denominator,
 $\delta_{\mathbf n} > 0$) is necessary: for example, the Anderson model at
-$T/\Gamma = 0.3$ with $N_{\mathrm P} = 3$, $N = 3$ has $\rho(J) = 0.099$ although
+$T_{\mathrm{bath}}/\Gamma = 0.3$ with $N_{\mathrm P} = 3$, $N = 3$ has $\rho(J) = 0.099$ although
 the a priori bound and Bounds A and B all fail. A rigorous necessary condition is
 available a posteriori: since $|\operatorname{tr}J^m| \le N_v\rho(J)^m$ for the
 $N_v\times N_v$ matrix $J$, $\rho(J) \ge |\operatorname{tr}J^m/N_v|^{1/m}$, and
