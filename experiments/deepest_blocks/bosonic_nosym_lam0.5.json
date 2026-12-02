@@ -1,0 +1,141 @@
+{
+ "model": "4-spin Ising chain in a tilted field, Drude-Lorentz baths on the end spins",
+ "cases": [
+  {
+   "depth": 3,
+   "ados": 35,
+   "unknowns": 8960,
+   "reduced": 3840,
+   "deepest": 20,
+   "structure_LS_minus_gI": true,
+   "sectors": 1,
+   "max_sector": 256,
+   "inverse_density": 1.0,
+   "full_reachable_fraction": 1.0,
+   "dense_setup_s": 0.18856767299985222,
+   "dense_apply_ms": 2.0775580001100025,
+   "sector_setup_s": 0.19529043699958493,
+   "sector_apply_ms": 1.92009100010182,
+   "spectral_setup_s": 0.001975409999886324,
+   "spectral_apply_ms": 0.09074500030692434,
+   "reference": "reduced direct solve (sector inverse)",
+   "lam": 0.5,
+   "gmres[none,dense]": {
+    "seconds": 8.186167396999736,
+    "iterations": 3054,
+    "converged": true,
+    "res_inf": 2.4878353384025615e-13,
+    "res_rel": 1.4022738738434105e-14,
+    "trace_err": 8.105082709267953e-14,
+    "rel_vec_err": 9.996257340350493e-12,
+    "max_abs_diff": 5.534462289291395e-12
+   },
+   "gmres[none,sector]": {
+    "seconds": 7.684777683999982,
+    "iterations": 3054,
+    "converged": true,
+    "res_inf": 2.4878353384025615e-13,
+    "res_rel": 1.4022738738434105e-14,
+    "trace_err": 8.105082709267953e-14,
+    "rel_vec_err": 9.996257340350493e-12,
+    "max_abs_diff": 5.534462289291395e-12
+   },
+   "gmres[none,spectral]": {
+    "seconds": 2.384916213999986,
+    "iterations": 3054,
+    "converged": true,
+    "res_inf": 2.480067072850808e-13,
+    "res_rel": 1.397895273837131e-14,
+    "trace_err": 9.038409795389759e-14,
+    "rel_vec_err": 9.975877750874914e-12,
+    "max_abs_diff": 5.52369276378066e-12
+   },
+   "gmres[BJ(A),dense]": {
+    "seconds": 72.14410194899983,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.1998818137352455,
+    "res_rel": 0.018709164848824317,
+    "trace_err": 0.2043150706223974,
+    "rel_vec_err": 1.0618794837945502,
+    "max_abs_diff": 0.7399028488605724
+   },
+   "gmres[BJ(A),sector]": {
+    "seconds": 77.39596188999985,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.1998818137352455,
+    "res_rel": 0.018709164848824317,
+    "trace_err": 0.2043150706223974,
+    "rel_vec_err": 1.0618794837945502,
+    "max_abs_diff": 0.7399028488605724
+   },
+   "gmres[BJ(A),spectral]": {
+    "seconds": 60.123269671000344,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.19988181373524533,
+    "res_rel": 0.018709164848824296,
+    "trace_err": 0.2043150706223975,
+    "rel_vec_err": 1.0618794837945502,
+    "max_abs_diff": 0.7399028488605726
+   },
+   "gmres[BJ(S),dense]": {
+    "seconds": 168.8541579910002,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.21104109574652286,
+    "res_rel": 0.019720110981546003,
+    "trace_err": 0.18138872001656425,
+    "rel_vec_err": 1.066009388358455,
+    "max_abs_diff": 0.7407560370238185
+   },
+   "gmres[BJ(S),sector]": {
+    "seconds": 164.73843368200005,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.21104109574652286,
+    "res_rel": 0.019720110981546003,
+    "trace_err": 0.18138872001656425,
+    "rel_vec_err": 1.066009388358455,
+    "max_abs_diff": 0.7407560370238185
+   },
+   "gmres[BJ(S),spectral]": {
+    "seconds": 60.002398014999926,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.21104109574652274,
+    "res_rel": 0.019720110981545972,
+    "trace_err": 0.18138872001656448,
+    "rel_vec_err": 1.066009388358455,
+    "max_abs_diff": 0.7407560370238189
+   },
+   "gmres[full,BJ]": {
+    "seconds": 154.82094052799994,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.22323464501968585,
+    "res_rel": 0.02170055392891804,
+    "trace_err": 0.24512184239384116,
+    "rel_vec_err": 1.0496477425997846,
+    "max_abs_diff": 0.7391048883644277
+   },
+   "direct[dense]": {
+    "seconds": 2.9646528170001147,
+    "res_inf": 3.0125026295322334e-15,
+    "res_rel": 1.698003749299043e-16,
+    "trace_err": 4.1932101473327005e-17,
+    "rel_vec_err": 0.0,
+    "max_abs_diff": 0.0
+   },
+   "direct[sector]": {
+    "seconds": 2.923308963999716,
+    "res_inf": 3.0125026295322334e-15,
+    "res_rel": 1.698003749299043e-16,
+    "trace_err": 4.1932101473327005e-17,
+    "rel_vec_err": 0.0,
+    "max_abs_diff": 0.0
+   }
+  }
+ ]
+}

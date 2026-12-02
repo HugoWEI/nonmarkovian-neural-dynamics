@@ -1,0 +1,818 @@
+
+ +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+                       H E O M - Q U I C K                                
+
+               Hierarchical Equations of Motion for                       
+             QUantum Impurity with a Correlated Kernel                    
+
+                           developed by                                   
+          Prof. Xiao Zheng and Prof. YiJing Yan's Groups @               
+           University of Science and Technology of China                  
+                         Fudan University                                 
+
+             Email: xz58@ustc.edu.cn, xzheng@fudan.edu.cn                 
+
+               VERSION     2.020
+
+            CopyRight (C) 2007-2023. All Rights Reserved.                 
+
+   References:                                                            
+   [1] J. S. Jin, S. Welack, J. Y. Luo, X. Q. Li, P. Cui, R. X. Xu,       
+       and Y. J. Yan, J. Chem. Phys. 126, 134113 (2007)                   
+   [2] J. S. Jin, X. Zheng, and Y. J. Yan, J. Chem. Phys. 128,            
+       234703 (2008)                                                      
+   [3] X. Zheng, J. S. Jin, and Y. J. Yan, J. Chem. Phys. 129,            
+       184112 (2008)                                                      
+   [4] X. Zheng, J. S. Jin, and Y. J. Yan, New J. Phys. 10,               
+       093016 (2008)                                                      
+   [5] X. Zheng, J. Y. Luo, J. S. Jin, and Y. J. Yan, J. Chem. Phys.      
+       130, 124508 (2009)                                                 
+   [6] X. Zheng, J. S. Jin, S. Welack, M. Luo, and Y. J. Yan,             
+       J. Chem. Phys. 130, 164708 (2009)                                  
+   [7] J. Hu, R. X. Xu, and Y. J. Yan, J. Chem. Phys. 133, 101106 (2010)  
+   [8] J. Hu, M. Luo, F. Jiang, R. X. Xu, and Y. J. Yan,                  
+       J. Chem. Phys. 134, 244106 (2011)                                  
+   [9] Z. Li, N. H. Tong, X. Zheng, J. H. Wei, J. Hu, and Y. J. Yan,      
+       Phys. Rev. Lett. 109, 266403 (2012)                                
+  [10] S. Wang, X. Zheng, J. Jin, and Y. J. Yan,                          
+       Phys. Rev. B 88, 035129 (2013)                                     
+  [11] D. Hou, R. Wang, X. Zheng, N. H. Tong, J. H. Wei, and Y. J. Yan,   
+       Phys. Rev. B 90, 045141 (2014)                                     
+  [12] D. Hou, S. Wang, R. Wang, L. Ye, R. X. Xu, X. Zheng, and Y. J. Yan,
+       J. Chem. Phys. 142, 104112 (2015)                                  
+  [13] L. Ye, X. Wang, D. Hou, R. X. Xu, X. Zheng, and Y. J. Yan,         
+       WIREs Comput. Mol. Sci. 6, 608 (2016)                              
+  [14] H.-D. Zhang, Q. Qiao, R. X. Xu, X. Zheng, and Y. J. Yan,           
+       J. Chem. Phys. 147, 044105 (2017)                                  
+  [15] L. Ye, H. D. Zhang, Y. Wang, X. Zheng, and Y. J. Yan,              
+       J. Chem. Phys. 147, 074111 (2017)                                  
+  [16] L. Han, H.-D. Zhang, X. Zheng, and Y. J. Yan,                      
+       J. Chem. Phys. 148, 234108 (2018)                                  
+  [17] L. Cui, H.-D. Zhang, X. Zheng, R.-X. Xu, and Y. J. Yan,            
+       J. Chem. Phys. 151, 024110 (2019)                                  
+  [18] H.-D. Zhang, L. Cui, H. Gong, R.-X. Xu, X. Zheng, and Y. J. Yan,   
+       J. Chem. Phys. 152, 064107 (2020)                                  
+  [19] D. Zhang, X. Ding, H.-D. Zhang, X. Zheng, and Y. J. Yan,           
+       Chin. J. Chem. Phys. 34, 905 (2021)                                
+  [20] Z.-H. Chen, Y. Wang, X. Zheng, R.-X. Xu, and Y. J. Yan,            
+       J. Chem. Phys. 156, 221102 (2022)                                  
+  [21] X. Ding, D. Zhang, L. Ye, X. Zheng, and Y. J. Yan,                 
+       J. Chem. Phys. 157, 224107 (2022)                                  
+  [22] D. Zhang, L. Zuo, L. Ye, Z.-H. Chen, Y. Wang, R.-X. Xu, X. Zheng,  
+       and Y. J. Yan, J. Chem. Phys. 158, 014106 (2023)                   
+
+ +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+
+ Job started on 
+ 02/12/2026  19:05:23
+
+
+ genoutput: original input file ========================================> 
+     2                                                                                                                  
+     5                                                                                                                  
+     5                                                                                                                  
+     1                                                                                                                  
+     2                                                                                                                  
+     1                                                                                                                  
+5.0d0                                                                                                                   
+0.1d0                                                                                                                   
+0.03d0                                                                                                                  
+0.05d0  0.05d0                                                                                                          
+5000.0                                                                                                                  
+0.01                                                                                                                    
+                                                                                                                        
+$para1    eup=-0.5d0    edown= -0.5d0    uu= 1.0d0     $end                                                             
+                                                                                                                        
+$converge    maxit0=40000    crit= 1.00E-10    $end                                                                     
+                                                                                                                        
+$jobinfo    lsparse=.true.    psdjob=T    ltrun_der=.false.    $end                                                     
+                                                                                                                        
+$method methodss=2 $end                                                                                                 
+                                                                                                                        
+$field fieldtype=0 $end                                                                                                 
+1.0d-20 1.0d-20                                                                                                         
+ genoutput: <=========================================== end of input file
+sj_dbg_timer_start: ntimer=   1
+
+ get_omp_env: number of threads =            1
+ get_omp_env: number of procs   =           20
+ get_omp_env: max thread number =            1
+ get_omp_env: check nthreads_omp            1
+ get_omp_env: The code is running in serial mode 
+
+ main: COP truncation is adopted for the hierarchy 
+
+  Pade-Spectral-Decomposition (PSD) Scheme is used 
+
+ units for quantum dots are employed                      
+ energy~meV, time~ps, freq.~10^12Hz, j~pA, jheat~fW, capa.~fF 
+ if you want the input and output values in the atomic unit
+ please add the following statement in the input file
+ "$units funits = 2 $end"
+
+ evaluatepara: input file read successfully! 
+ evaluatepara: bcenter(nalf,nspin) 
+           1           1   0.0000000000000000     
+           1           2   0.0000000000000000     
+
+ evaluatepara: system parameters used 
+ evaluatepara: init  =            2
+ evaluatepara: ntier =            5
+ evaluatepara: nmats =            5
+ evaluatepara: norbs =            1
+ evaluatepara: nspin =            2
+ evaluatepara: nalf  =            1
+ evaluatepara: bandwidth(nalf) 
+evaluatepara:  0.500000E+001
+ evaluatepara: bcenter(nalf,nspin) 
+evaluatepara:  0.000000E+000   0.000000E+000
+ evaluatepara: linewidth(nalf,norbs) 
+evaluatepara:  0.100000E+000
+ evaluatepara: dinvbeta(nalf) 
+evaluatepara:  0.300000E-001
+ evaluatepara: engyshift(nalf,nspin) 
+evaluatepara:  0.500000E-001   0.500000E-001
+
+  total basis funcs to unravel bath correlation func            6
+  # of Drude poles                 1
+  # of Pade       terms            5
+
+ evaluatepara: Temperature of leads (Kelvin) 
+  0.34808999999999996     
+ zpout_psd: show dcoefeta
+zpout_psd: dcoefeta(   1) =  0.100000E+001
+zpout_psd: dcoefeta(   2) =  0.100002E+001
+zpout_psd: dcoefeta(   3) =  0.104839E+001
+zpout_psd: dcoefeta(   4) =  0.232178E+001
+zpout_psd: dcoefeta(   5) =  0.221298E+002
+
+  coupling matrix for sytem-lead_L 
+             1
+   1  0.100000D+00
+
+  check nonnegative-definite property for SL 
+  checkspectral complete! 
+  dxip is verified to be OK! linewidth are as follows 
+  left    0.100000E+00
+
+ evaluatepara: sorting memory components in decreasing decay rate 
+ evaluatepara: rank, kmats, dmemexp                               
+  1     1   0.500000E+001
+  2     6   0.211580E+001
+  3     5   0.746295E+000
+  4     4   0.472865E+000
+  5     3   0.282744E+000
+  6     2   0.942478E-001
+ evaluatepara: imats, kpmats                                      
+  1     1
+  2     6
+  3     5
+  4     4
+  5     3
+  6     2
+
+ evaluatepara: fermi function is approximated by PSD expansion 
+
+  Matsubara/Pade/Prony parameters 
+
+ isgn= 1  nalf= 1  iorbs= 1  ispin= 1
+ mats=   1   cb     0.0000    -0.0069 cgamma    -0.0942     0.0000 impact %  50.901
+ mats=   2   cb     0.0000    -0.0069 cgamma    -0.2827     0.0000 impact %  16.991
+ mats=   3   cb     0.0000    -0.0073 cgamma    -0.4729     0.0000 impact %  10.433
+ mats=   4   cb     0.0000    -0.0164 cgamma    -0.7463     0.0000 impact %   9.904
+ mats=   5   cb     0.0000    -0.1867 cgamma    -2.1158     0.0000 impact %  11.770
+
+ evaluatepara: exponential voltages are applied, parameters are 
+ evaluatepara: amplitude, amps(nspin, malf) 
+   4.9999999999999996E-002   4.9999999999999996E-002
+ evaluatepara: characteristic decay time, tchar(nspin, malf) 
+   9.9999999999999995E-021   9.9999999999999995E-021
+ evaluatepara: lead energy shift at t=infty: ialf, ispin, eshift
+ evaluatepara:            1           1   4.9999999999999996E-002
+ evaluatepara: lead energy shift at t=infty: ialf, ispin, eshift
+ evaluatepara:            1           2   4.9999999999999996E-002
+
+ evaluatepara: gatetype =            0
+ evaluatepara: gpara1 =    0.0000000000000000     
+ evaluatepara: gpara2 =    0.0000000000000000     
+ evaluatepara: gpara3 =    0.0000000000000000     
+ evaluatepara: gpara4 =    0.0000000000000000     
+
+ evaluatepara: egate =    0.0000000000000000     
+ evaluatepara: ton_gate =   0.10000000000000001     
+ evaluatepara: toff_gate =   0.20000000000000001     
+
+ no external field is applied to the dot
+
+  C_{iorbs,iorbsp,ispin,ialf,isgn}(t) written to <corr.data> 
+  checking C^\sigma(t)         
+ iorbs= 1   iorbsp= 1   ispin= 1   ialf= 1   isgn= 1
+
+relative discrepancy to exact corrfunc     13.681   %
+ exact,  exact - approximate    97.975124717855678        13.404270914258792     
+  output cb parameters 
+  isgn, ialf, icor, ispin, iorbs2, cb 
+  1   1   1   1   1     0.28852172      0.22430561
+  1   1   1   2   1     0.28852172      0.22430561
+  1   1   2   1   1     0.00000000     -0.00692698
+  1   1   2   2   1     0.00000000     -0.00692698
+  1   1   3   1   1     0.00000000     -0.00694688
+  1   1   3   2   1     0.00000000     -0.00694688
+  1   1   4   1   1     0.00000000     -0.00732514
+  1   1   4   2   1     0.00000000     -0.00732514
+  1   1   5   1   1     0.00000000     -0.01644356
+  1   1   5   2   1     0.00000000     -0.01644356
+  1   1   6   1   1     0.00000000     -0.18666305
+  1   1   6   2   1     0.00000000     -0.18666305
+  2   1   1   1   1     0.28852172      0.22430561
+  2   1   1   2   1     0.28852172      0.22430561
+  2   1   2   1   1     0.00000000     -0.00692698
+  2   1   2   2   1     0.00000000     -0.00692698
+  2   1   3   1   1     0.00000000     -0.00694688
+  2   1   3   2   1     0.00000000     -0.00694688
+  2   1   4   1   1     0.00000000     -0.00732514
+  2   1   4   2   1     0.00000000     -0.00732514
+  2   1   5   1   1     0.00000000     -0.01644356
+  2   1   5   2   1     0.00000000     -0.01644356
+  2   1   6   1   1     0.00000000     -0.18666305
+  2   1   6   2   1     0.00000000     -0.18666305
+
+ evaluatepara: number of decoupled dissipative operators            0
+ evaluatepara: number of decoupled drawers                          0
+
+  highest tier to achieve         :            4
+  number of leads                 :            1
+  number of signs                 :            2
+  number of Drude terms           :            1
+  number of Mastubara terms       :            5
+  number of exponential functions :            6
+  number of energy levels         :            1
+  number of spin considered       :            2
+
+  number of balls available       :            4
+  number of operators             :            4
+  number of drawers               :           24
+  dimension of Hamiltonian        :            4
+
+  itier, # of cases, index memory 
+   1             1             1             1             1
+   2             2             2            12            12
+   3             6            12           216           432
+   4            10            30          2160          6480
+   5            19            76         24624         98496
+
+   total number of matrices is                 27013
+   total number of unknowns is                432208
+     est. length of indextable                105421
+     number of combinations is                    38
+      length of operator-table                   121
+       highest tier considered            5
+
+  OK! memory allocation for indextable successful.
+  memory for indextable :   0.40214920043945312       MB
+  possible cases for 
+  # of balls            1  # of operators            4
+        1|         1
+        2|         2
+  possible cases for 
+  # of balls            2  # of operators            4
+        1|         1    1
+        2|         1    2
+        3|         1    3
+        4|         1    4
+        5|         2    2
+        6|         2    4
+  possible cases for 
+  # of balls            3  # of operators            4
+        1|         1    1    1
+        2|         1    1    2
+        3|         1    1    3
+        4|         1    1    4
+        5|         1    2    2
+        6|         1    2    3
+        7|         1    2    4
+        8|         1    4    4
+        9|         2    2    2
+       10|         2    2    4
+  possible cases for 
+  # of balls            4  # of operators            4
+        1|         1    1    1    1
+        2|         1    1    1    2
+        3|         1    1    1    3
+        4|         1    1    1    4
+        5|         1    1    2    2
+        6|         1    1    2    3
+        7|         1    1    2    4
+        8|         1    1    3    3
+        9|         1    1    3    4
+       10|         1    1    4    4
+       11|         1    2    2    2
+       12|         1    2    2    3
+       13|         1    2    2    4
+       14|         1    2    3    4
+       15|         1    2    4    4
+       16|         1    4    4    4
+       17|         2    2    2    2
+       18|         2    2    2    4
+       19|         2    2    4    4
+
+  entering sortindextable3 ...        
+  indextable on tier            2  is sorted by    3.0000000000862670E-006  secs
+  indextable on tier            3  is sorted by    1.6000000000016001E-005  secs
+  indextable on tier            4  is sorted by    1.2299999999998423E-004  secs
+  indextable on tier            5  is sorted by    1.0840000000000849E-003  secs
+
+  length of indextable at itier            3
+  actual          186  estimated                   186
+  cpu time elapsed:    2.5999999999970491E-005
+
+  length of indextable at itier            4
+  actual         1300  estimated                  1300
+  cpu time elapsed:    3.0200000000002447E-004
+
+  length of indextable at itier            5
+  actual         9864  estimated                  9864
+  cpu time elapsed:    2.5779999999999692E-003
+
+  itier,  ifirst,  ilast 
+           1                    1                    1
+           2                    2                   13
+           3                   14                  385
+           4                  386                 4285
+           5                 4286                43741
+
+  itier,  nfirst,  nlast 
+           1                    1                    1
+           2                    2                   13
+           3                   14                  199
+           4                  200                 1499
+           5                 1500                11363
+
+  itier,  ioprfirst,  ioprlast 
+           1                    1                    1
+           2                    2                    3
+           3                    4                   15
+           4                   16                   45
+           5                   46                  121
+
+  itier,  noprfirst,  noprlast 
+           1                    1                    1
+           2                    2                    3
+           3                    4                    9
+           4                   10                   19
+           5                   20                   38
+
+   actual length of indextable                 43741
+   total number of unknowns is                181808
+
+  anti-commutation relation check pass! 
+
+ arrangeoperator: # of nonzero element in c_ms :            2
+
+ arrangeoperator: SPARSE mode is turned on 
+
+ arrangeoperator: amsall successfully converted to CSR format 
+ buildspin3d: spin operator constructed and verified 
+
+  entering buildcoefindex     
+  this could take a while ... 
+
+  coefindex.data not found 
+itier =   2 length       12      0.000055
+itier =   3 length      186      0.000900
+itier =   4 length     1300      0.007266
+itier =   5 length     9864      0.006759
+
+  total searches made      :                 79692
+  estimated general memory :   0.92269515991210938       MB 
+
+  memory allocation for indexcoef successful! 
+
+  leaving buildcoefindex    3.1875000000000098E-002
+
+ main:   SPARSE MODE is turned on  
+ prelude_spa: system Hamiltonian 
+
+  real part 
+             1             2             3             4
+   1  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+   2  0.000000D+00 -0.500000D+00  0.000000D+00  0.000000D+00
+   3  0.000000D+00  0.000000D+00 -0.500000D+00  0.000000D+00
+   4  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+
+  imag part 
+             1             2             3             4
+   1  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+   2  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+   3  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+   4  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+ prelude_spa: nnz_hsys =            4
+ prelude_spa: nnz(rhosys) =            4
+ prelude_spa: (irow, icol) of nonzero elements of rhosys 
+           1           1           1
+           2           2           2
+           3           3           3
+           4           4           4
+
+ prelude_spa: running through all the tiers 
+itier=   2 size=                   28        0.0003
+itier=   3 size=                  388        0.0004
+itier=   4 size=                 1756        0.0024
+itier=   5 size=                13492        0.0203
+ prelude_spa: memory allocated for sparsity info   0.43884658813476562       MB 
+
+ prelude_spa: total unknown variables =                181808
+ prelude_spa: nonzero variables       =                 13492
+ prelude_spa: sparsity ratio for rho  =    7.4210155768723043E-002
+ prelude_spa: leaving subroutine 
+
+
+ initialize_spa1: nnz(rhosys) =            4
+ initialize_spa1: (irow, icol) of nonzero elements in rhosys 
+           1           1           1
+           2           2           2
+           3           3           3
+           4           4           4
+
+ initialize1_spa: nonzero diagonal elements in rhosys            4
+  initialization done                               
+  solve linear problem for steady state, no td job! 
+
+  parameters for Hamiltonian 
+   eup =    -0.50000000   edown =    -0.50000000   U =     1.00000000
+
+  Bethe Ansatz Kondo temperature, T_K (energy unit) =    6.1380315969170152E-005
+    With the additional exponent, T_K (energy unit) =    6.6395482084576445E-005
+
+  Symmetric Anderson Kondo temperature              =    6.6395482084576445E-005
+
+  Haldane's expression for Kondo temperature        =    2.5210738210603978E-005
+    With the additional exponent, T_K (energy unit) =    2.7270617473553762E-005
+ calchs: deviation from p-h symmetry =    0.0000000000000000     
+ calchs: renormalized dot energy =  -0.51069526634173212     
+
+  Asymmetric Anderson Kondo temperature             =    1.2875004665136083E-005
+
+ calchs: real part of equilibrium Hamiltonian 
+             1             2             3             4
+   1  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+   2  0.000000D+00 -0.500000D+00  0.000000D+00  0.000000D+00
+   3  0.000000D+00  0.000000D+00 -0.500000D+00  0.000000D+00
+   4  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+ calchs: fixdot=TRUE The system Hamiltonian is fixed during time evolution 
+
+ analyze_hs: analyze all eigenstates of system Hamiltonian 
+  nk    eig      occ_u    occ_d     occ    <Sz>    <S^2> 
+   1    -0.5000   1.000   0.000   1.000   0.500   0.750
+   2    -0.5000   0.000   1.000   1.000  -0.500   0.750
+   3     0.0000   0.000   0.000   0.000   0.000   0.000
+   4     0.0000   1.000   1.000   2.000   0.000   0.000
+
+ analyze_hs: lanahs=T and lbzman=T found 
+ analyze_hs: use Boltzmann distribution to populate states 
+ analyze_hs: set lhseig = F 
+ analyze_hs: rho_spa updated 
+
+ main: lchkado is turned off in sparse mode 
+
+  steady state parameters  
+  maximal cycles allowed :        40000
+  convergence criteria   :    1.0000000000000000E-010
+
+  TFQMR memory allocated    1.8529815673828125       MB 
+  Total memory used         3.6166725158691406       MB 
+
+ solve_tfqmr: entering solve_tfqmr, nrho            4
+ solve_tfqmr: length of TFQMR vector                 26986
+
+ calc_ax_tfqmr_spa_omp: first entry
+
+ solve_tfqmr: rhosys before tfqmr cycles 
+
+  real part 
+             1             2             3             4
+   1  0.288887D-07  0.000000D+00  0.000000D+00  0.000000D+00
+   2  0.000000D+00  0.500000D+00  0.000000D+00  0.000000D+00
+   3  0.000000D+00  0.000000D+00  0.500000D+00  0.000000D+00
+   4  0.000000D+00  0.000000D+00  0.000000D+00  0.288887D-07
+
+  imag part 
+             1             2             3             4
+   1  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+   2  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+   3  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+   4  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+
+ solve_tfqmr: initial norm   0.41087851662705710     
+       0       0 0.1000E+01 0.1000E+01
+ iter_tfqmr            0  0.41087851662705710     
+ solve_tfqmr: the file <rho_spa.chk> updated 
+       1       1 0.7053E+00 0.1000E+01
+       1       2 0.5671E+00 0.1000E+01
+       2       3 0.4844E+00 0.1000E+01
+       2       4 0.5400E+00 0.1000E+01
+       3       5 0.5915E+00 0.1000E+01
+       3       6 0.6388E+00 0.1000E+01
+       4       7 0.6827E+00 0.1000E+01
+       4       8 0.7188E+00 0.1000E+01
+       5       9 0.4397E+00 0.1000E+01
+       5      10 0.3627E+00 0.1000E+01
+       6      11 0.3150E+00 0.1000E+01
+       6      12 0.2811E+00 0.1000E+01
+       7      13 0.2712E+00 0.1000E+01
+       7      14 0.2703E+00 0.1000E+01
+       8      15 0.2738E+00 0.1000E+01
+       8      16 0.2818E+00 0.1000E+01
+       9      17 0.2896E+00 0.1000E+01
+       9      18 0.2974E+00 0.1000E+01
+      10      19 0.3045E+00 0.1000E+01
+      10      20 0.3109E+00 0.1000E+01
+      11      21 0.3182E+00 0.1000E+01
+      11      22 0.3254E+00 0.1000E+01
+      12      23 0.3323E+00 0.1000E+01
+      12      24 0.3340E+00 0.1000E+01
+      13      25 0.3105E+00 0.1000E+01
+      13      26 0.2645E+00 0.1000E+01
+      14      27 0.1547E+00 0.1000E+01
+      14      28 0.1117E+00 0.1000E+01
+      15      29 0.1104E+00 0.1000E+01
+      15      30 0.1122E+00 0.1000E+01
+      16      31 0.1132E+00 0.1000E+01
+      16      32 0.1138E+00 0.1000E+01
+      17      33 0.1153E+00 0.1000E+01
+      17      34 0.1170E+00 0.1000E+01
+      18      35 0.1184E+00 0.1000E+01
+      18      36 0.1163E+00 0.1000E+01
+      19      37 0.1106E+00 0.1000E+01
+      19      38 0.1003E+00 0.1000E+01
+      20      39 0.8694E-01 0.1000E+01
+      20      40 0.8715E-01 0.1000E+01
+      21      41 0.8785E-01 0.1000E+01
+      21      42 0.8873E-01 0.1000E+01
+      22      43 0.8975E-01 0.1000E+01
+      22      44 0.9077E-01 0.1000E+01
+      23      45 0.9177E-01 0.1000E+01
+      23      46 0.9276E-01 0.1000E+01
+      24      47 0.9375E-01 0.1000E+01
+      24      48 0.9472E-01 0.1000E+01
+      25      49 0.9568E-01 0.1000E+01
+      25      50 0.9663E-01 0.1000E+01
+ iter_tfqmr           50   7.0452666077474701E-003
+ solve_tfqmr: the file <rho_spa.chk> updated 
+      26      51 0.9743E-01 0.1000E+01
+      26      52 0.8911E-01 0.1000E+01
+      27      53 0.5968E-01 0.1000E+01
+      27      54 0.4619E-01 0.1000E+01
+      28      55 0.3597E-01 0.1000E+01
+      28      56 0.2855E-01 0.1000E+01
+      29      57 0.2869E-01 0.1000E+01
+      29      58 0.2894E-01 0.1000E+01
+      30      59 0.2918E-01 0.1000E+01
+      30      60 0.2942E-01 0.1000E+01
+      31      61 0.2966E-01 0.1000E+01
+      31      62 0.2990E-01 0.1000E+01
+      32      63 0.3013E-01 0.1000E+01
+      32      64 0.3035E-01 0.1000E+01
+      33      65 0.3056E-01 0.1000E+01
+      33      66 0.3069E-01 0.1000E+01
+      34      67 0.2691E-01 0.1000E+01
+      34      68 0.1026E-01 0.1000E+01
+      35      69 0.7116E-02 0.1000E+01
+      35      70 0.6303E-02 0.1000E+01
+      36      71 0.6064E-02 0.1000E+01
+      36      72 0.6105E-02 0.1000E+01
+      37      73 0.6146E-02 0.1000E+01
+      37      74 0.6188E-02 0.1000E+01
+      38      75 0.6229E-02 0.1000E+01
+      38      76 0.6237E-02 0.1000E+01
+      39      77 0.6276E-02 0.1000E+01
+      39      78 0.6316E-02 0.1000E+01
+      40      79 0.6355E-02 0.1000E+01
+      40      80 0.6388E-02 0.1000E+01
+      41      81 0.6283E-02 0.1000E+01
+      41      82 0.5857E-02 0.1000E+01
+      42      83 0.5385E-02 0.1000E+01
+      42      84 0.4973E-02 0.1000E+01
+      43      85 0.4719E-02 0.1000E+01
+      43      86 0.4602E-02 0.1000E+01
+      44      87 0.4612E-02 0.1000E+01
+      44      88 0.4637E-02 0.1000E+01
+      45      89 0.4589E-02 0.1000E+01
+      45      90 0.4607E-02 0.1000E+01
+      46      91 0.4624E-02 0.1000E+01
+      46      92 0.4643E-02 0.1000E+01
+      47      93 0.4666E-02 0.1000E+01
+      47      94 0.4690E-02 0.1000E+01
+      48      95 0.4711E-02 0.1000E+01
+      48      96 0.4714E-02 0.1000E+01
+      49      97 0.4739E-02 0.1000E+01
+      49      98 0.4763E-02 0.1000E+01
+      50      99 0.4787E-02 0.1000E+01
+      50     100 0.4811E-02 0.1000E+01
+ iter_tfqmr          100   4.7297042782198814E-004
+ solve_tfqmr: the file <rho_spa.chk> updated 
+      51     101 0.4834E-02 0.1000E+01
+      51     102 0.4733E-02 0.1000E+01
+      52     103 0.4697E-02 0.1000E+01
+      52     104 0.4707E-02 0.1000E+01
+      53     105 0.4653E-02 0.1000E+01
+      53     106 0.4473E-02 0.1000E+01
+      54     107 0.2039E-02 0.1000E+01
+      54     108 0.4827E-03 0.1000E+01
+      55     109 0.2620E-03 0.1000E+01
+      55     110 0.1759E-03 0.1000E+01
+      56     111 0.1747E-03 0.1000E+01
+      56     112 0.1755E-03 0.1000E+01
+      57     113 0.1761E-03 0.1000E+01
+      57     114 0.1765E-03 0.1000E+01
+      58     115 0.1736E-03 0.1000E+01
+      58     116 0.1658E-03 0.1000E+01
+      59     117 0.1468E-03 0.1000E+01
+      59     118 0.1336E-03 0.1000E+01
+      60     119 0.1341E-03 0.1000E+01
+      60     120 0.1347E-03 0.1000E+01
+      61     121 0.1352E-03 0.1000E+01
+      61     122 0.1330E-03 0.1000E+01
+      62     123 0.1334E-03 0.1000E+01
+      62     124 0.1339E-03 0.1000E+01
+      63     125 0.1345E-03 0.1000E+01
+      63     126 0.1349E-03 0.1000E+01
+      64     127 0.1355E-03 0.1000E+01
+      64     128 0.1360E-03 0.1000E+01
+      65     129 0.1365E-03 0.1000E+01
+      65     130 0.1370E-03 0.1000E+01
+      66     131 0.1375E-03 0.1000E+01
+      66     132 0.1381E-03 0.1000E+01
+      67     133 0.1386E-03 0.1000E+01
+      67     134 0.1390E-03 0.1000E+01
+      68     135 0.1396E-03 0.1000E+01
+      68     136 0.1401E-03 0.1000E+01
+      69     137 0.1406E-03 0.1000E+01
+      69     138 0.1380E-03 0.1000E+01
+      70     139 0.1385E-03 0.1000E+01
+      70     140 0.1390E-03 0.1000E+01
+      71     141 0.1395E-03 0.1000E+01
+      71     142 0.1151E-03 0.1000E+01
+      72     143 0.7629E-04 0.1000E+01
+      72     144 0.7608E-04 0.1000E+01
+      73     145 0.7481E-04 0.1000E+01
+      73     146 0.7255E-04 0.1000E+01
+      74     147 0.6633E-04 0.1000E+01
+      74     148 0.5633E-04 0.1000E+01
+      75     149 0.2140E-04 0.1000E+01
+      75     150 0.1191E-04 0.1000E+01
+ iter_tfqmr          150   6.1493149822097115E-007
+ solve_tfqmr: the file <rho_spa.chk> updated 
+      76     151 0.9940E-05 0.1000E+01
+      76     152 0.9117E-05 0.1000E+01
+      77     153 0.8842E-05 0.1000E+01
+      77     154 0.8870E-05 0.1000E+01
+      78     155 0.8898E-05 0.1000E+01
+      78     156 0.8926E-05 0.1000E+01
+      79     157 0.8954E-05 0.1000E+01
+      79     158 0.8983E-05 0.1000E+01
+      80     159 0.9011E-05 0.1000E+01
+      80     160 0.9039E-05 0.1000E+01
+      81     161 0.9067E-05 0.1000E+01
+      81     162 0.9038E-05 0.1000E+01
+      82     163 0.9039E-05 0.1000E+01
+      82     164 0.9054E-05 0.1000E+01
+      83     165 0.9051E-05 0.1000E+01
+      83     166 0.9056E-05 0.1000E+01
+      84     167 0.8794E-05 0.1000E+01
+      84     168 0.7801E-05 0.1000E+01
+      85     169 0.7217E-05 0.1000E+01
+      85     170 0.6842E-05 0.1000E+01
+      86     171 0.4593E-05 0.1000E+01
+      86     172 0.2046E-05 0.1000E+01
+      87     173 0.4924E-06 0.1000E+01
+      87     174 0.2257E-06 0.1000E+01
+      88     175 0.1911E-06 0.1000E+01
+      88     176 0.1814E-06 0.1000E+01
+      89     177 0.1071E-06 0.1000E+01
+      89     178 0.4868E-07 0.1000E+01
+      90     179 0.3872E-07 0.1000E+01
+      90     180 0.3493E-07 0.1000E+01
+      91     181 0.3421E-07 0.1000E+01
+      91     182 0.3421E-07 0.1000E+01
+      92     183 0.3201E-07 0.1000E+01
+      92     184 0.1961E-07 0.1000E+01
+      93     185 0.1206E-07 0.1000E+01
+      93     186 0.1137E-07 0.1000E+01
+      94     187 0.1022E-07 0.1000E+01
+      94     188 0.9540E-08 0.1000E+01
+      95     189 0.9397E-08 0.1000E+01
+      95     190 0.9405E-08 0.1000E+01
+      96     191 0.9428E-08 0.1000E+01
+      96     192 0.9452E-08 0.1000E+01
+      97     193 0.9475E-08 0.1000E+01
+      97     194 0.9495E-08 0.1000E+01
+      98     195 0.9481E-08 0.1000E+01
+      98     196 0.9318E-08 0.1000E+01
+      99     197 0.8630E-08 0.1000E+01
+      99     198 0.7108E-08 0.1000E+01
+     100     199 0.1494E-08 0.1000E+01
+     100     200 0.7313E-09 0.1000E+01
+ iter_tfqmr          200   2.5370636476088943E-011
+ solve_tfqmr: TFQMR converged after         200  iterations
+ solve_tfqmr: final norm    2.5370631891844078E-011
+
+ outsteady: output steady state properties
+
+  occupation, spin up =   0.50385359586456979     
+                 down =   0.50385359586455369     
+
+  occupancy on all orbitals 
+ iorb=  1 ispin=  1 nele=    0.504
+ iorb=  1 ispin=  2 nele=    0.504
+
+ outsteady: steady electric current: 
+               jleft  =   -2.8507521003697318E-006  pA 
+
+  spin current 
+               jleftu =   -1.4253130982685298E-006  pA 
+               jleftd =   -1.4254390021012018E-006  pA 
+
+ IVOUTPUT   200    0.500000E-001    0.503854E+000    0.503854E+000   -0.285075E-005
+
+ outsteady: Esys =  -0.46782504733100788     
+            Esb  =  -0.14300004662007212     
+            Etot =  -0.61082509395108009     
+
+ outsteady: spin moment of each orbital     
+ outsteady: iorbs, <Sx_i>, <Sy_i>, <Sz_i>   
+ SM    1   0.000000E+000   0.000000E+000   0.804912E-014
+
+ outsteady: total spin-square moment       
+ outsteady: <Sx^2>, <Sy^2>, <Sz^2>, <S^2>  
+ S2     0.233913E+000   0.233913E+000   0.233913E+000   0.701738E+000
+
+ outsteady: iorbs, jorbs, <S_i * S_j>       
+
+ solve_tfqmr: leaving solve_tfqmr    1.1660360000000001     
+
+ main: CPU time for TFQMR solver    1.3413636080000089     
+
+  steady-state reduce density matrix rho 
+
+  real part 
+             1             2             3             4
+   1  0.283214D-01  0.000000D+00  0.000000D+00  0.000000D+00
+   2  0.000000D+00  0.467825D+00  0.000000D+00  0.000000D+00
+   3  0.000000D+00  0.000000D+00  0.467825D+00  0.000000D+00
+   4  0.000000D+00  0.000000D+00  0.000000D+00  0.360285D-01
+
+  imag part 
+             1             2             3             4
+   1  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+   2  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+   3  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+   4  0.000000D+00  0.000000D+00  0.000000D+00  0.000000D+00
+
+ checkrho_spa: check reduced density matrix 
+
+ checkrho_spa: positivite-definiteness check complete! 
+ checkrho_spa: rho is found OK! 
+
+ checkrho_spa: max element in rho and ADOs 
+ MAX  1  0.467825047331E+000
+ MAX  2  0.281817890823E-001
+ MAX  3  0.311231998050E-002
+ MAX  4  0.176592507157E-003
+ MAX  5  0.102382106417E-004
+
+ checkrho_spa: sum of abs_val of rho and ADOs 
+ SUM  1  0.100000000000E+001
+ SUM  2  0.268926623592E+000
+ SUM  3  0.970428277579E-001
+ SUM  4  0.967374135686E-002
+ SUM  5  0.172142554338E-002
+ outputnnz: T
+
+ outputnnz: <sparse_index.data> and <sparse_info.data> found 
+ outputnnz: start reading 
+ outputnnz: <sparse_index.data> and <sparse_info.data> read successfully
+ outputnnz: done
+
+
+ main: output to files finished
+
+
+  calculation done!             
+  cpu time for time evolution     -6.7965535700203738E-310
+  cpu time (overall)               2.3294790000000001     
+SJ_DBG_TIMER_STOP : ntimer=   1 CPU=[        2.32917] REAL= [        8.77431] 
+
+    general memory cost estimated    1.7636909484863281       MB 
+        rk4 memory cost estimated    0.0000000000000000       MB 
+       bicg memory cost estimated    0.0000000000000000       MB 
+      tfqmr memory cost estimated    1.8529815673828125       MB 
+     jacobi memory cost estimated    0.0000000000000000       MB 
+    corrfun memory cost estimated    0.0000000000000000       MB 
+
+
+ Job finished on 
+ 02/12/2026  19:05:32
+

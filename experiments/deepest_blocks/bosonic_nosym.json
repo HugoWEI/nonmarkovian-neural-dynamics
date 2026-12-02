@@ -1,0 +1,137 @@
+{
+ "model": "4-spin Ising chain in a tilted field, Drude-Lorentz baths on the end spins",
+ "cases": [
+  {
+   "depth": 3,
+   "ados": 35,
+   "unknowns": 8960,
+   "reduced": 3840,
+   "deepest": 20,
+   "structure_LS_minus_gI": true,
+   "sectors": 1,
+   "max_sector": 256,
+   "inverse_density": 1.0,
+   "full_reachable_fraction": 1.0,
+   "dense_setup_s": 0.19290997600000992,
+   "dense_apply_ms": 2.077816999872084,
+   "sector_setup_s": 0.20550254999989193,
+   "sector_apply_ms": 2.1504510000340815,
+   "spectral_setup_s": 0.0019467110000732646,
+   "spectral_apply_ms": 0.09351299991067208,
+   "gmres[none,dense]": {
+    "seconds": 45.433520615999896,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.020494792546016088,
+    "res_rel": 0.003971473885821222,
+    "trace_err": 8.407071033511964e-05
+   },
+   "gmres[none,sector]": {
+    "seconds": 46.229960966000135,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.020494792546016088,
+    "res_rel": 0.003971473885821222,
+    "trace_err": 8.407071033511964e-05,
+    "rel_vec_err": 0.0,
+    "max_abs_diff": 0.0
+   },
+   "gmres[none,spectral]": {
+    "seconds": 18.055070339000167,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.020524762127651513,
+    "res_rel": 0.003972484925275548,
+    "trace_err": 8.311394737977257e-05,
+    "rel_vec_err": 0.001438826441165466,
+    "max_abs_diff": 0.00027708758576170284
+   },
+   "gmres[BJ(A),dense]": {
+    "seconds": 75.66888545199981,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.04340137783353633,
+    "res_rel": 0.003726668619785979,
+    "trace_err": 0.004629087298600121,
+    "rel_vec_err": 1.1183690624686247,
+    "max_abs_diff": 0.2846957168927896
+   },
+   "gmres[BJ(A),sector]": {
+    "seconds": 81.55721377400005,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.04340137783353633,
+    "res_rel": 0.003726668619785979,
+    "trace_err": 0.004629087298600121,
+    "rel_vec_err": 1.1183690624686247,
+    "max_abs_diff": 0.2846957168927896
+   },
+   "gmres[BJ(A),spectral]": {
+    "seconds": 44.98939748800012,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.04340137783520485,
+    "res_rel": 0.0037266686197161957,
+    "trace_err": 0.004629087296116441,
+    "rel_vec_err": 1.1183690625774103,
+    "max_abs_diff": 0.2846957169220158
+   },
+   "gmres[BJ(S),dense]": {
+    "seconds": 77.82167590900008,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.010347402371574662,
+    "res_rel": 0.003463656206817612,
+    "trace_err": 0.003999284862750108,
+    "rel_vec_err": 0.4298142419424105,
+    "max_abs_diff": 0.09540639395010773
+   },
+   "gmres[BJ(S),sector]": {
+    "seconds": 74.81289974900005,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.010347402371574662,
+    "res_rel": 0.003463656206817612,
+    "trace_err": 0.003999284862750108,
+    "rel_vec_err": 0.4298142419424105,
+    "max_abs_diff": 0.09540639395010773
+   },
+   "gmres[BJ(S),spectral]": {
+    "seconds": 42.17506587699995,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.010213187768134064,
+    "res_rel": 0.0034673218700041987,
+    "trace_err": 0.004147070044226484,
+    "rel_vec_err": 0.4376058658464182,
+    "max_abs_diff": 0.09724575782319049
+   },
+   "gmres[full,BJ]": {
+    "seconds": 74.10129239800017,
+    "iterations": 20000,
+    "converged": false,
+    "res_inf": 0.0495929225335745,
+    "res_rel": 0.0037012274978903623,
+    "trace_err": 0.003604768189884644,
+    "rel_vec_err": 1.398389806143078,
+    "max_abs_diff": 0.36164080299235996
+   },
+   "direct[dense]": {
+    "seconds": 2.350743572000283,
+    "res_inf": 8.396683504887301e-16,
+    "res_rel": 5.734796147229247e-17,
+    "trace_err": 3.944304526105059e-31,
+    "rel_vec_err": 2.9688912636380373,
+    "max_abs_diff": 0.5920656485034262
+   },
+   "direct[sector]": {
+    "seconds": 2.539883642999939,
+    "res_inf": 8.396683504887301e-16,
+    "res_rel": 5.734796147229247e-17,
+    "trace_err": 3.944304526105059e-31,
+    "rel_vec_err": 2.9688912636380373,
+    "max_abs_diff": 0.5920656485034262
+   }
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "number-conserving/sector": {
+  "none": 323,
+  "blockJacobiS_right": 51
+ },
+ "number-conserving/spectral": {
+  "none": 526,
+  "blockJacobiS_right": 70
+ },
+ "number-conserving/spectral+zeros": {
+  "none": 322,
+  "blockJacobiS_right": 51
+ },
+ "parity-only/sector": {
+  "none": 684,
+  "blockJacobiS_right": 474
+ },
+ "parity-only/spectral": {
+  "none": 685,
+  "blockJacobiS_right": 975
+ },
+ "parity-only/spectral+zeros": {
+  "none": 683,
+  "blockJacobiS_right": 472
+ }
+}

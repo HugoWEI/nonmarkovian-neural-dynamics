@@ -66,18 +66,18 @@ fig, ax = plt.subplots(1, 2, figsize=(7.7, 3.3), constrained_layout=True)
 for d, c, ls in ((2, BLUE, "-"), (3, ORANGE, "--"), (4, AQUA, ":")):
     ax[0].plot(TIMES, curves[f"d{d}"], color=c, lw=2, ls=ls, label=f"depth {d}")
 ax[0].set(xlabel="time after quench (ps)", ylabel=r"$\langle n_\uparrow\rangle$",
-          title="(a) Low-T quench, Padé order $N_k = 7$")
+          title="(a) Low-T quench, Padé order $N_{\mathrm{P}} = 7$")
 ax[0].legend(loc="lower right")
-for (key, c, m, ms, lab) in (((3.0, 3), BLUE, "o", 7, "T/Γ = 3, $N_k$ = 3"),
-                             ((0.3, 3), ORANGE, "s", 9, "T/Γ = 0.3, $N_k$ = 3"),
-                             ((0.3, 5), AQUA, "^", 7, "T/Γ = 0.3, $N_k$ = 5"),
-                             ((0.3, 7), YELLOW, "D", 5, "T/Γ = 0.3, $N_k$ = 7")):
+for (key, c, m, ms, lab) in (((3.0, 3), BLUE, "o", 7, "$T_{\mathrm{bath}}/\Gamma$ = 3, $N_{\mathrm{P}}$ = 3"),
+                             ((0.3, 3), ORANGE, "s", 9, "$T_{\mathrm{bath}}/\Gamma$ = 0.3, $N_{\mathrm{P}}$ = 3"),
+                             ((0.3, 5), AQUA, "^", 7, "$T_{\mathrm{bath}}/\Gamma$ = 0.3, $N_{\mathrm{P}}$ = 5"),
+                             ((0.3, 7), YELLOW, "D", 5, "$T_{\mathrm{bath}}/\Gamma$ = 0.3, $N_{\mathrm{P}}$ = 7")):
     x, y = zip(*sorted(DEPTH[key].items()))
     ax[1].semilogy(x, y, color=c, marker=m, ms=ms, lw=2, label=lab, mec="white", mew=1)
 ax[1].set_xticks([3, 4, 5], ["2→3", "3→4", "4→5"])
 ax[1].set(xlabel="hierarchy depth step", ylabel=r"max $|\Delta \langle n_\uparrow\rangle|$ over 6 ps",
           title="(b) Hierarchy convergence")
-ax[1].text(4.1, 2.5e-4, "low-T curves overlap:\ndepth error barely\ndepends on $N_k$",
+ax[1].text(4.1, 2.5e-4, "low-T curves overlap:\ndepth error barely\ndepends on $N_{\mathrm{P}}$",
            color=INK, fontsize=8, va="center")
 ax[1].legend(loc="lower left")
 fig.savefig(ROOT / "paper" / "tier_elimination_convergence.pdf")

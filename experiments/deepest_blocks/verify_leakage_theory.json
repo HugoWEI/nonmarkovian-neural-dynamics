@@ -1,0 +1,25 @@
+{
+ "R_recurrence_max_rel_err": 2.848161011908843e-61,
+ "C_closed_form_max_rel_err": 2.489381772949578e-60,
+ "B_bound_holds": true,
+ "B_bound_over_actual": [
+  1.0,
+  2.196819663608599,
+  3.4785721808628804,
+  3.159780489501501,
+  4.369223632026973,
+  6.846449337684612,
+  5.986231563981295,
+  6.828858851537958,
+  6.4644870938129975,
+  17.30839325272494
+ ],
+ "D_duhamel_max_rel_err": 3.488602184360194e-61,
+ "T_max_leak_symmetry_preserving": 0.0,
+ "T_max_leak_perturbed": 1.0,
+ "S1_Qx_norm": 0.0,
+ "S1_residual_projected": 0.0,
+ "S2_solution_change_when_QAP_nonzero": 1.4419857328502736,
+ "S3_h_terminal": 1.0099109617612588e-121,
+ "S3_residual": 3.630411183333011e-61
+}

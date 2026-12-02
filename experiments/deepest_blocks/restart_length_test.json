@@ -1,0 +1,52 @@
+{
+ "number-conserving/GMRES(30)": {
+  "dense": 559,
+  "spectral": 933,
+  "spectral+zeros": 559
+ },
+ "number-conserving/GMRES(50)": {
+  "dense": 428,
+  "spectral": 688,
+  "spectral+zeros": 428
+ },
+ "number-conserving/GMRES(60)": {
+  "dense": 402,
+  "spectral": 622,
+  "spectral+zeros": 401
+ },
+ "number-conserving/GMRES(80)": {
+  "dense": 369,
+  "spectral": 554,
+  "spectral+zeros": 368
+ },
+ "number-conserving/GMRES(100)": {
+  "dense": 322,
+  "spectral": 526,
+  "spectral+zeros": 322
+ },
+ "number-conserving/GMRES(150)": {
+  "dense": 262,
+  "spectral": 420,
+  "spectral+zeros": 262
+ },
+ "parity-only/GMRES(100)": {
+  "dense": 683,
+  "spectral": 685,
+  "spectral+zeros": 683
+ },
+ "parity-only/GMRES(150)": {
+  "dense": 631,
+  "spectral": 635,
+  "spectral+zeros": 632
+ },
+ "parity-only/GMRES(200)": {
+  "dense": 596,
+  "spectral": 624,
+  "spectral+zeros": 595
+ },
+ "parity-only/GMRES(300)": {
+  "dense": 544,
+  "spectral": 568,
+  "spectral+zeros": 544
+ }
+}

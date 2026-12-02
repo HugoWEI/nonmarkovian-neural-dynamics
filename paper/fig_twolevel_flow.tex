@@ -1,0 +1,42 @@
+% Application of the two-level preconditioning operator \mathcal P_m.
+% Included from main.tex; colours heomblue / heomorange defined in the preamble.
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=1cm, font=\small,
+  op/.style={draw=#1, fill=#1!8, rounded corners=2pt, line width=0.8pt,
+             inner xsep=5pt, inner ysep=4pt, align=center},
+  vec/.style={inner sep=2pt},
+  flow/.style={-{Stealth[length=5pt,width=4pt]}, line width=0.7pt, draw=black!75},
+  lab/.style={font=\footnotesize, fill=white, inner sep=1pt},
+  brace/.style={decorate, decoration={brace, amplitude=4pt}, line width=0.6pt, draw=black!60}
+]
+% inputs
+\node[vec] (rz) at (0,1.7) {$r_z$};
+\node[vec] (rv) at (0,0)   {$r_v$};
+\draw[brace] ([xshift=-3pt,yshift=-4pt]rv.south west) -- ([xshift=-3pt,yshift=4pt]rz.north west)
+  node[midway, left=6pt] {$r$};
+% operators
+\node[op=heomblue]   (P1) at (4.25,0)   {$v' = P_m r_v$};
+\node[op=heomorange] (C)  at (5.6,1.7)  {$y_z = M_m^{-1}\big(r_z - S_{zv} v'\big)$};
+\node[op=heomblue]   (P2) at (8.85,0)   {$y_v = P_m\big(r_v - S_{vz} y_z\big)$};
+% outputs
+\node[vec] (yz) at (11.6,1.7) {$y_z$};
+\node[vec] (yv) at (11.6,0)   {$y_v$};
+\draw[brace] ([xshift=3pt,yshift=4pt]yz.north east) -- ([xshift=3pt,yshift=-4pt]yv.south east)
+  node[midway, right=6pt] {$\mathcal P_m r$};
+% data flow
+\draw[flow] (rz) -- (C.west |- rz);
+\draw[flow] (rv) -- (P1);
+\draw[flow] (P1.north) -- node[lab, right=1pt] {$v'$} (P1.north |- C.south);
+\draw[flow] (C) -- (yz);
+\draw[flow] (C.south -| 7.45,0) -- node[lab, right=1pt] {$y_z$} (P2.north -| 7.45,0);
+\draw[flow] (rv.south) -- ++(0,-0.75) -| node[lab, pos=0.25] {$r_v$} (P2.south);
+\draw[flow] (P2) -- (yv);
+\end{tikzpicture}
+\caption{Application of the two-level preconditioning operator. The two
+applications of the approximate penultimate-tier inverse are combined with a
+direct solve of the coarse system, whose LU factorisation is computed once during
+preconditioner construction.}
+\label{fig:twolevel-flow}
+\end{figure}

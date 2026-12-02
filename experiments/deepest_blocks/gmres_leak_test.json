@@ -1,0 +1,59 @@
+{
+ "dense": {
+  "restart100": 322,
+  "unrestarted": 194
+ },
+ "spectral": {
+  "restart100": 526,
+  "unrestarted": 254
+ },
+ "spectral_masked_to_dense_support": {
+  "restart100": 322,
+  "unrestarted": 194
+ },
+ "multiplicative eps=1e-16": [
+  323,
+  323,
+  323
+ ],
+ "additive eps=1e-16": [
+  590,
+  590,
+  595
+ ],
+ "multiplicative eps=1e-14": [
+  323,
+  323,
+  323
+ ],
+ "additive eps=1e-14": [
+  620,
+  623,
+  619
+ ],
+ "multiplicative eps=1e-12": [
+  322,
+  317,
+  329
+ ],
+ "additive eps=1e-12": [
+  630,
+  630,
+  629
+ ],
+ "support_size_of_dense_krylov_space": 420,
+ "reduced_unknowns": 4352,
+ "spectral_krylov_norm_outside_dense_support": {
+  "v0": 0.0,
+  "v1": 0.0,
+  "v2": 1.6340447029290864e-17,
+  "v5": 4.72134101734493e-17,
+  "v10": 1.0301992294126583e-15,
+  "v20": 4.0731164636875996e-13,
+  "v40": 5.0118343180977793e-08,
+  "v60": 0.09107886266125793,
+  "v80": 0.853761014973732,
+  "v99": 0.5099594169832752
+ },
+ "dense_krylov_norm_outside_support": 0.0
+}

@@ -1,0 +1,5 @@
+[{"case": "spinful double dot Nk=1 n=3", "T_over_Gamma": 0.3, "K": 16, "depth": 3,
+  "source": "transcribed from the console output of recursive_structure.py (run cut off by its 1500 s limit before writing this case)",
+  "predicted_pattern_equals_observed": true, "degree_predicted": 28, "degree_min": 28, "degree_max": 28,
+  "blockJacobi_rowsum_max": 0.724, "blockJacobi_rowsum_median": 0.102, "blockJacobi_spectral_radius": 0.08617306514315447,
+  "T_nnz": 4510464, "T_blockdiag_nnz": 430080, "T_lu_nnz": 31522882, "S_lu_nnz": 41146472, "tier_n1_share_of_reduced": 0.88}]

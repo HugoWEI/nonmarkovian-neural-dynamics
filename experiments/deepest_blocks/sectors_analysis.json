@@ -1,0 +1,156 @@
+[
+ {
+  "model": "spinless double dot",
+  "d": 4,
+  "conserved": [
+   "N",
+   "P"
+  ],
+  "predicted_sectors": 9,
+  "predicted_sizes": [
+   1,
+   2,
+   4
+  ],
+  "detected_sectors": 9,
+  "detected_sizes": [
+   1,
+   2,
+   4
+  ],
+  "identical": true,
+  "detected_finer": false
+ },
+ {
+  "model": "spinless double dot + pairing",
+  "d": 4,
+  "conserved": [
+   "P"
+  ],
+  "predicted_sectors": 4,
+  "predicted_sizes": [
+   4
+  ],
+  "detected_sectors": 4,
+  "detected_sizes": [
+   4
+  ],
+  "identical": true,
+  "detected_finer": false
+ },
+ {
+  "model": "spinful double dot",
+  "d": 16,
+  "conserved": [
+   "N",
+   "P",
+   "N_up",
+   "N_dn",
+   "S_z"
+  ],
+  "predicted_sectors": 81,
+  "predicted_sizes": [
+   1,
+   2,
+   4,
+   8,
+   16
+  ],
+  "detected_sectors": 81,
+  "detected_sizes": [
+   1,
+   2,
+   4,
+   8,
+   16
+  ],
+  "identical": true,
+  "detected_finer": false
+ },
+ {
+  "model": "spinful double dot + singlet pairing",
+  "d": 16,
+  "conserved": [
+   "P",
+   "S_z"
+  ],
+  "predicted_sectors": 25,
+  "predicted_sizes": [
+   1,
+   4,
+   6,
+   16,
+   24,
+   36
+  ],
+  "detected_sectors": 25,
+  "detected_sizes": [
+   1,
+   4,
+   6,
+   16,
+   24,
+   36
+  ],
+  "identical": true,
+  "detected_finer": false
+ },
+ {
+  "model": "spinful double dot + transverse field",
+  "d": 16,
+  "conserved": [
+   "N",
+   "P"
+  ],
+  "predicted_sectors": 25,
+  "predicted_sizes": [
+   1,
+   4,
+   6,
+   16,
+   24,
+   36
+  ],
+  "detected_sectors": 25,
+  "detected_sizes": [
+   1,
+   4,
+   6,
+   16,
+   24,
+   36
+  ],
+  "identical": true,
+  "detected_finer": false
+ },
+ {
+  "model": "spinful double dot + pairing + transverse field",
+  "d": 16,
+  "conserved": [
+   "P"
+  ],
+  "predicted_sectors": 4,
+  "predicted_sizes": [
+   64
+  ],
+  "detected_sectors": 4,
+  "detected_sizes": [
+   64
+  ],
+  "identical": true,
+  "detected_finer": false
+ },
+ {
+  "model": "Anderson impurity",
+  "d": 4,
+  "conserved": [
+   "n_up",
+   "n_dn",
+   "N"
+  ],
+  "predicted_sectors": 16,
+  "detected_sectors": 16,
+  "identical": true,
+  "note": "H diagonal: every |a><b| is its own sector, D is diagonal"
+ }
+]

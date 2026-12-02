@@ -1,0 +1,327 @@
+\section{Leakage out of an invariant subspace in Arnoldi and GMRES}
+\label{app:leakage}
+
+This appendix collects the linear algebra behind
+Secs.~\ref{sec:symmetry} and~\ref{sec:leak-numerics}. Nothing in it is specific to the HEOM. Parts of it
+restate standard facts in the notation we need, and we say so where this is
+the case; the purpose is to make the argument in the main text checkable.
+
+\subsection{Setting}
+
+Let $A\in\mathbb{C}^{n\times n}$ be the exact operator, here the reduced
+operator $S_E$ of Eq.~\eqref{eq:matfree}, including the trace term, and let
+$b$ be the right-hand side. Let $\Pi$ be an orthogonal projector and $Q=I-\Pi$ such that
+\begin{equation}
+QA\Pi = 0, \qquad \Pi b = b,
+\label{eq:app-inv}
+\end{equation}
+that is, $\operatorname{range}\Pi$ is an invariant subspace of $A$ that
+contains $b$. We do not need $\Pi AQ=0$, although it holds for the HEOM (see
+below). The implemented operator is
+\begin{equation}
+\tilde A = A + \Delta A,
+\end{equation}
+where $\Delta A$ is whatever the implementation adds to $A$. For the spectral
+inverse of the deepest tier, $\Delta A$ is the rounding error committed in
+the dense change to the eigenbasis of $H_S$ and back. It is a
+floating-point error, but it is an error of the \emph{operator
+application}, which we keep separate from the rounding errors of the
+Arnoldi orthogonalisation treated in Sec.~\ref{app:fp}. We write
+$A_Q = QAQ$ and, for the Arnoldi vectors $v_j$ of $\tilde A$, define the
+leakage vector
+\begin{equation}
+\ell_j = Q v_j .
+\end{equation}
+
+\paragraph{The invariant subspace in the HEOM.}
+Every unknown of the reduced system is a matrix element
+$\langle a|\rho_{\mathbf{n}}|b\rangle$ of an ADO $\rho_{\mathbf{n}}$ in the
+Fock basis. For each spin $\sigma$ we assign it the charge
+$q_\sigma = n_\sigma(a) - n_\sigma(b) - \sum_{k\in\mathbf{n}} s_k\,
+\delta_{\sigma_k\sigma}$, where $s_k=\pm1$ is the type of the fermionic
+exponent $k$ and $\sigma_k$ its spin. For the spinful double quantum dot
+of Sec.~\ref{sec:leak-numerics} the set of unknowns reachable from
+$b=e_x$ through the sparsity graph of the exact $S_E$ coincides exactly with
+the sector $q_\uparrow=q_\downarrow=0$: 420 of 4,352 unknowns at depth 2 and
+2,740 of 35,072 at depth 3. $\Pi$ is therefore the coordinate projector onto
+this sector, and we also find $\Pi S_EQ=0$, so the sector is a reducing subspace.
+When pairing and a transverse field break both number conservations, only
+fermion parity survives and $\Pi$ selects half of the unknowns.
+
+\subsection{Leakage recurrence}
+
+In exact arithmetic the Arnoldi process applied to $\tilde A$ with
+$v_1=b/\|b\|_2$ produces orthonormal $v_j$ and an upper Hessenberg matrix
+$(h_{ij})$ such that
+\begin{equation}
+w_j \equiv \tilde A v_j - \sum_{i=1}^{j} h_{ij} v_i,
+\qquad h_{j+1,j}=\|w_j\|_2, \qquad v_{j+1} = w_j / h_{j+1,j}.
+\label{eq:app-arnoldi}
+\end{equation}
+Applying $Q$ and using $QAv_j = QA(\Pi +Q)v_j = QAQ\,v_j = A_Q\ell_j$, which
+follows from $QA\Pi =0$, gives
+\begin{equation}
+Qw_j = A_Q\ell_j + Q\,\Delta A\, v_j - \sum_{i=1}^{j} h_{ij}\ell_i ,
+\qquad
+\ell_{j+1} = \frac{1}{h_{j+1,j}}
+\Big[A_Q\ell_j + Q\,\Delta A\, v_j - \sum_{i=1}^{j} h_{ij}\ell_i\Big],
+\label{eq:app-rec}
+\end{equation}
+with $\ell_1=0$. The three terms are propagation of existing leakage
+through the complementary subspace, \emph{injection} by the operator
+perturbation, and removal by the orthogonalisation. Injection is the only
+source: if $Q\,\Delta A\,\Pi = 0$, then $Q\,\Delta A\,v_j = Q\,\Delta A\,\ell_j$
+and~\eqref{eq:app-rec} is homogeneous in the $\ell_i$, so $\ell_1=0$
+implies $\ell_j=0$ for all $j$.
+
+\begin{proposition}[Symmetry-preserving implementations]
+\label{prop:app-preserve}
+Let~\eqref{eq:app-inv} hold and let $\hat A$ be any implementation with
+$Q\hat A\Pi =0$. Then, in exact arithmetic, every Arnoldi vector of $\hat A$
+started from $b$ lies in $\operatorname{range}\Pi$, every GMRES iterate with
+$x_0\in\operatorname{range}\Pi$ lies in $\operatorname{range}\Pi$, and the
+iterates coincide with those of GMRES applied to the restriction
+$\Pi \hat A\Pi |_{\operatorname{range}\Pi}$. Natural choices are
+$\hat A=\tilde A-Q\tilde A\Pi$, which removes only the symmetry-breaking
+block, or $\hat A=\Pi \tilde A\Pi +Q\tilde AQ$.
+\end{proposition}
+
+\begin{proof}
+The induction above, applied to $\hat A$, gives $Qv_j=0$ for all $j$. Hence
+$\hat Av_j = \Pi \hat A\Pi v_j$ for all $j$, so the Arnoldi relation, the
+Hessenberg matrix and the least-squares problems of GMRES are those of
+$\Pi \hat A\Pi$ on $\operatorname{range}\Pi$.
+\end{proof}
+
+\subsection{Closed form and bounds}
+
+Unrolling~\eqref{eq:app-rec} expresses the leakage through the injections
+$e_m = Q\,\Delta A\, v_m$. Let $H_{a:c}$ be the principal submatrix of the
+Hessenberg matrix with rows and columns $a,\dots,c$, and
+$\chi_{a:c}(z)=\det(zI-H_{a:c})$, with $\chi_{a:c}\equiv1$ if $a>c$.
+
+\begin{proposition}[Leakage as filtered injections]
+\label{prop:app-closed}
+Under~\eqref{eq:app-inv}, as long as no $h_{i+1,i}$ vanishes,
+\begin{equation}
+\ell_{j+1} = \sum_{m=1}^{j}
+\frac{\chi_{m+1:j}(A_Q)}{\prod_{i=m}^{j} h_{i+1,i}}\; e_m .
+\label{eq:app-closed}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+By linearity of~\eqref{eq:app-rec} in the injections it suffices to show
+that the response $\ell^{(m)}$ to a single injection $e_m$ is
+$\ell^{(m)}_{j+1}=\phi_{j,m}(A_Q)e_m$ with
+$\phi_{j,m}=\chi_{m+1:j}/\prod_{i=m}^{j}h_{i+1,i}$. For $j=m$ this is
+$e_m/h_{m+1,m}$. For $j>m$, Eq.~\eqref{eq:app-rec} requires
+$h_{j+1,j}\phi_{j,m}(z)=z\phi_{j-1,m}(z)-\sum_{i=m+1}^{j}h_{ij}\phi_{i-1,m}(z)$.
+Multiplying by $\prod_{i=m}^{j-1}h_{i+1,i}$ turns this into
+\[
+\chi_{m+1:j}(z)=(z-h_{jj})\chi_{m+1:j-1}(z)
+-\sum_{i=m+1}^{j-1}h_{ij}\Big(\prod_{k=i}^{j-1}h_{k+1,k}\Big)\chi_{m+1:i-1}(z),
+\]
+which is the expansion of the determinant of the Hessenberg matrix
+$zI-H_{m+1:j}$ along its last column.
+\end{proof}
+
+Expressions of this type, in which a local error is propagated by
+characteristic polynomials of trailing Hessenberg (or Jacobi) blocks, are
+standard in the rounding-error analysis of the Lanczos
+process~\cite{Paige1980,Greenbaum1989,MeurantStrakos2006}; the only
+specific ingredient here is the projection onto an invariant subspace,
+which replaces the matrix by $A_Q$. Taking norms gives
+\begin{equation}
+\|\ell_{j+1}\|_2 \le \sum_{m=1}^{j}
+\frac{\|\chi_{m+1:j}(A_Q)\|_2}{\prod_{i=m}^{j} h_{i+1,i}}\;
+\|Q\,\Delta A\, v_m\|_2 .
+\label{eq:app-bound}
+\end{equation}
+The roots of $\chi_{m+1:j}$ are eigenvalues of a compression of $\tilde A$
+and so lie in its field of values, whence
+$\|\chi_{m+1:j}(A_Q)\|_2\le(\|A_Q\|_2+\|\tilde A\|_2)^{j-m}$ and, with
+$\delta=\max_m\|Q\Delta A v_m\|_2$,
+\begin{equation}
+\|\ell_{j+1}\|_2 \le \delta \sum_{m=1}^{j}
+\frac{(\|A_Q\|_2+\|\tilde A\|_2)^{j-m}}{\prod_{i=m}^{j} h_{i+1,i}} .
+\label{eq:app-crude}
+\end{equation}
+Bound~\eqref{eq:app-crude} shows that leakage can grow at most
+geometrically, at a rate set by the ratio of the operator norm to the
+normalisation coefficients, and that a single small $h_{j+1,j}$ multiplies
+all injections made before step $j$ by its inverse. It is
+far from sharp, and we do not use it quantitatively. What~\eqref{eq:app-closed}
+does make clear is the mechanism. The Ritz values that are the roots of $\chi$
+are produced by the part of the problem in $\operatorname{range}\Pi$, and the
+products of $h_{i+1,i}$ decrease as that part is resolved. Nothing in the
+process makes $|\chi|$ small on the spectrum of $A_Q$, because the
+Krylov space has never seen $A_Q$. Leakage injected early is therefore
+amplified relative to the content in $\operatorname{range}\Pi$.
+
+Two exact one-step identities are more useful in practice. From
+$\ell_{j+1}=Qw_j/h_{j+1,j}$,
+\begin{equation}
+\frac{\|\ell_{j+1}\|_2}{\|\ell_j\|_2}
+= \frac{\|Qw_j\|_2/\|\ell_j\|_2}{h_{j+1,j}},
+\qquad
+\frac{\theta_{j+1}}{\theta_j}
+= \frac{\|Qw_j\|_2/\|Qv_j\|_2}{\|\Pi w_j\|_2/\|\Pi v_j\|_2},
+\quad \theta_j = \frac{\|Qv_j\|_2}{\|\Pi v_j\|_2}.
+\label{eq:app-step}
+\end{equation}
+The normalisation coefficient cancels from the relative leakage $\theta_j$.
+The relative leakage grows when the propagated complementary component
+$\|Qw_j\|/\|Qv_j\|\approx\|A_Q\ell_j\|/\|\ell_j\|$ is larger than what
+remains of the in-sector component after orthogonalisation,
+$\|\Pi w_j\|/\|\Pi v_j\|\approx h_{j+1,j}$. The orthogonalisation removes
+the in-sector directions already captured by the Krylov space, but it
+removes almost nothing from the leakage, because the earlier $\ell_i$ that
+it subtracts are smaller. A near breakdown $h_{j+1,j}\ll\|\tilde A\|$
+(the Krylov space almost exhausting the in-sector part of the problem) is
+the extreme case. One such step multiplies the relative leakage by
+$\|\tilde A\|/h_{j+1,j}$, and if the in-sector Krylov space becomes exactly
+invariant, the next Arnoldi vector consists of leakage alone. We
+observe the latter in the 60-digit test below, when the Krylov space
+exhausts a five-dimensional invariant subspace.
+
+\paragraph{Leakage in the solution versus leakage in the basis.}
+The exact solution of the implemented problem barely leaves the sector. If
+$Q\tilde AQ$ is invertible on $\operatorname{range}Q$, the $Q$-block of
+$\tilde A\tilde x=b$ (with $Qb=0$ and $Q\tilde A\Pi =Q\Delta A\Pi$) gives
+$Q\tilde x = -(Q\tilde AQ)^{-1}Q\,\Delta A\,\Pi \tilde x$, so
+$\|Q\tilde x\|/\|\Pi \tilde x\|\le\|(Q\tilde AQ)^{-1}\|\,\|Q\Delta A\Pi \|$, a
+first-order invariant-subspace perturbation of the usual
+kind~\cite{Stewart1973}. The $\mathcal{O}(1)$ leakage seen in the Arnoldi
+vectors is a property of the Krylov process, not of the problem.
+
+\subsection{Floating-point orthogonalisation}
+\label{app:fp}
+
+In floating point, the computed quantities satisfy
+$h_{j+1,j}v_{j+1}=\tilde Av_j+g_j-\sum_i h_{ij}v_i+f_j$, where $g_j$ is
+the rounding error of the matrix--vector product and $f_j$ that of the
+Gram--Schmidt step. Loss of orthogonality caused by $f_j$ is well
+understood: Paige linked it to the convergence of Ritz
+values~\cite{Paige1980}, and modified Gram--Schmidt GMRES remains backward
+stable despite it~\cite{PaigeRozloznikStrakos2006}. With respect to an
+invariant subspace, the errors enter~\eqref{eq:app-rec} exactly like
+injections, $e_j\to Q(\Delta Av_j+g_j+f_j)$, so for a general $\Pi$
+the orthogonalisation itself leaks at the level of the unit roundoff $u$.
+This is the mechanism behind the escape of finite-precision Lanczos vectors
+from the exact Krylov space or symmetry sector reported in
+Ref.~\cite{Eckseler2025}.
+
+The HEOM case is more favourable. Here $\Pi$ is a \emph{coordinate}
+projector. If the implementation of the matrix--vector product is
+structurally zero-preserving, so that every output entry in
+$\operatorname{range}Q$ of an input supported in $\operatorname{range}\Pi$
+is a sum of products each of which contains an exact zero, then IEEE
+arithmetic keeps these entries exactly zero ($0\cdot x=0$, $0+0=0$ and
+$0-h\cdot0=0$ for finite $x,h$). Normalisation and Gram--Schmidt updates
+also map exact zeros to exact zeros. By induction $Qv_j=0$ exactly in
+floating point, so $Qg_j=Qf_j=0$. In this
+setting rounding in the orthogonalisation \emph{cannot} cause leakage, and any leakage that
+appears must come from the operator implementation. A related use of
+zero structure to make the Lanczos and Arnoldi processes exact in IEEE
+arithmetic is studied in Ref.~\cite{SimonovaTichy2022}. The sparse
+products with $A$, $B$, $C$ and the sector-sparse $D^{-1}$ are
+zero-preserving in this sense; the spectral inverse, which applies dense
+$d\times d$ basis changes, is not.
+
+\subsection{Preservation of the stationary solution}
+
+\begin{proposition}
+\label{prop:app-solution}
+Let $A$ be invertible and let~\eqref{eq:app-inv} hold. Then:
+\begin{enumerate}
+\item[(i)] $A_\Pi = \Pi A\Pi |_{\operatorname{range}\Pi}$ is invertible and the
+solution $x_\star = A^{-1}b$ lies in $\operatorname{range}\Pi$, with
+$x_\star = A_\Pi ^{-1}b$.
+\item[(ii)] For any $\hat A$ with $Q\hat A\Pi =0$ and $\Pi \hat A\Pi =\Pi A\Pi$, the
+vector $x_\star$ solves $\hat Ax=b$. Starting from $x_0\in\operatorname{range}\Pi$,
+unrestarted GMRES on $\hat A$ reaches $x_\star$ after at most
+$\dim\operatorname{range}\Pi$ steps in exact arithmetic. This holds even if
+$Q\hat AQ$ is singular.
+\item[(iii)] Suppose instead that $\Pi \hat A\Pi =\Pi \tilde A\Pi$ (the
+implementation is perturbed inside the sector as well), and that the
+perturbed restriction $\tilde A_\Pi=\Pi \tilde A\Pi |_{\operatorname{range}\Pi}$
+is invertible, which holds in particular when
+$\|A_\Pi^{-1}\Pi\Delta A\Pi\|<1$. Then unrestarted GMRES on $\hat A$ from
+$x_0\in\operatorname{range}\Pi$ reaches
+$\hat x=\tilde A_\Pi^{-1}b$, and if $\epsilon\,\kappa(A_\Pi)<1$ with
+$\epsilon=\|\Pi\Delta A\Pi\|/\|A_\Pi\|$,
+\[
+\frac{\|\hat x-x_\star\|}{\|x_\star\|}\le
+\frac{\epsilon\,\kappa(A_\Pi)}{1-\epsilon\,\kappa(A_\Pi)} .
+\]
+The projection adds no error to that of the implementation.
+\item[(iv)] Invariance is necessary. If $QA\Pi \neq0$, replacing $A$ by
+$\Pi A\Pi +QAQ$ changes the solution in general.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(i) For $x\in\operatorname{range}\Pi$, $Ax=\Pi Ax+QA\Pi x=A_\Pi x$, so $A_\Pi x=0$
+implies $x=0$; $A_\Pi$ is injective on a finite-dimensional space, hence
+invertible, and $x=A_\Pi ^{-1}b\in\operatorname{range}\Pi$ satisfies $Ax=b$;
+by uniqueness $x=x_\star$.
+(ii) $\hat Ax_\star = \Pi \hat A\Pi x_\star + Q\hat A\Pi x_\star = \Pi A\Pi x_\star = b$.
+By Proposition~\ref{prop:app-preserve} the iteration is GMRES for the
+invertible $A_\Pi$ on $\operatorname{range}\Pi$, which terminates with
+$x_\star$ in at most $\dim\operatorname{range}\Pi$ steps; $Q\hat AQ$ is never
+applied to a nonzero vector.
+(iii) If $\|A_\Pi^{-1}\Pi\Delta A\Pi\|<1$, then
+$\tilde A_\Pi=A_\Pi(I+A_\Pi^{-1}\Pi\Delta A\Pi)$ is invertible by the Neumann
+series. With $\tilde A_\Pi$ invertible, the argument of (ii) applies with
+$\Pi\tilde A\Pi$ in place of $\Pi A\Pi$, so GMRES reaches $\hat x$. From
+$\tilde A_\Pi\hat x=A_\Pi x_\star$ one has
+$\hat x-x_\star=-A_\Pi^{-1}\Pi\Delta A\Pi\,\hat x$, hence
+$\|\hat x-x_\star\|\le\epsilon\kappa(A_\Pi)(\|x_\star\|+\|\hat x-x_\star\|)$,
+which rearranges to the stated bound.
+(iv) A random $A$ provides a counterexample (Sec.~\ref{app:checks}).
+\end{proof}
+
+For the HEOM, (i) holds for the trace-constrained operator $S_E$ of
+Sec.~\ref{sec:elimination}, which is invertible under the uniqueness assumption
+of Sec.~\ref{sec:stationary}; replacing the first row of $S$ by the trace
+condition, as in our Python implementation, gives an invertible operator with
+the same solution. The trace row lies in the
+sector, because the diagonal elements $\langle a|\rho_{\mathbf 0}|a\rangle$
+have zero charge. Condition (ii) is met by the zero-preserving spectral
+inverse used in the main text. That implementation zeroes each
+(ADO, sector) block of the output of $D^{-1}$ whose input block is exactly
+zero. Since $D^{-1}$ maps each sector of each deepest-tier ADO into itself,
+this removes only rounding and keeps exact the action on every vector
+supported in the physical sector. Strictly speaking, it is a
+zero-pattern-dependent rather than a linear map, and it agrees with the
+linear projection $\hat A=\tilde A-Q\tilde A\Pi$ on the
+vectors that occur in the iteration.
+
+\subsection{Numerical checks}
+\label{app:checks}
+
+\emph{Identities.} In 60-digit arithmetic (mpmath), for a random
+$14\times14$ complex $A$ with a five-dimensional invariant coordinate
+subspace and a random perturbation of size $10^{-16}$, ten Arnoldi steps
+reproduce the recurrence~\eqref{eq:app-rec} and the closed
+form~\eqref{eq:app-closed} to relative errors below $3\times10^{-60}$,
+and the bound~\eqref{eq:app-bound} holds, exceeding the actual leakage by
+factors of 1 to 17. With $\hat A = \tilde A-Q\tilde A\Pi$ the leakage is
+exactly zero, whereas without the projection the sixth Arnoldi vector,
+produced after the Krylov space has exhausted the invariant subspace
+($h_{6,5}\approx10^{-14}$, against $h_{j+1,j}\approx1$--3 otherwise), lies entirely in
+$\operatorname{range}Q$. Proposition~\ref{prop:app-solution}(i)--(ii)
+holds to working precision. For (iv), a dense random $A$ gives a relative
+change of the solution of 1.4 under $A\to \Pi A\Pi +QAQ$.
+
+\emph{HEOM.} With the double-precision GMRES of the main text, the
+recurrence~\eqref{eq:app-rec} is satisfied at every iteration to a
+relative error below $5\times10^{-15}$, with $\Delta A$ taken as the
+difference between the spectral and the sector-sparse operator.
+Because~\eqref{eq:app-rec} is linear in the injections, the observed leakage
+can be split by the step at which it was injected (using the measured
+Hessenberg matrix). For the number-conserving model, at every iteration up
+to 60, the injections of the first ten steps account for the observed
+leakage to within a relative $4\times10^{-4}$.
+% Scripts: experiments/deepest_blocks/verify_leakage_theory.py, leakage_diagnostics.py

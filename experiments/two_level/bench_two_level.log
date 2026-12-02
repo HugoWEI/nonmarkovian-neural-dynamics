@@ -1,0 +1,96 @@
+Anderson Nk=3 n=3                      full GMRES               ok       total=0.249 it=178 res=2.7015962513856807e-13 mem=30.0
+Anderson Nk=3 n=3                      full GMRES + BJ          ok       total=0.057 it=38 res=1.0443926562762669e-13 mem=22.6
+Anderson Nk=3 n=3                      reduced GMRES            ok       total=0.054 it=75 res=2.027872109193173e-13 mem=15.5
+Anderson Nk=3 n=3                      reduced GMRES + BJ(S)    ok       total=0.038 it=28 res=8.633249078948586e-14 mem=16.2
+Anderson Nk=3 n=3                      reduced direct           ok       total=0.062 it=0 res=1.3469883462814094e-16 mem=23.2
+Anderson Nk=3 n=3                      two-level (0,0)          ok       total=0.025 it=8 res=7.628388085455357e-14 mem=18.5
+Anderson Nk=3 n=3                      two-level (1,1)          ok       total=0.03 it=5 res=1.0650810650555168e-15 mem=19.6
+Anderson Nk=3 n=3                      two-level (2,2)          ok       total=0.035 it=3 res=1.0379906554089049e-13 mem=20.4
+Anderson Nk=3 n=4                      full GMRES               ok       total=1.206 it=195 res=2.266669373591317e-13 mem=85.8
+Anderson Nk=3 n=4                      full GMRES + BJ          ok       total=0.208 it=39 res=1.7806134122817824e-13 mem=53.7
+Anderson Nk=3 n=4                      reduced GMRES            ok       total=0.346 it=173 res=3.760776412631685e-13 mem=48.3
+Anderson Nk=3 n=4                      reduced GMRES + BJ(S)    ok       total=0.121 it=37 res=1.6087065806757112e-13 mem=40.9
+Anderson Nk=3 n=4                      reduced direct           ok       total=0.517 it=0 res=1.4492456205484282e-16 mem=169.3
+Anderson Nk=3 n=4                      two-level (0,0)          ok       total=0.101 it=6 res=4.9091762066273934e-14 mem=48.1
+Anderson Nk=3 n=4                      two-level (1,1)          ok       total=0.139 it=3 res=1.0221096903557873e-13 mem=65.7
+Anderson Nk=3 n=4                      two-level (2,2)          ok       total=0.201 it=3 res=2.5027378305561976e-16 mem=92.3
+Anderson Nk=7 n=3                      full GMRES               ok       total=6.194 it=249 res=3.2964603298504157e-13 mem=165.0
+Anderson Nk=7 n=3                      full GMRES + BJ          ok       total=0.803 it=39 res=1.6703488299213202e-13 mem=92.0
+Anderson Nk=7 n=3                      reduced GMRES            ok       total=0.435 it=134 res=2.3292161060743474e-13 mem=56.3
+Anderson Nk=7 n=3                      reduced GMRES + BJ(S)    ok       total=0.186 it=29 res=5.169094628446929e-14 mem=58.2
+Anderson Nk=7 n=3                      reduced direct           ok       total=0.774 it=0 res=7.567804789927311e-16 mem=196.3
+Anderson Nk=7 n=3                      two-level (0,0)          ok       total=0.151 it=8 res=4.234520042138672e-14 mem=72.9
+Anderson Nk=7 n=3                      two-level (1,1)          ok       total=0.211 it=5 res=2.583595779906368e-15 mem=74.4
+Anderson Nk=7 n=3                      two-level (2,2)          ok       total=0.263 it=3 res=1.320204256450859e-13 mem=81.6
+Anderson Nk=5 n=4                      full GMRES               ok       total=15.214 it=248 res=2.3867019474400997e-13 mem=387.3
+Anderson Nk=5 n=4                      full GMRES + BJ          ok       total=2.282 it=40 res=9.973884037890303e-14 mem=220.2
+Anderson Nk=5 n=4                      reduced GMRES            ok       total=2.267 it=189 res=2.5611932923618184e-13 mem=166.7
+Anderson Nk=5 n=4                      reduced GMRES + BJ(S)    ok       total=0.654 it=38 res=1.3209853427081053e-13 mem=167.1
+Anderson Nk=5 n=4                      reduced direct           ok       total=10.11 it=0 res=2.818987746829814e-16 mem=1480.4
+Anderson Nk=5 n=4                      two-level (0,0)          ok       total=0.467 it=6 res=3.262331342376433e-14 mem=232.7
+Anderson Nk=5 n=4                      two-level (1,1)          ok       total=0.769 it=4 res=2.142389308118681e-16 mem=279.8
+Anderson Nk=5 n=4                      two-level (2,2)          ok       total=1.201 it=3 res=2.680128508755397e-16 mem=519.3
+Anderson Nk=7 n=4                      full GMRES               ok       total=44.58 it=259 res=4.1516443206129934e-13 mem=1215.5
+Anderson Nk=7 n=4                      full GMRES + BJ          ok       total=5.719 it=41 res=6.715276777596394e-14 mem=671.3
+Anderson Nk=7 n=4                      reduced GMRES            ok       total=8.795 it=233 res=5.567490914468625e-13 mem=476.4
+Anderson Nk=7 n=4                      reduced GMRES + BJ(S)    ok       total=2.116 it=39 res=8.353839104031431e-14 mem=476.4
+Anderson Nk=7 n=4                      reduced direct           killed (exit -9, likely out of memory) total=None it=None res=None mem=None
+Anderson Nk=7 n=4                      two-level (0,0)          ok       total=1.794 it=6 res=7.600766089595901e-14 mem=609.9
+Anderson Nk=7 n=4                      two-level (1,1)          ok       total=2.756 it=4 res=4.790783070797885e-16 mem=778.6
+Anderson Nk=7 n=4                      two-level (2,2)          ok       total=6.629 it=3 res=9.30412524266021e-16 mem=1821.0
+spinful dd number-cons. Nk=1 n=2       full GMRES               ok       total=3.126 it=873 res=2.9156025684118495e-13 mem=72.1
+spinful dd number-cons. Nk=1 n=2       full GMRES + BJ          ok       total=1.086 it=247 res=4.804407692373606e-13 mem=93.5
+spinful dd number-cons. Nk=1 n=2       reduced GMRES            ok       total=0.399 it=322 res=3.9947308974496564e-13 mem=32.3
+spinful dd number-cons. Nk=1 n=2       reduced GMRES + BJ(S)    ok       total=0.125 it=51 res=4.9081562168725843e-14 mem=45.9
+spinful dd number-cons. Nk=1 n=2       reduced direct           ok       total=0.951 it=0 res=1.782793153394027e-16 mem=261.1
+spinful dd number-cons. Nk=1 n=2       two-level (0,0)          ok       total=0.081 it=10 res=2.166431201285537e-14 mem=46.6
+spinful dd number-cons. Nk=1 n=2       two-level (1,1)          ok       total=0.114 it=5 res=3.9931363062179444e-14 mem=52.2
+spinful dd number-cons. Nk=1 n=2       two-level (2,2)          ok       total=0.14 it=4 res=3.5940590872582457e-16 mem=52.2
+spinful dd number-cons. Nk=2 n=2       full GMRES               ok       total=27.262 it=1169 res=2.9764389161638203e-13 mem=147.8
+spinful dd number-cons. Nk=2 n=2       full GMRES + BJ          ok       total=5.845 it=295 res=7.025854634177422e-13 mem=191.5
+spinful dd number-cons. Nk=2 n=2       reduced GMRES            ok       total=0.807 it=382 res=1.9397870429958724e-13 mem=66.5
+spinful dd number-cons. Nk=2 n=2       reduced GMRES + BJ(S)    ok       total=0.23 it=52 res=7.608888431436398e-14 mem=75.5
+spinful dd number-cons. Nk=2 n=2       reduced direct           ok       total=2.19 it=0 res=3.146544526003053e-16 mem=596.2
+spinful dd number-cons. Nk=2 n=2       two-level (0,0)          ok       total=0.151 it=11 res=4.656265788781985e-14 mem=75.3
+spinful dd number-cons. Nk=2 n=2       two-level (1,1)          ok       total=0.223 it=6 res=1.1788408134120167e-14 mem=99.2
+spinful dd number-cons. Nk=2 n=2       two-level (2,2)          ok       total=0.278 it=4 res=1.6139842903656147e-14 mem=99.2
+spinful dd number-cons. Nk=1 n=3       full GMRES               ok       total=48.691 it=951 res=2.697452415477192e-13 mem=329.9
+spinful dd number-cons. Nk=1 n=3       full GMRES + BJ          ok       total=19.22 it=354 res=2.7434620030105877e-13 mem=447.8
+spinful dd number-cons. Nk=1 n=3       reduced GMRES            ok       total=6.016 it=715 res=3.3023554482783756e-13 mem=190.3
+spinful dd number-cons. Nk=1 n=3       reduced GMRES + BJ(S)    ok       total=3.259 it=275 res=1.2049410964580287e-13 mem=308.9
+spinful dd number-cons. Nk=1 n=3       reduced direct           ok       total=21.734 it=0 res=1.5441448349069948e-16 mem=1774.5
+spinful dd number-cons. Nk=1 n=3       two-level (0,0)          ok       total=0.763 it=9 res=1.0808203916849167e-14 mem=262.4
+spinful dd number-cons. Nk=1 n=3       two-level (1,1)          ok       total=1.704 it=5 res=9.151779829834035e-16 mem=529.8
+spinful dd number-cons. Nk=1 n=3       two-level (2,2)          ok       total=5.017 it=3 res=3.2482010947554137e-14 mem=741.4
+spinful dd parity-only Nk=1 n=2        full GMRES               ok       total=4.65 it=960 res=3.3994985646322776e-13 mem=76.2
+spinful dd parity-only Nk=1 n=2        full GMRES + BJ          ok       total=58.896 it=5000 res=4.003437625621177e-06 mem=304.0
+spinful dd parity-only Nk=1 n=2        reduced GMRES            ok       total=2.443 it=683 res=2.961133633561929e-13 mem=263.7
+spinful dd parity-only Nk=1 n=2        reduced GMRES + BJ(S)    ok       total=2.42 it=472 res=2.2611079132848784e-13 mem=292.5
+spinful dd parity-only Nk=1 n=2        reduced direct           ok       total=3.857 it=0 res=8.32147782199536e-16 mem=541.7
+spinful dd parity-only Nk=1 n=2        two-level (0,0)          ok       total=0.448 it=10 res=9.351988011218443e-15 mem=274.2
+spinful dd parity-only Nk=1 n=2        two-level (1,1)          ok       total=1.384 it=5 res=1.0407254314432062e-14 mem=384.2
+spinful dd parity-only Nk=1 n=2        two-level (2,2)          ok       total=2.493 it=4 res=1.5310450456495683e-16 mem=384.2
+spinful dd parity-only Nk=2 n=2        full GMRES               ok       total=23.075 it=1224 res=2.870263604283655e-13 mem=154.1
+spinful dd parity-only Nk=2 n=2        full GMRES + BJ          ok       total=179.606 it=5000 res=0.00042611579052728016 mem=658.5
+spinful dd parity-only Nk=2 n=2        reduced GMRES            ok       total=14.716 it=891 res=2.679305113298466e-13 mem=591.7
+spinful dd parity-only Nk=2 n=2        reduced GMRES + BJ(S)    ok       total=14.717 it=747 res=2.3345070012936837e-13 mem=591.7
+spinful dd parity-only Nk=2 n=2        reduced direct           ok       total=12.875 it=0 res=5.899706887198523e-16 mem=1093.3
+spinful dd parity-only Nk=2 n=2        two-level (0,0)          ok       total=1.139 it=12 res=8.4797166839104e-15 mem=599.1
+spinful dd parity-only Nk=2 n=2        two-level (1,1)          ok       total=3.878 it=6 res=1.0587736876355817e-14 mem=719.9
+spinful dd parity-only Nk=2 n=2        two-level (2,2)          ok       total=6.796 it=4 res=1.1520163886886243e-14 mem=719.9
+spinful dd parity-only Nk=1 n=3        full GMRES               ok       total=65.286 it=1161 res=2.615161911920959e-13 mem=348.9
+spinful dd parity-only Nk=1 n=3        full GMRES + BJ          ok       total=440.482 it=5000 res=4.777134188017591e-06 mem=1514.5
+spinful dd parity-only Nk=1 n=3        reduced GMRES            ok       total=33.467 it=906 res=2.3615045466744003e-13 mem=1206.7
+spinful dd parity-only Nk=1 n=3        reduced GMRES + BJ(S)    ok       total=240.484 it=5000 res=2.171602787155596e-06 mem=2445.1
+spinful dd parity-only Nk=1 n=3        reduced direct           killed (exit -9, likely out of memory) total=None it=None res=None mem=None
+spinful dd parity-only Nk=1 n=3        two-level (0,0)          ok       total=7.058 it=8 res=4.078714303447206e-14 mem=2045.5
+spinful dd parity-only Nk=1 n=3        two-level (1,1)          ok       total=41.977 it=4 res=5.408691257413701e-14 mem=4894.0
+spinful dd parity-only Nk=1 n=3        two-level (2,2)          killed (exit -9, likely out of memory) total=None it=None res=None mem=None
+bosonic chain lam=0.5 n=3              full GMRES               ok       total=4.153 it=3710 res=1.931623388749122e-13 mem=24.6
+bosonic chain lam=0.5 n=3              full GMRES + BJ          ok       total=20.38 it=5000 res=0.2331692246452325 mem=323.1
+bosonic chain lam=0.5 n=3              reduced GMRES            ok       total=7.405 it=3054 res=2.47802005651834e-13 mem=193.4
+bosonic chain lam=0.5 n=3              reduced GMRES + BJ(S)    ok       total=17.182 it=5000 res=0.21563461750733892 mem=225.8
+bosonic chain lam=0.5 n=3              reduced direct           ok       total=2.433 it=0 res=3.0125026295322334e-15 mem=396.9
+bosonic chain lam=0.5 n=3              two-level (0,0)          ok       total=0.718 it=16 res=9.800924682461574e-14 mem=223.1
+bosonic chain lam=0.5 n=3              two-level (1,1)          ok       total=2.072 it=9 res=4.795648018166311e-14 mem=344.3
+bosonic chain lam=0.5 n=3              two-level (2,2)          ok       total=4.773 it=6 res=9.630084542368498e-14 mem=424.6

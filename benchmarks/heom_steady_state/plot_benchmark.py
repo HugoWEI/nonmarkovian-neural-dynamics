@@ -102,9 +102,9 @@ VARIANTS = [  # (key, colour, line style, marker, label)
     ("reduced", OURS, "-", "o", "GMRES, reduced"),
     ("full+BJ", BASE, "--", "s", "GMRES + block Jacobi, full"),
     ("reduced+BJ", OURS, "--", "s", "GMRES + block Jacobi, reduced"),
-    ("CGNE+BJ full (Kaspar-Thoss, no closure)", BASE, ":", "^", "CGNE + block Jacobi, full"),
+    ("CGNE+BJ full (Kaspar-Thoss, no closure)", BASE, ":", "^", "CGLS + block Jacobi, full"),
     ("CGNE+BJ reduced (Kaspar-Thoss, with closure)", OURS, ":", "^",
-     "CGNE + block Jacobi, reduced (Kaspar–Thoss alg., our impl.)"),
+     "CGLS + block Jacobi, reduced (Kaspar–Thoss alg., our impl.)"),
 ]
 for key, col, ls, mk, lab in VARIANTS:
     xs, ys = list(x), [total(c, key) for c in IT]

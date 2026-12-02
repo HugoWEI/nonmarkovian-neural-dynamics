@@ -1,0 +1,21 @@
+% Standalone preview of the two drafts (compile with pdflatex twice).  Not part of the paper.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,bm}\usepackage{graphicx}\usepackage[hidelinks]{hyperref}
+\usepackage[font=small,labelfont=bf]{caption}
+\newtheorem{proposition}{Proposition}
+\newcommand{\Lc}{\mathcal{L}}
+\begin{document}
+\noindent\textbf{Preview of draft text on symmetry leakage.} References to the main
+manuscript (Sec.~3 \texttt{sec:method}, Sec.~5 \texttt{sec:validation}, Eq.~\texttt{eq:matfree})
+appear as ``??'' here.
+\setcounter{section}{3}
+\input{symmetry_leakage_main}
+\appendix
+\input{symmetry_leakage_appendix}
+\begin{thebibliography}{99}
+\input{symmetry_leakage_bib}
+\bibitem{Hou2015} D.~Hou \emph{et al.}, J.\ Chem.\ Phys.\ \textbf{142}, 104112 (2015).
+\end{thebibliography}
+\end{document}

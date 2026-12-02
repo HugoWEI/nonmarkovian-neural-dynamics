@@ -1,0 +1,392 @@
+{
+ "bosonic_0.1_5": {
+  "full GMRES + BJ": {
+   "its": [
+    5000,
+    5000
+   ],
+   "converged": [
+    false,
+    false
+   ],
+   "res_inf": [
+    0.05361052503028709,
+    0.05361052503028709
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "reduced GMRES + BJ(S)": {
+   "its": [
+    5000,
+    5000
+   ],
+   "converged": [
+    false,
+    false
+   ],
+   "res_inf": [
+    0.048230455828145224,
+    0.048230455828145224
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "two-level (0,0)": {
+   "its": [
+    7,
+    7
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    1.3787054771870183e-14,
+    1.3787054771870183e-14
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "two-level (1,1)": {
+   "its": [
+    4,
+    4
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    3.3258427943200953e-15,
+    3.3258427943200953e-15
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "two-level (2,2)": {
+   "its": [
+    3,
+    3
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    6.05677453539094e-15,
+    6.05677453539094e-15
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "R2 refine m=0": {
+   "its": [
+    7,
+    7
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    2.0436631004434683e-14,
+    2.0436631004434683e-14
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "R2 refine m=1": {
+   "its": [
+    4,
+    4
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    1.2370620206826817e-15,
+    1.2370620206826817e-15
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "R2 refine m=2": {
+   "its": [
+    3,
+    3
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    1.942890293094024e-16,
+    1.942890293094024e-16
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  }
+ },
+ "parity_1_2": {
+  "full GMRES + BJ": {
+   "its": [
+    5000,
+    5000
+   ],
+   "converged": [
+    false,
+    false
+   ],
+   "res_inf": [
+    4.003437625621177e-06,
+    4.003437625621177e-06
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "reduced GMRES + BJ(S)": {
+   "its": [
+    472,
+    472
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    2.2611079132848784e-13,
+    2.2611079132848784e-13
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "two-level (0,0)": {
+   "its": [
+    10,
+    10
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    9.351988011218443e-15,
+    9.351988011218443e-15
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "two-level (1,1)": {
+   "its": [
+    5,
+    5
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    1.0407254314432062e-14,
+    1.0407254314432062e-14
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "two-level (2,2)": {
+   "its": [
+    4,
+    4
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    1.5310450456495683e-16,
+    1.5310450456495683e-16
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "R2 refine m=0": {
+   "its": [
+    10,
+    10
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    3.5676793209839155e-14,
+    3.5676793209839155e-14
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "R2 refine m=1": {
+   "its": [
+    5,
+    5
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    4.160204704973105e-14,
+    4.160204704973105e-14
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "R2 refine m=2": {
+   "its": [
+    4,
+    4
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    1.4337299751348055e-16,
+    1.4337299751348055e-16
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  }
+ },
+ "bosonic_0.5_5": {
+  "full GMRES + BJ": {
+   "its": [
+    5000,
+    5000
+   ],
+   "converged": [
+    false,
+    false
+   ],
+   "res_inf": [
+    0.23113497652822282,
+    0.23113497652822282
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "reduced GMRES + BJ(S)": {
+   "its": [
+    5000,
+    5000
+   ],
+   "converged": [
+    false,
+    false
+   ],
+   "res_inf": [
+    0.23225110413231356,
+    0.23225110413231356
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "two-level (0,0)": {
+   "its": [
+    15,
+    15
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    2.3486978811261864e-14,
+    2.3486978811261864e-14
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "two-level (1,1)": {
+   "its": [
+    8,
+    8
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    7.33482047647152e-14,
+    7.33482047647152e-14
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "two-level (2,2)": {
+   "its": [
+    6,
+    6
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    1.4212982688107382e-14,
+    1.4212982688107382e-14
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "R2 refine m=0": {
+   "its": [
+    15,
+    15
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    1.4633318349759486e-13,
+    1.4633318349759486e-13
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "R2 refine m=1": {
+   "its": [
+    9,
+    9
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    6.140713953919428e-14,
+    6.140713953919428e-14
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  },
+  "R2 refine m=2": {
+   "its": [
+    6,
+    6
+   ],
+   "converged": [
+    true,
+    true
+   ],
+   "res_inf": [
+    6.481407113407322e-14,
+    6.481407113407322e-14
+   ],
+   "res_rel_diff": 0.0,
+   "its_equal_within_machine": true
+  }
+ }
+}
