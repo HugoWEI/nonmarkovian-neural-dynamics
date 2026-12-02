@@ -154,7 +154,7 @@ The benefits of the reduction therefore depend not only on the number of
 eliminated unknowns, but also on how the reduced equations are represented,
 solved and preconditioned.
 
-This observation motivates the present work: we investigate how the
+This observation motivates the present work, in which we investigate how the
 mathematical structure of the stationary hierarchy can be exploited to reduce
 both the computational cost of solving the equations and the difficulties
 associated with their numerical convergence, without introducing additional
@@ -341,9 +341,8 @@ used to normalise the ADOs. In particular, fermionic hierarchies incorporate
 signs arising from the anticommutation relations of fermionic operators. Terms
 associated with inadmissible multi-indices are omitted.
 
-The resulting equations possess a common structural property: each ADO is
-coupled only to itself and to ADOs in the immediately adjacent tiers. This
-property, rather than the specific form of the coupling superoperators,
+In the resulting equations, each ADO is coupled only to itself and to ADOs in
+the immediately adjacent tiers. This structural property, rather than the specific form of the coupling superoperators,
 constitutes the starting point of our analysis.
 
 \paragraph{Hierarchy truncation and dimensionality.} In principle, a bosonic
@@ -1206,9 +1205,8 @@ from 154 to 41.8 seconds.
 
 In addition to reducing the cost of each iteration, the elimination decreases
 the number of iterations required for convergence in all five benchmarks. The
-acceleration therefore results from two distinct effects: the reduction in the
-dimension of the Krylov vectors and the change in the convergence behaviour of
-GMRES.
+acceleration therefore results both from the reduction in the dimension of the
+Krylov vectors and from the change in the convergence behaviour of GMRES.
 
 The total peak memory also decreases, by 12\% to 42\% across the five
 benchmarks. These reductions are smaller than the corresponding dimensional
@@ -1278,7 +1276,7 @@ hierarchies, with and without block-Jacobi preconditioning. We additionally
 consider a reimplementation of the algorithm proposed by Kaspar and
 Thoss~\cite{KasparThoss2021}, who solve the stationary equations with a
 preconditioned conjugate-gradient method applied to the normal equations. We
-implement this approach in the CGLS formulation: for a general linear system
+implement this approach in the CGLS formulation. For a general linear system
 $Mx = b$, the conjugate gradient method is applied to
 \begin{equation}
 M^\dagger M x = M^\dagger b ,
@@ -1387,7 +1385,7 @@ X = U \widetilde X U^\dagger .
 The denominators are nonzero for every nonzero tier under the assumptions of
 Proposition~\ref{prop:invertibility}.
 
-Importantly, the eigenbasis is independent of the ADO index $\mathbf n$. Only
+The eigenbasis is independent of the ADO index $\mathbf n$. Only
 the scalar shift $g_{\mathbf n}$ varies between local blocks. The
 eigendecomposition of the system Hamiltonian therefore needs to be computed
 only once for the entire hierarchy.
@@ -1782,7 +1780,7 @@ T_{\mathbf n,\mathbf n'} =
 The second term contributes only when $\mathbf n$ and $\mathbf n'$ share a
 common neighbour $\mathbf m$ in the eliminated tier
 (Fig.~\ref{fig:induced-couplings}). For $\mathbf n = \mathbf n'$, the same term contributes
-a correction to the local block: the diagonal blocks $T_{\mathbf n,\mathbf n}$
+a correction to the local block, so that the diagonal blocks $T_{\mathbf n,\mathbf n}$
 contain the correction induced by the eliminated tier and therefore differ from
 the original local blocks $D_{\mathbf n}$. In particular, their invertibility is
 not established by Proposition~\ref{prop:invertibility}.
@@ -2039,12 +2037,12 @@ positive weights is
 \end{equation}
 The advantage of this formulation is that the convergence certificate can be
 constructed from the local ADO blocks and their couplings, without solving the
-stationary equations: it requires one $d^2 \times d^2$ solve and product per
+stationary equations; it requires one $d^2 \times d^2$ solve and product per
 pair of neighbouring ADOs.
 
-The ingredients of Theorem~\ref{thm:neumann} are classical: block norms and
-block diagonal dominance~\cite{Ostrowski1961,FeingoldVarga1962}, and
-Perron--Frobenius theory with the Collatz--Wielandt
+Theorem~\ref{thm:neumann} relies on classical results on block norms and block
+diagonal dominance~\cite{Ostrowski1961,FeingoldVarga1962} and on
+Perron--Frobenius theory and the Collatz--Wielandt
 characterisation~\cite{Varga2000}. Our contribution is their application to the
 intra-tier couplings induced by the elimination of the deepest HEOM tier, the
 resulting parameter-dependent bounds, and their numerical validation.
@@ -2309,8 +2307,8 @@ sufficient convergence condition
 \end{equation}
 This condition illustrates why the convergence of the Neumann approximation
 alone is insufficient to establish the convergence of the complete
-residual-correction method: the couplings between the coarse and penultimate
-tiers must also be taken into account.
+residual-correction method, since the couplings between the coarse and
+penultimate tiers must also be taken into account.
 
 This analysis concerns the stationary residual-correction iteration only. It
 provides a mathematical characterisation of the approximation underlying the
@@ -2331,10 +2329,9 @@ collection of independent local ADO blocks and leaves the physical tier
 unpreconditioned. In contrast, the two-level approach incorporates the physical
 tier and its couplings to the remaining hierarchy into the coarse operator.
 
-This distinction is particularly important because the local operator
-associated with the physical tier is singular before coupling to the remaining
-hierarchy. Independently inverting the local blocks therefore cannot fully
-account for the mechanism determining the stationary state. By including the
+Because the local operator associated with the physical tier is singular before
+coupling to the remaining hierarchy, independently inverting the local blocks
+cannot fully account for the mechanism determining the stationary state. By including the
 physical tier within a coupled coarse problem, the two-level preconditioner
 avoids the need to invert its local block independently. As we show in the
 following subsection, this modification alone can substantially improve
@@ -2514,7 +2511,7 @@ construction of a Krylov basis. The residual-correction form also provides an
 inexpensive a posteriori error estimate for the approximate second elimination:
 the size of the first correction step matched the actual relative error to
 within 5\% in all 20 configurations tested (Appendix~\ref{app:twolevel}).
-Finally, the equivalence of the two formulations was checked numerically: an
+The equivalence of the two formulations was also checked numerically. An
 independent dense implementation of $\mathcal P_m$ agrees with the two-level
 preconditioner to $8\times10^{-16}$--$2.6\times10^{-14}$ on random vectors for
 $m = 0, 1, 2$ on four models, and the predicted spectral radius
@@ -2631,8 +2628,8 @@ implementation, in contrast, retains the original generator in memory and
 preserves symmetry-imposed zeros without eliminating the corresponding
 coordinates from the numerical representation. Consequently, although our exact
 reduction decreases the dimension of the hierarchy, HEOM-QUICK2 may still
-operate on a substantially smaller number of unknowns: for $N_{\mathrm P} = 7$,
-$N = 4$, it solves for $39{,}844$ complex unknowns, against $87{,}824$ in our
+operate on a substantially smaller number of unknowns. For $N_{\mathrm P} = 7$
+and $N = 4$, it solves for $39{,}844$ complex unknowns, against $87{,}824$ in our
 reduced hierarchy and $663{,}184$ in the unrestricted full hierarchy.
 
 \subsubsection{Computational performance}\label{sec:hq2-performance}
@@ -2731,13 +2728,13 @@ an operation avoided entirely by HEOM-QUICK2.
 
 The difference in memory consumption is even more pronounced, with the peak
 memory of HEOM-QUICK2 being lower by factors of 18 to 63 in these benchmarks.
-This difference has several sources: the explicitly stored hierarchy generator
-and the uncompressed representation of the ADOs in our implementation, but also
-the LU factors of the coarse operator and the Python runtime. These results
-reveal a limitation of our current implementation: although the two-level
-preconditioner substantially reduces the number of iterations required for
-convergence, its computational advantages are partly offset by the cost of
-constructing and storing the hierarchy and the coarse operator.
+This difference arises from the explicitly stored hierarchy generator and the
+uncompressed representation of the ADOs in our implementation, but also from
+the LU factors of the coarse operator and the Python runtime. Although the
+two-level preconditioner substantially reduces the number of iterations required
+for convergence, its computational advantages are therefore partly offset by
+the cost of constructing and storing the hierarchy and the coarse operator, a
+limitation of our current implementation.
 
 \subsubsection{Robustness across physical parameters}\label{sec:hq2-robustness}
 
@@ -2805,6 +2802,345 @@ relationships between ADOs and applying the hierarchy generator without
 explicitly assembling it could substantially reduce the memory requirements of
 our implementation. Such developments are complementary to the mathematical
 reduction and preconditioning methods introduced in this work.
+
+\section{Physical applications}\label{sec:applications}
+
+\subsection{Validation for non-diagonal system Hamiltonians}\label{sec:nondiag-validation}
+
+The direct-solver benchmarks presented in Sec.~\ref{sec:solvers} consider an
+Anderson impurity whose Hamiltonian is diagonal in the occupation basis. To
+investigate the performance of the exact reduction for more general
+Hamiltonians, we consider a serial double quantum dot with interdot hopping. For
+the spinless model, the system Hamiltonian is given by
+\begin{equation}
+H_S = \sum_{i=1}^{2}\varepsilon_i n_i
++ t_{\mathrm h}\left(c_1^\dagger c_2 + c_2^\dagger c_1\right) + U_{12}\, n_1 n_2 ,
+\end{equation}
+where $t_{\mathrm h}$ is the hopping amplitude between the two dots and $U_{12}$
+is their interaction strength. Dot~1 is coupled to a left and dot~2 to a right
+fermionic reservoir, each with a Lorentzian spectral density. We use the
+parameters $\varepsilon_1 = 0.1$\,meV, $\varepsilon_2 = -0.1$\,meV,
+$t_{\mathrm h} = 0.2$\,meV and $U_{12} = 0.5$\,meV, with reservoir parameters
+$\Gamma = 0.1$\,meV, $W = 5$\,meV and $T_{\mathrm{bath}}/\Gamma = 0.3$. The
+chemical potentials are set to $\mu_{L,R} = \pm0.05$\,meV.
+
+We additionally consider a spinful variant with on-site energies $-U/2$ and an
+on-site interaction $U = 1$\,meV on each dot, retaining the interdot hopping and
+interaction terms, with one reservoir per spin on each side. This is the
+number-conserving double dot of Secs.~\ref{sec:leak-numerics}
+and~\ref{sec:twolevel-numerics}; the parity-only variant used there adds a
+pairing term and a transverse field. The Hilbert-space dimensions of the
+spinless and spinful models are $d = 4$ and $d = 16$, respectively. In both
+cases, the hopping terms make the local blocks $D_{\mathbf n}$ non-diagonal in
+the occupation basis; for $d = 16$, each block is a dense $256\times256$ matrix.
+
+\begin{table}[h]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{rrrrrrrrr}
+\toprule
+$d$ & $N_{\mathrm P}$ & $N$ & dimension & full & reduced & speed-up & incr.\ memory full / red. & rel.\ error\\
+\midrule
+4 & 3 & 3 & 11{,}152 $\to$ 2{,}192 & 0.59 s & 0.11 s & 5.4 & 149 / 38 MiB & $7.7\times10^{-15}$\\
+4 & 3 & 4 & 40{,}272 $\to$ 11{,}152 & 58.8 s & 4.2 s & 14 & 2158 / 515 MiB & $2.9\times10^{-14}$\\
+4 & 3 & 5 & 110{,}160 $\to$ 40{,}272 & --- & 252 s & --- & --- / 5707 MiB & ---\\
+16 & 1 & 2 & 35{,}072 $\to$ 4{,}352 & 2.57 s & 0.93 s & 2.8 & 444 / 261 MiB & $2.8\times10^{-14}$\\
+16 & 1 & 3 & 178{,}432 $\to$ 35{,}072 & --- & 24.9 s & --- & --- / 1745 MiB & ---\\
+16 & 2 & 2 & 77{,}056 $\to$ 6{,}400 & 44.4 s & 2.38 s & 19 & 2247 / 597 MiB & $2.2\times10^{-14}$\\
+\bottomrule
+\end{tabular}
+\caption{Serial double quantum dot with non-diagonal $H_S$: sparse direct solves
+of the full and reduced systems on the cloud virtual machine (one BLAS thread,
+single runs). Rel.\ error: relative error of the reconstructed full vector
+against the full solve. All reduced solutions have
+$\|Ly\|_\infty \le 2\times10^{-16}$.}
+\label{tab:nondiag-new}
+\end{table}
+
+The reconstructed hierarchies agree with those obtained from the full direct
+solves to relative errors below $3\times10^{-14}$, the residuals of the original
+stationary equations remain below $2\times10^{-16}$, and the stationary currents
+agree to all printed digits (Table~\ref{tab:nondiag-new}).
+
+For the spinful model, the inversion of the local blocks accounts for most of
+the reduction cost at depth $N = 2$: 0.80 of 0.93\,s for $N_{\mathrm P} = 1$ and
+2.05 of 2.38\,s for $N_{\mathrm P} = 2$. The reduced solve nevertheless remains
+substantially cheaper than the full factorisation. This provides a practical
+motivation for the spectral inversion approach developed in
+Sec.~\ref{sec:spectral}.
+
+For the spinless model at depth $N = 5$, the LU factors of the reduced matrix
+contain approximately $1.5\times10^8$ nonzero entries, with an incremental peak
+memory of 5,707\,MiB (approximately 5.6\,GiB). For such systems, the matrix-free
+iterative formulation avoids the costly explicit factorisation of the reduced
+operator.
+
+\subsection{Steady-state quantum transport}\label{sec:transport}
+
+One of the principal applications of stationary HEOM solvers is the
+calculation of transport properties in interacting quantum systems. We extend
+the Anderson impurity model introduced in Sec.~\ref{sec:anderson} by coupling
+each spin to two fermionic reservoirs with coupling strengths
+\begin{equation}
+\Gamma_L = \Gamma_R = \frac{\Gamma}{2}
+\end{equation}
+and chemical potentials
+\begin{equation}
+\mu_L = \frac{V}{2}, \qquad \mu_R = -\frac{V}{2},
+\end{equation}
+where $V = \mu_L - \mu_R$ denotes the applied chemical-potential bias. Accounting
+for the two reservoirs, the number of bath exponents becomes
+\begin{equation}
+K = 8(N_{\mathrm P} + 1).
+\end{equation}
+The stationary particle currents are obtained from the first-tier
+ADOs~\cite{Lambert2023}. Following the convention of QuTiP's HEOM solver, $I_\alpha$
+denotes the particle current flowing from the impurity into lead $\alpha$; the
+current transmitted from the left to the right lead is therefore
+$I = I_R = -I_L$, which is positive for $V > 0$.
+
+\paragraph{Noninteracting limit.} For $U = 0$, the fermionic hierarchy closes
+exactly at depth $N = 2$. The resulting current can therefore be compared with
+the Landauer current calculated for the same Lorentzian reservoir spectral
+densities. For $V = 0.1$\,meV and $\varepsilon = 0$, the relative difference
+between the HEOM and Landauer currents decreases from $2.1\times10^{-3}$ to
+$2.1\times10^{-4}$ and $3.2\times10^{-5}$ for Padé orders three, five and seven,
+respectively. Particle conservation is satisfied to numerical precision,
+\begin{equation}
+\frac{|I_L + I_R|}{|I_L|} \le 6\times10^{-16} .
+\end{equation}
+The remaining discrepancy with the Landauer result arises from the finite
+exponential representation of the bath correlation functions rather than from
+the Schur-complement elimination.
+
+\paragraph{Interacting impurity.} For the interacting model with $U = 1$\,meV,
+$\varepsilon = -U/2$, $N_{\mathrm P} = 3$ and $T_{\mathrm{bath}}/\Gamma = 0.3$,
+Table~\ref{tab:transport-new} gives the stationary current at different biases
+and hierarchy depths.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{rrrrr}
+\toprule
+$V$ (meV) & $N = 2$ & $N = 3$ & $N = 4$ & full vs reduced ($N = 3$)\\
+\midrule
+0.05 & $4.705\times10^{-4}$ & $9.343\times10^{-4}$ & $8.496\times10^{-4}$ & $5\times10^{-16}$\\
+0.10 & $9.484\times10^{-4}$ & $1.742\times10^{-3}$ & $1.601\times10^{-3}$ & $8\times10^{-16}$\\
+0.20 & $1.957\times10^{-3}$ & $3.023\times10^{-3}$ & $2.843\times10^{-3}$ & $1\times10^{-17}$\\
+0.40 & $4.472\times10^{-3}$ & $5.505\times10^{-3}$ & $5.361\times10^{-3}$ & $3\times10^{-16}$\\
+\bottomrule
+\end{tabular}
+\caption{Stationary particle current $I$ (electrons\,ps$^{-1}$) through the
+interacting Anderson impurity under symmetric bias, $N_{\mathrm P} = 3$,
+$T_{\mathrm{bath}}/\Gamma = 0.3$. Depths 2 and 3: full and reduced direct
+solves; depth 4 ($663{,}184$ unknowns): reduced matrix-free GMRES with
+block-Jacobi preconditioning. Last column: absolute difference between the full
+and reduced currents at $N = 3$, in electrons\,ps$^{-1}$.}
+\label{tab:transport-new}
+\end{table}
+
+At depths two and three, where both full and reduced direct calculations are
+feasible, the stationary currents obtained from the two formulations agree to
+within $10^{-15}$\,ps$^{-1}$, and the full hierarchies to a relative error of
+$10^{-13}$. At depth three, the reduced calculation is about 120 times faster
+than the full direct solve (0.7\,s against 72 to 84\,s). The impurity occupation
+remains at $\langle n_\sigma\rangle = 1/2$, as required by particle--hole
+symmetry.
+
+At depth four, the hierarchy contains $663{,}184$ unknowns. The stationary states
+are obtained using the reduced matrix-free GMRES solver with block-Jacobi
+preconditioning, requiring five to six seconds per bias point and between 48 and
+56 iterations, with full-hierarchy residuals
+$\|Ly\|_\infty \le 1.4\times10^{-13}$.
+
+The agreement between the full and reduced solutions concerns the solution of
+the same truncated hierarchy; it does not imply convergence with respect to the
+hierarchy depth. At $U/\Gamma = 10$, the current changes by a factor of about
+two between depths two and three, and by a further 3--10\% between depths three
+and four. The successive differences decrease by a factor of five to seven per
+tier, so that depth five or more would be required for percent-level
+convergence at this coupling, a regime in which the full direct solve is no
+longer feasible on our hardware. By making calculations at larger hierarchy
+depths computationally accessible, the reduction facilitates these convergence
+studies without introducing an additional approximation into the stationary
+equations.
+
+\subsection{Initialisation of correlated quantum dynamics}\label{sec:quench}
+
+Stationary HEOM calculations are also required to initialise time-dependent
+simulations from correlated system--bath equilibrium states. Unlike a factorised
+initial condition, a correlated initial condition requires knowledge of the
+higher-tier ADOs, which encode the system--bath correlations established before
+the beginning of the propagation.
+
+As an application, we consider the Anderson impurity model following a sudden
+change in the reservoir chemical potential,
+\begin{equation}
+\mu(t) =
+\begin{cases}
+0, & t < 0, \\
+0.05\ \mathrm{meV}, & t \ge 0 .
+\end{cases}
+\end{equation}
+Since the Lorentzian spectral density is centred at the chemical potential, this
+change corresponds to a rigid shift of the reservoir spectrum. The bath expansion
+amplitudes remain unchanged, while the decay rates acquire an imaginary shift,
+\begin{equation}
+\gamma_k^\pm \longrightarrow \gamma_k^\pm \mp i\mu .
+\end{equation}
+Let $L^{(0)}$ and $L^{(1)}$ denote the hierarchy generators before and after the
+quench, respectively. The correlated initial hierarchy is obtained by solving
+\begin{equation}
+L^{(0)} y(0) = 0, \qquad \tau^{\mathsf T} y(0) = 1 .
+\end{equation}
+We use the exact reduction to compute this stationary solution and reconstruct
+the eliminated ADOs before propagating the complete hierarchy according to
+\begin{equation}
+\frac{\mathrm{d}y(t)}{\mathrm{d}t} = L^{(1)} y(t), \qquad t \ge 0 ,
+\end{equation}
+with the explicit DOP853 integrator ($\mathrm{rtol} = 10^{-10}$,
+$\mathrm{atol} = 10^{-12}$).
+
+\paragraph{Convergence of the time-dependent occupation.} We monitor the
+time-dependent impurity occupation,
+\begin{equation}
+\langle n_\uparrow\rangle(t) = \operatorname{Tr}_S\!\left[n_\uparrow \rho_{\mathbf 0}(t)\right],
+\end{equation}
+over a propagation time of 6\,ps [Fig.~\ref{fig:conv-new}(a)]. To assess the
+convergence with respect to hierarchy depth, we define
+\begin{equation}
+\Delta_N = \max_{0 \le t \le 6\,\mathrm{ps}}
+\left| \langle n_\uparrow\rangle_{N+1}(t) - \langle n_\uparrow\rangle_N(t) \right| .
+\end{equation}
+Tables~\ref{tab:depth-new} and~\ref{tab:pade-new} report the depth convergence
+and the separate Padé-order and integration-tolerance checks.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{rrccc}
+\toprule
+$T_{\mathrm{bath}}/\Gamma$ & $N_{\mathrm P}$ & $\Delta_2$ (depth $2\to3$) & $\Delta_3$ ($3\to4$) & $\Delta_4$ ($4\to5$)\\
+\midrule
+3.0 & 3 & $6.04\times10^{-5}$ & $1.80\times10^{-6}$ & $1.04\times10^{-8}$\\
+0.3 & 3 & $1.66\times10^{-3}$ & $1.75\times10^{-4}$ & $2.37\times10^{-6}$\\
+0.3 & 5 & $1.59\times10^{-3}$ & $1.62\times10^{-4}$ & ---\\
+0.3 & 7 & $1.59\times10^{-3}$ & $1.61\times10^{-4}$ & $2.46\times10^{-6}$\\
+\bottomrule
+\end{tabular}
+\caption{Depth convergence of the quench: maximum difference in
+$\langle n_\uparrow\rangle(t)$ over $0 \le t \le 6$\,ps between successive
+hierarchy depths.}
+\label{tab:depth-new}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lc}
+\toprule
+check ($T_{\mathrm{bath}}/\Gamma = 0.3$) & $\max_t|\Delta\langle n_\uparrow\rangle|$\\
+\midrule
+Padé $N_{\mathrm P} = 3\to5$ (depth 4) & $1.57\times10^{-3}$\\
+Padé $N_{\mathrm P} = 5\to7$ (depth 4) & $5.10\times10^{-5}$\\
+Padé $N_{\mathrm P} = 5\to7$ (depth 3) & $5.07\times10^{-5}$\\
+Padé $N_{\mathrm P} = 7\to9$ (depth 3) & $7.44\times10^{-6}$\\
+integrator $\mathrm{rtol} = 10^{-10}$ vs $10^{-7}$ ($N_{\mathrm P} = 7$, depth 3) & $3.5\times10^{-9}$\\
+\bottomrule
+\end{tabular}
+\caption{Padé-order and time-integration checks for the quench.}
+\label{tab:pade-new}
+\end{table}
+
+The differences between successive hierarchy depths decrease by approximately
+one to two orders of magnitude per additional tier [Fig.~\ref{fig:conv-new}(b)].
+Lower temperatures require larger hierarchy depths to achieve comparable
+convergence. At $T_{\mathrm{bath}}/\Gamma = 0.3$, the differences between
+successive depths depend only weakly on the Padé order
+(Table~\ref{tab:depth-new}), and the Padé differences depend only weakly on the
+hierarchy depth ($5.10\times10^{-5}$ and $5.07\times10^{-5}$ at depths four and
+three; Table~\ref{tab:pade-new}). The contributions of hierarchy truncation and
+bath expansion to the numerical error can therefore be estimated separately.
+Increasing the Padé order from three to five changes the occupation by an amount
+comparable to increasing the hierarchy depth from two to three.
+
+For $N_{\mathrm P} = 7$ and $N = 4$, we obtain
+\begin{equation}
+\langle n_\uparrow\rangle(6\ \mathrm{ps}) = 0.503618 .
+\end{equation}
+Increasing the hierarchy depth to five, corresponding to approximately
+3.9~million unknowns, gives
+\begin{equation}
+\langle n_\uparrow\rangle(6\ \mathrm{ps}) = 0.503620 .
+\end{equation}
+The correlated initial state of this calculation was obtained with the reduced
+matrix-free GMRES solver in 245 iterations, with
+$\|Ly\|_\infty = 5.5\times10^{-13}$. The two trajectories differ by at most
+$2.46\times10^{-6}$, within 4\% of the corresponding difference at
+$N_{\mathrm P} = 3$, $2.37\times10^{-6}$. The remaining error associated with the
+Padé decomposition is estimated from the difference between orders seven and
+nine, evaluated at depth three, $7.44\times10^{-6}$. With a time-integration
+error below $10^{-8}$, the combined depth, Padé-order and time-integration
+checks indicate a numerical uncertainty of order $10^{-5}$, dominated by the
+finite bath expansion. This estimate is empirical rather than a rigorous error
+bound. All final reduced density matrices are positive definite and have unit
+trace, with a minimum eigenvalue of 0.028.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{tier_elimination_convergence.pdf}
+\caption{(a)~Occupation $\langle n_\uparrow\rangle(t)$ after the low-temperature
+quench for increasing hierarchy depth, $N_{\mathrm P} = 7$. (b)~Maximum change
+between successive depths (Table~\ref{tab:depth-new}); the $4\to5$ point at
+$N_{\mathrm P} = 7$ is the $3.9\times10^{6}$-unknown calculation.}
+\label{fig:conv-new}
+\end{figure}
+
+\paragraph{Computational cost of preparing the initial state.} The stationary
+calculation can account for a substantial fraction of the total cost of a
+correlated-quench simulation. Table~\ref{tab:workflow-new} compares the time
+required to prepare the initial hierarchy using full and reduced direct
+stationary solvers, followed by propagation of the complete hierarchy for 6\,ps
+with the same integrator, on the cloud virtual machine (two-core Intel Xeon at
+2.1\,GHz, one BLAS thread).
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{rrrrrrr}
+\toprule
+$N_{\mathrm P}$ & $N$ & dimension & initial state, full & initial state, reduced & propagation & speed-up\\
+\midrule
+3 & 3 & 11{,}152 & 0.16 s & 0.056 s & 0.12 s & 1.6\\
+3 & 4 & 40{,}272 & 5.26 s & 0.52 s & 0.69 s & 4.9\\
+7 & 3 & 87{,}824 & 67.0 s & 0.66 s & 2.01 s & 26\\
+5 & 4 & 207{,}216 & --- & 11.8 s & 6.78 s & ---\\
+\bottomrule
+\end{tabular}
+\caption{Cost of the correlated quench on the cloud virtual machine: sparse
+direct stationary solve of the full or reduced system at $\mu = 0$, and
+propagation of the full hierarchy for 6\,ps at $\mu = 0.05$\,meV (419 to 557
+right-hand-side evaluations). Single runs. Workflow speed-up: ratio of the total
+times with full and reduced initialisation, computed from the unrounded timings
+(1.60, 4.90 and 25.8).}
+\label{tab:workflow-new}
+\end{table}
+
+For the hierarchy containing $87{,}824$ unknowns, the full direct stationary
+calculation takes 67\,seconds, whereas the subsequent propagation takes
+approximately two seconds. Reducing the cost of the stationary calculation
+therefore accelerates the complete simulation by a factor of approximately 26.
+For the smallest hierarchy, the two steps take comparable time and the gain is a
+factor of 1.6. The relative benefit depends on the duration and numerical cost
+of the subsequent propagation; the 6\,ps quench considered here relaxes within a
+few hundred right-hand-side evaluations, and longer time-dependent simulations
+would generally reduce the relative contribution of the initial stationary
+calculation.
+
+At the largest hierarchy considered, containing approximately 3.9~million
+unknowns, the correlated initial state is obtained using reduced matrix-free
+GMRES in 63\,seconds, followed by a propagation lasting 118\,seconds on the local
+machine (Intel Core i7-13650HX, four BLAS threads); a full direct solve is out of
+reach at this size. The reduction thus allows correlated initial conditions to be
+prepared efficiently while retaining the complete hierarchy required for the
+subsequent time evolution.
 
 \section{Model and hierarchy}\label{sec:model}
 
