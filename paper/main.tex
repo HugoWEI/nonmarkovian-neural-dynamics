@@ -68,11 +68,12 @@ relative to block-Jacobi preconditioning of the reduced system. It also achieves
 convergence to a residual tolerance of $10^{-12}$ in systems where conventional
 block-Jacobi preconditioning fails.
 
-Comparisons with the specialised stationary solvers of HEOM-QUICK2 show
-speed-ups of 1.4 to 2.5 in the solver phase and convergence across all tested
-physical parameter configurations without problem-specific tuning, albeit at a
-substantially higher memory cost in our current implementation. The practical
-benefits of the reduction are further demonstrated in steady-state quantum transport and correlated-quench
+Compared with the specialised stationary solvers of HEOM-QUICK2, our two-level
+solver is faster by factors of 1.4 to 2.5 in the solver phase and achieves
+convergence across all 16 tested physical parameter configurations without
+problem-specific tuning, although our current implementation requires
+substantially more memory. The practical benefits of the reduction are further
+demonstrated in steady-state quantum transport and correlated-quench
 simulations.
 \end{abstract}
 
@@ -132,6 +133,37 @@ preconditioned conjugate-gradient method applied to the normal equations,
 demonstrating reductions in memory requirements, condition numbers and iteration
 counts. More recently, the HEOM-QUICK2 package~\cite{HEOMQUICK2} has incorporated
 stationary solvers based on iterative methods and hierarchy closure techniques.
+
+We first formulate the elimination of the deepest tier as an exact
+Schur-complement reduction of the stationary HEOM and establish its validity for
+arbitrary finite-dimensional Hermitian system Hamiltonians under standard
+hierarchy truncation. We implement the reduction in both sparse direct and
+matrix-free iterative solvers and investigate its impact on computation time,
+memory requirements and numerical convergence. By comparing different solvers
+under equivalent numerical settings, we distinguish the benefits of dimensional
+reduction from those of preconditioning.
+
+For non-diagonal system Hamiltonians, we exploit the spectral and symmetry
+structures of the local operators to reduce the cost of their inversion. We
+examine how finite-precision arithmetic can break the invariance of physical
+symmetry sectors during Krylov iterations and show how preserving these
+symmetries improves numerical convergence.
+
+We then investigate whether the dimensional reduction can be extended to
+subsequent tiers of the hierarchy. Although the couplings introduced by the
+first elimination make a second exact elimination computationally expensive, we
+show that the corresponding inverse can be efficiently approximated. We
+establish sufficient conditions for the convergence of this approximation and
+use it to construct a two-level preconditioner that retains the exact stationary
+equations while improving the efficiency and robustness of their numerical
+solution.
+
+We assess the performance of these methods on a range of fermionic and bosonic
+systems and compare them with existing stationary solvers, including those
+implemented in QuTiP, HierarchicalEOM.jl and HEOM-QUICK2. Finally, we examine
+the practical benefits of the reduction in steady-state quantum transport and
+simulations of quantum dynamics starting from correlated system--bath
+equilibrium.
 
 \section{Model and hierarchy}\label{sec:model}
 
