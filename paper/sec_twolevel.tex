@@ -34,16 +34,16 @@ coupling strengths $\Gamma = 0.025$--$0.4$\,meV and depths 3 to 5, and
 $0.04$--$0.28$ for a bosonic spin chain. The following computable bound
 controls the approximation in a norm, not only asymptotically.
 
-\begin{theorem}\label{thm:neumann}
+\begin{theorem}\label{thm:neumann-old}
 For positive weights $w_{\mathbf j}$ on the tier-$(n-1)$ ADOs, let
-$\|x\|_w = \max_{\mathbf j}\|x_{\mathbf j}\|_2/w_{\mathbf j}$, let $N$ be the
+$\|x\|_w = \max_{\mathbf j}\|x_{\mathbf j}\|_2/w_{\mathbf j}$, let $G$ be the
 nonnegative matrix with entries
-$N_{\mathbf{jj}'} = \|T_{\mathbf{jj}}^{-1}T_{\mathbf{jj}'}\|_2$ for
+$G_{\mathbf{jj}'} = \|T_{\mathbf{jj}}^{-1}T_{\mathbf{jj}'}\|_2$ for
 $\mathbf j' \ne \mathbf j$ (zero otherwise), and
-$q_w = \max_{\mathbf j}(Nw)_{\mathbf j}/w_{\mathbf j}$. If $q_w < 1$, then
+$q_w = \max_{\mathbf j}(Gw)_{\mathbf j}/w_{\mathbf j}$. If $q_w < 1$, then
 \begin{enumerate}
 \item[(i)] $\rho(J) \le \|J\|_w \le q_w$, and the infimum of $q_w$ over all
-  weights is $\rho(N)$ when $N$ is irreducible;
+  weights is $\rho(G)$;
 \item[(ii)] $\|I - P_mT\|_w \le q_w^{\,m+1}$;
 \item[(iii)] $\|T^{-1} - P_m\|_w \le q_w^{\,m+1}\,\|T^{-1}\|_w$ and
   $\|T^{-1}\|_w \le \|T_d^{-1}\|_w/(1-q_w)$.
@@ -52,12 +52,12 @@ $q_w = \max_{\mathbf j}(Nw)_{\mathbf j}/w_{\mathbf j}$. If $q_w < 1$, then
 
 \begin{proof}
 The block entries of $J$ are $J_{\mathbf{jj}'} = -T_{\mathbf{jj}}^{-1}
-T_{\mathbf{jj}'}$. The operator norm induced by $\|\cdot\|_w$ is the weighted
+T_{\mathbf{jj}'}$. The operator norm induced by $\|\cdot\|_w$ is bounded by the weighted
 block row sum,
-$\|J\|_w = \max_{\mathbf j} \sum_{\mathbf j'} \|J_{\mathbf{jj}'}\|_2\,
+$\|J\|_w \le \max_{\mathbf j} \sum_{\mathbf j'} \|J_{\mathbf{jj}'}\|_2\,
 w_{\mathbf j'}/w_{\mathbf j} = q_w$, and $\rho(J)\le\|J\|_w$; the
 statement about the infimum is the Collatz--Wielandt characterisation of the
-Perron root of $N$~\cite{Varga2000}. (ii) follows from
+Perron root of $G$~\cite{Varga2000}. (ii) follows from
 $I - P_mT = J^{m+1}$ and submultiplicativity. For (iii),
 $T^{-1} - P_m = J^{m+1}T^{-1}$ and $T^{-1} = (I-J)^{-1}T_d^{-1}$ with
 $\|(I-J)^{-1}\|_w \le 1/(1-q_w)$.
@@ -74,7 +74,7 @@ fermionic HEOM,
 \begin{equation}
 \rho(J) \le \frac{(n-1)(K-n+1)\,\kappa^2}{n(n-1)\gamma_{\min}^2 - (K-n+1)\,\kappa^2},
 \qquad \kappa^2 = \max_k \|\mathcal{A}_k\|_2\|\mathcal{C}_k\|_2 ,
-\label{eq:apriori}
+\label{eq:apriori-old}
 \end{equation}
 whenever the denominator is positive, with $\gamma_{\min} = \min_k
 \operatorname{Re}\gamma_k$. This bound is sufficient only and, at low

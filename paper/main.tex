@@ -1914,6 +1914,245 @@ approximation, particularly when $J$ is nonnormal. In the following subsection,
 we derive sufficient conditions for convergence and quantitative bounds on the
 approximation error by exploiting the block structure of $J$.
 
+\subsection{Convergence bounds for the Neumann approximation}\label{sec:neumann-bounds}
+
+As established in Sec.~\ref{sec:neumann-new}, the convergence of the Neumann
+series is determined by the spectral radius of the iteration matrix $J$.
+Computing this spectral radius directly, however, may be expensive for large
+hierarchies. Furthermore, the condition $\rho(J) < 1$ does not by itself provide
+a quantitative estimate of the error at a given truncation order. We therefore
+derive convergence bounds that exploit the local block structure of $J$.
+
+\subsubsection{Weighted block norm}\label{sec:weighted-norm}
+
+Let $p = N-1$ denote the depth of the reduced hierarchy. We index the ADOs
+belonging to tier $p$ by $j$, and write a vector in this tier as
+\begin{equation}
+v = (v_1, \ldots, v_{M_p}),
+\end{equation}
+where $M_p$ denotes the number of ADOs in tier $p$, and each
+$v_j \in \mathbb{C}^{d^2}$. For a set of strictly positive weights
+\begin{equation}
+w = (w_1, \ldots, w_{M_p}),
+\end{equation}
+we define the weighted block maximum norm
+\begin{equation}
+\|v\|_w = \max_j \frac{\|v_j\|_2}{w_j} .
+\end{equation}
+The corresponding induced operator norm is defined by
+\begin{equation}
+\|J\|_w = \sup_{v \ne 0} \frac{\|J v\|_w}{\|v\|_w} .
+\end{equation}
+The weights allow us to account for differences in the relative scales of the
+couplings between ADOs.
+
+Let $G$ be the nonnegative matrix whose entries are defined by
+\begin{equation}
+G_{jj'} =
+\begin{cases}
+\|T_{jj}^{-1} T_{jj'}\|_2, & j' \ne j, \\
+0, & j' = j .
+\end{cases}
+\label{eq:G}
+\end{equation}
+Here, the matrix 2-norm is the operator norm induced by the Euclidean vector
+norm. We further define
+\begin{equation}
+q_w = \max_j \frac{(G w)_j}{w_j} .
+\end{equation}
+Unlike $J$, whose blocks have dimension $d^2 \times d^2$, the matrix $G$
+contains only one scalar entry for each pair of coupled ADOs.
+
+\begin{theorem}[Convergence of the Neumann approximation]\label{thm:neumann}
+Assume that all diagonal blocks $T_{jj}$ are invertible. For any strictly
+positive weight vector $w$,
+\begin{equation}
+\rho(J) \le \|J\|_w \le q_w .
+\end{equation}
+If $q_w < 1$, then $T$ is invertible and the Neumann approximation $P_m$
+satisfies
+\begin{equation}
+\|I - P_m T\|_w \le q_w^{m+1}
+\end{equation}
+and
+\begin{equation}
+\|T^{-1} - P_m\|_w \le q_w^{m+1} \|T^{-1}\|_w .
+\end{equation}
+Furthermore,
+\begin{equation}
+\|T^{-1}\|_w \le \frac{\|T_{\mathrm d}^{-1}\|_w}{1 - q_w} .
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+By definition of the block-Jacobi iteration matrix,
+\begin{equation}
+J_{jj'} = -T_{jj}^{-1} T_{jj'}, \qquad j' \ne j,
+\end{equation}
+and $J_{jj} = 0$. For an arbitrary vector $v$, the triangle inequality gives
+\begin{equation}
+\|(J v)_j\|_2 \le \sum_{j'} G_{jj'} \|v_{j'}\|_2 .
+\end{equation}
+Since $\|v_{j'}\|_2 \le w_{j'} \|v\|_w$, we obtain
+\begin{equation}
+\frac{\|(J v)_j\|_2}{w_j} \le \frac{(G w)_j}{w_j} \|v\|_w .
+\end{equation}
+Taking the maximum over $j$ yields $\|J v\|_w \le q_w \|v\|_w$, and hence
+$\|J\|_w \le q_w$. The induced norm is thus bounded above by the weighted block
+row sum $q_w$; it need not equal it, since the triangle inequality and the
+submultiplicative bound $\|T_{jj}^{-1}T_{jj'} v_{j'}\|_2 \le G_{jj'}\|v_{j'}\|_2$
+are generally strict, but only the upper bound is used below. Since every
+induced norm bounds the spectral radius, $\rho(J) \le \|J\|_w \le q_w$.
+
+If $q_w < 1$, the Neumann series $\sum_\ell J^\ell$ converges in the induced
+norm, $I - J$ is invertible, and $T = T_{\mathrm d}(I - J)$ is invertible. Using
+the identity $I - P_m T = J^{m+1}$ derived in Sec.~\ref{sec:neumann-new},
+together with the submultiplicativity of the induced norm, we obtain
+\begin{equation}
+\|I - P_m T\|_w \le \|J\|_w^{m+1} \le q_w^{m+1} .
+\end{equation}
+Similarly, $T^{-1} - P_m = J^{m+1} T^{-1}$ implies
+\begin{equation}
+\|T^{-1} - P_m\|_w \le q_w^{m+1} \|T^{-1}\|_w .
+\end{equation}
+Finally, from the Neumann representation of $T^{-1}$,
+\begin{equation}
+\|T^{-1}\|_w \le \sum_{\ell=0}^{\infty} \|J\|_w^\ell \|T_{\mathrm d}^{-1}\|_w
+\le \frac{\|T_{\mathrm d}^{-1}\|_w}{1 - q_w} .
+\end{equation}
+\end{proof}
+
+\paragraph{Choice of weights.} The convergence bound depends on the choice of
+$w$. With uniform weights, $q_w$ reduces to the maximum row sum of $G$. More
+generally, the Collatz--Wielandt characterisation of the spectral radius of a
+nonnegative matrix~\cite{Varga2000} gives
+\begin{equation}
+\inf_{w > 0} q_w = \rho(G).
+\end{equation}
+When $G$ is irreducible, the infimum is attained by its strictly positive
+Perron eigenvector. Thus, the best bound obtainable by minimising $q_w$ over the
+positive weights is
+\begin{equation}
+\rho(J) \le \rho(G).
+\end{equation}
+The advantage of this formulation is that the convergence certificate can be
+constructed from the local ADO blocks and their couplings, without solving the
+stationary equations: it requires one $d^2 \times d^2$ solve and product per
+pair of neighbouring ADOs.
+
+The ingredients of Theorem~\ref{thm:neumann} are classical: block norms and
+block diagonal dominance~\cite{Ostrowski1961,FeingoldVarga1962}, and
+Perron--Frobenius theory with the Collatz--Wielandt
+characterisation~\cite{Varga2000}. Our contribution is their application to the
+intra-tier couplings induced by the elimination of the deepest HEOM tier, the
+resulting parameter-dependent bounds, and their numerical validation.
+
+\subsubsection{A priori convergence condition for fermionic HEOM}\label{sec:apriori}
+
+The preceding theorem provides a general convergence certificate. We now derive
+a sufficient condition expressed directly in terms of the parameters of the
+hierarchy. Let
+\begin{equation}
+a_k = \sup_{\mathbf n} \|\mathcal A_{\mathbf n,k}\|_2,
+\qquad
+b_k = \sup_{\mathbf n} \|\mathcal C_{\mathbf n,k}\|_2,
+\end{equation}
+where the suprema are taken over admissible couplings associated with bath
+exponent $k$. We introduce the quantities
+\begin{equation}
+\kappa^2 = \max_k a_k b_k,
+\qquad
+\gamma_{\min} = \min_k \operatorname{Re}\gamma_k .
+\end{equation}
+For a fermionic hierarchy, each ADO in tier $p = N-1$ has at most $K-p$
+neighbours in the eliminated tier and $p(K-p)$ induced neighbours within its
+own tier.
+
+Combining this structure with the inverse bound established in
+Proposition~\ref{prop:invertibility}, and choosing weights that balance the
+upward and downward coupling strengths, we obtain
+\begin{equation}
+\rho(J) \le
+\frac{(N-1)(K-N+1)\,\kappa^2}{N(N-1)\gamma_{\min}^2 - (K-N+1)\,\kappa^2} .
+\label{eq:apriori}
+\end{equation}
+This bound holds whenever its denominator is strictly positive; under the same
+condition, every diagonal block $T_{jj}$ is invertible, so that the hypothesis
+of Theorem~\ref{thm:neumann} is satisfied. Uniform weights are not sufficient
+for this result in the original representation of the hierarchy, because the
+upward and downward coupling norms of different exponents can be strongly
+unbalanced. The derivation, including the treatment of vanishing coupling
+norms, sharper bounds accounting for individual decay rates and coupling
+strengths, and the corresponding bound for bosonic hierarchies, is given in
+Appendix~\ref{app:neumann}.
+
+Requiring the right-hand side to be strictly smaller than one gives the
+sufficient convergence condition
+\begin{equation}
+(K-N+1)\,\kappa^2 < (N-1)\,\gamma_{\min}^2 .
+\end{equation}
+A positive denominator alone is required for the bound to exist, but does not
+by itself certify convergence. This condition expresses a competition between
+the induced couplings and the damping of the ADOs. Stronger damping favours
+convergence, whereas an increasing number of available coupling paths may make
+the diagonal approximation less accurate.
+
+The condition is sufficient but not necessary. In particular, replacing all
+decay rates by the smallest one can lead to overly pessimistic estimates when
+the slowest bath exponents also have small coupling coefficients.
+
+\subsubsection{Comparison with numerical spectral radii}\label{sec:bounds-numerics}
+
+We evaluate the convergence bounds on 52 configurations involving fermionic and
+bosonic models, with varying temperatures, coupling strengths and hierarchy
+depths. The measured spectral radii range from
+\begin{equation}
+4\times10^{-4} \le \rho(J) \le 0.50 .
+\end{equation}
+The Neumann series therefore converges in every configuration considered.
+However, the different theoretical bounds vary considerably in their ability to
+certify convergence (Table~\ref{tab:bounds-main}).
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrr}
+\toprule
+Convergence certificate & Configurations certified & Median overestimation of $\rho(J)$ \\
+\midrule
+A priori bound & 19/52 & 32 \\
+Weighted individual-rate bound & 36/52 & 6 \\
+Logarithmic-norm bound & 50/52 & 3.8 \\
+Perron root $\rho(G)$ & 52/52 & 3.3 \\
+\bottomrule
+\end{tabular}
+\caption{Sufficient conditions for the convergence of the Neumann series at
+tier $N-1$ compared with the measured $\rho(J)$, over 52 configurations
+(Anderson impurity, resonant level, and Drude and underdamped spin--boson
+models). For the bosonic configurations, the a priori entry uses the bosonic
+analogue of Eq.~\eqref{eq:apriori} derived in Appendix~\ref{app:neumann}, and
+the remaining certificates are evaluated in the symmetric normalisation of the
+bosonic hierarchy, which leaves $\rho(J)$ unchanged.}
+\label{tab:bounds-main}
+\end{table}
+
+The a priori bound becomes increasingly pessimistic as the temperature
+decreases, since the smallest decay rate associated with the Padé decomposition
+decreases with temperature. The measured spectral radii, however, exhibit a much
+weaker dependence on temperature. The bounds accounting for individual decay
+rates and coupling strengths provide more accurate convergence certificates. In
+particular, the Perron root of $G$ certifies convergence in all 52
+configurations without requiring the spectral radius of the complete block
+operator $J$. The truncation bound $\|I - P_m T\|_w \le q_w^{m+1}$ and the
+distinction between sufficient and necessary conditions are examined further in
+Appendix~\ref{app:neumann}.
+
+These observations suggest that low-order Neumann approximations may already
+provide useful representations of the inverse of $T$. However, even when the
+approximation converges rapidly, replacing $T^{-1}$ by $P_m$ in the stationary
+equations generally introduces an error in the solution. Rather than
+introducing this additional approximation into the stationary problem itself,
+we use it to construct a preconditioner for the exact reduced equations.
+
 \section{Model and hierarchy}\label{sec:model}
 
 We consider a spinful single-level impurity,

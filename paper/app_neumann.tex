@@ -1,143 +1,222 @@
-\section{Convergence of the Neumann approximation of the next tier}
+\section{Convergence bounds for the Neumann approximation}
 \label{app:neumann}
 
-This appendix proves the a-priori bound~\eqref{eq:apriori}, gives sharper
-variants, compares them with measured spectral radii, and separates sufficient
-from necessary conditions. Throughout, norms are the operator norms induced by
-the Hilbert--Schmidt inner product on the Liouville space (the Euclidean norm
-of the vectorised ADOs). A tier-$(n-1)$ ADO is labelled by a set $\mathbf j$ of
-$p = n-1$ occupied exponents, $g_{\mathbf j} = \sum_{k\in\mathbf j}
-\operatorname{Re}\gamma_k$, $\mathcal{A}_k$ is the upward block from
-$\mathbf j$ to $\mathbf j + k$ and $\mathcal{C}_k$ the downward block, and
-$a_k = \sup\|\mathcal{A}_k\|$, $b_k = \sup\|\mathcal{C}_k\|$ (suprema over the
-ADOs, which absorbs the fermionic sign factors).
+This appendix proves the a priori bound~\eqref{eq:apriori}, gives sharper
+variants and the bosonic analogue, compares them with measured spectral radii,
+and separates sufficient from necessary conditions. Throughout, norms are the
+operator norms induced by the Hilbert--Schmidt inner product on Liouville space,
+that is, the Euclidean norm of the vectorised ADOs, and $G$ denotes the
+nonnegative comparison matrix of Eq.~\eqref{eq:G}.
+
+For a fermionic hierarchy, a tier-$p$ ADO, $p = N-1$, is labelled by the set
+$\mathbf n$ of its $p$ occupied exponents, and we write $k \in \mathbf n$ when
+$n_k = 1$. In the notation of Eq.~\eqref{eq:heom-general},
+$\mathcal A_{\mathbf n,k}$ couples ADO $\mathbf n$ to $\mathbf n + \mathbf e_k$
+and $\mathcal C_{\mathbf m,k}$ couples $\mathbf m$ to $\mathbf m - \mathbf e_k$;
+the constants $a_k = \sup\|\mathcal A_{\mathbf n,k}\|_2$ and
+$b_k = \sup\|\mathcal C_{\mathbf n,k}\|_2$ of Sec.~\ref{sec:apriori} absorb the
+fermionic sign factors.
 
 \paragraph{Blocks of $T$.}
-From Eq.~\eqref{eq:twolevel-split}, the diagonal block of ADO $\mathbf j$ is
+From Eq.~\eqref{eq:T-blocks}, the diagonal block of ADO $\mathbf n$ is
 \begin{equation}
-T_{\mathbf{jj}} = -\big(i\Lc_S + g_{\mathbf j}\big)
-- \sum_{k\notin\mathbf j}\mathcal{A}_k D_{\mathbf j+k}^{-1}\mathcal{C}_k ,
+T_{\mathbf n\mathbf n} = D_{\mathbf n}
+- \sum_{k\notin\mathbf n}\mathcal A_{\mathbf n,k}\, D_{\mathbf n+\mathbf e_k}^{-1}\,
+\mathcal C_{\mathbf n+\mathbf e_k,k} ,
 \end{equation}
-the second term being the self-energy from the eliminated tier, and the only
-off-diagonal blocks are
-$T_{\mathbf{jj}'} = -\mathcal{A}_k D_{\mathbf j+k}^{-1}\mathcal{C}_{k'}$ for
-$\mathbf j' = \mathbf j + k - k'$, $k\notin\mathbf j$, $k'\in\mathbf j$: each
-row has $p(K-p)$ of them. By the Lemma of Sec.~\ref{sec:method},
-$\|D_{\mathbf j+k}^{-1}\| \le 1/(g_{\mathbf j} + \operatorname{Re}\gamma_k)$.
-
-\paragraph{Bound A (individual rates).}
-Since $i\Lc_S$ is anti-Hermitian,
-$\|(i\Lc_S + g_{\mathbf j})x\| \ge g_{\mathbf j}\|x\|$, and the reverse
-triangle inequality gives $\|T_{\mathbf{jj}}^{-1}\| \le 1/(g_{\mathbf j} -
-\sigma_{\mathbf j})$ with $\sigma_{\mathbf j} = \sum_{k\notin\mathbf j}
-a_kb_k/(g_{\mathbf j}+\operatorname{Re}\gamma_k)$, whenever this is positive.
-With $\|T_{\mathbf{jj}'}\| \le a_kb_{k'}/(g_{\mathbf j}+\operatorname{Re}\gamma_k)$
-and uniform weights in Theorem~\ref{thm:neumann},
+the second term being the self-energy contributed by the eliminated tier. The
+only off-diagonal blocks are
 \begin{equation}
-\rho(J) \le \max_{\mathbf j}\;
-\frac{1}{g_{\mathbf j}-\sigma_{\mathbf j}}
-\sum_{k\notin\mathbf j}\sum_{k'\in\mathbf j}
-\frac{a_kb_{k'}}{g_{\mathbf j}+\operatorname{Re}\gamma_k} .
+T_{\mathbf n\mathbf n'} = -\mathcal A_{\mathbf n,k}\,
+D_{\mathbf n+\mathbf e_k}^{-1}\,\mathcal C_{\mathbf n+\mathbf e_k,k'},
+\qquad \mathbf n' = \mathbf n + \mathbf e_k - \mathbf e_{k'},\quad
+k\notin\mathbf n,\ k'\in\mathbf n .
+\end{equation}
+Distinct pairs $(k,k')$ give distinct $\mathbf n'$, so each block row has
+$p(K-p)$ off-diagonal blocks. By Proposition~\ref{prop:invertibility},
+$\|D_{\mathbf n+\mathbf e_k}^{-1}\|_2 \le 1/(\operatorname{Re}g_{\mathbf n} +
+\operatorname{Re}\gamma_k)$.
+
+\paragraph{Invertibility of the diagonal blocks.}
+Since $-iL_S - i\operatorname{Im}g_{\mathbf n}$ is anti-Hermitian,
+$\operatorname{Re}\langle x, -D_{\mathbf n}x\rangle =
+\operatorname{Re}g_{\mathbf n}\|x\|_2^2$, and hence
+$\|D_{\mathbf n}x\|_2 \ge \operatorname{Re}g_{\mathbf n}\|x\|_2$. The reverse
+triangle inequality then gives
+\begin{equation}
+\|T_{\mathbf n\mathbf n}x\|_2 \ge
+\big(\operatorname{Re}g_{\mathbf n} - \sigma_{\mathbf n}\big)\|x\|_2,
+\qquad
+\sigma_{\mathbf n} = \sum_{k\notin\mathbf n}
+\frac{a_kb_k}{\operatorname{Re}g_{\mathbf n}+\operatorname{Re}\gamma_k} .
+\label{eq:margin}
+\end{equation}
+Whenever the margin $\operatorname{Re}g_{\mathbf n} - \sigma_{\mathbf n}$ is
+positive, $T_{\mathbf n\mathbf n}$ is therefore injective, hence invertible, with
+$\|T_{\mathbf n\mathbf n}^{-1}\|_2 \le 1/(\operatorname{Re}g_{\mathbf n} -
+\sigma_{\mathbf n})$. The self-energy involves only products $a_kb_k$ of the
+same exponent and is unaffected by the rescaling used below.
+
+\paragraph{Bound A (individual rates, uniform weights).}
+With $\|T_{\mathbf n\mathbf n'}\|_2 \le a_kb_{k'}/(\operatorname{Re}g_{\mathbf n}
++ \operatorname{Re}\gamma_k)$, uniform weights in Theorem~\ref{thm:neumann} give
+\begin{equation}
+\rho(J) \le \max_{\mathbf n}\;
+\frac{1}{\operatorname{Re}g_{\mathbf n}-\sigma_{\mathbf n}}
+\sum_{k\notin\mathbf n}\sum_{k'\in\mathbf n}
+\frac{a_kb_{k'}}{\operatorname{Re}g_{\mathbf n}+\operatorname{Re}\gamma_k} ,
 \label{eq:boundA}
 \end{equation}
-Rescaling each ADO by $\prod_{k\in\mathbf j}s_k$ is a similarity that leaves
-$\rho(J)$ unchanged and replaces $a_kb_{k'}$ by $a_kb_{k'}s_{k'}/s_k$; choosing
-$s_k$ so that the rescaled $a_k$ and $b_k$ are equal replaces every product by
-$\kappa^2 = \max_k a_kb_k$, which never exceeds $\max a\cdot\max b$. Bounding
-$g_{\mathbf j} \ge (n-1)\gamma_{\min}$ and
-$g_{\mathbf j}+\operatorname{Re}\gamma_k \ge n\gamma_{\min}$ then gives
-Eq.~\eqref{eq:apriori}: it is below 1 exactly when
-$(K-n+1)\kappa^2 < (n-1)\gamma_{\min}^2$, and a positive denominator alone is
-necessary for the bound to exist but not sufficient to certify convergence.
-Bound~\eqref{eq:boundA} is sharper because fast exponents (the Lorentzian
-poles, $\operatorname{Re}\gamma_k = W$) enter through
-$1/(g_{\mathbf j} + W)$ instead of $1/(n\gamma_{\min})$.
+whenever all margins are positive. The off-diagonal terms contain the mixed
+products $a_kb_{k'}$ with $k \ne k'$, which depend on how the ADOs are
+normalised and can be much larger than $\kappa^2 = \max_k a_kb_k$ when the
+upward and downward couplings of different exponents are unbalanced. With
+uniform weights, the a priori bound~\eqref{eq:apriori} therefore does not follow
+in the original representation.
 
-\paragraph{Bound B (weights) and bound C (log-norm margin).}
-Non-uniform weights in Theorem~\ref{thm:neumann} turn~\eqref{eq:boundA} into a
-weighted row sum whose infimum over the weights is the Perron root of the
-corresponding nonnegative matrix~\cite{Varga2000}; uniform weights are already
-optimal when all rates and couplings are equal. Most of the slack of
-Bounds~A and~B is in the diagonal margin $g_{\mathbf j}-\sigma_{\mathbf j}$:
-the self-energy is almost entirely anti-Hermitian, so it shifts frequencies but
-adds or removes almost no damping. Replacing the margin by the numerical-range
-margin $\delta_{\mathbf j} = \lambda_{\min}\big(\tfrac12(-T_{\mathbf{jj}} -
-T_{\mathbf{jj}}^\dagger)\big)$, for which $\|T_{\mathbf{jj}}^{-1}\| \le
-1/\delta_{\mathbf j}$ whenever $\delta_{\mathbf j} > 0$ and
-$\delta_{\mathbf j} \ge g_{\mathbf j} - \sigma_{\mathbf j}$ always, gives
-Bound~C. It needs one Hermitian $d^2\times d^2$ eigenvalue problem per ADO and
-is therefore a-posteriori, but local and cheap. The sharpest local certificate
-is the Perron root $\rho(N)$ of Theorem~\ref{thm:neumann} itself. For bosonic
-hierarchies the same argument applies in the symmetric ($\sqrt{m_k}$-scaled)
-form, with factors $m_k+1$ in the self-energy and
-$\sqrt{(m_k+1)m_{k'}}$ in the off-diagonal blocks.
+\paragraph{Balancing weights and the a priori bound.}
+Choose positive factors $s_k$ and the weights
+$w_{\mathbf n} = \prod_{k\in\mathbf n}s_k$. For
+$\mathbf n' = \mathbf n + \mathbf e_k - \mathbf e_{k'}$,
+$w_{\mathbf n'}/w_{\mathbf n} = s_k/s_{k'}$, so that the weighted row sum of
+Theorem~\ref{thm:neumann} satisfies
+\begin{equation}
+q_w \le \max_{\mathbf n}\;
+\frac{1}{\operatorname{Re}g_{\mathbf n}-\sigma_{\mathbf n}}
+\sum_{k\notin\mathbf n}\sum_{k'\in\mathbf n}
+\frac{(a_ks_k)\,(b_{k'}/s_{k'})}{\operatorname{Re}g_{\mathbf n}+\operatorname{Re}\gamma_k} .
+\end{equation}
+Equivalently, the weights implement the diagonal similarity that rescales each
+ADO by $w_{\mathbf n}$, which leaves $\rho(J)$ unchanged. To allow vanishing
+coupling norms ($a_k = 0$ or $b_k = 0$), fix $\varepsilon > 0$ and set
+\begin{equation}
+s_k = \sqrt{\frac{b_k+\varepsilon}{a_k+\varepsilon}},
+\qquad
+\kappa_\varepsilon^2 = \max_k\,(a_k+\varepsilon)(b_k+\varepsilon) .
+\end{equation}
+Then $a_ks_k \le \sqrt{(a_k+\varepsilon)(b_k+\varepsilon)} \le \kappa_\varepsilon$
+and $b_{k'}/s_{k'} \le \kappa_\varepsilon$, so every mixed product is replaced by
+at most $\kappa_\varepsilon^2$. Bounding
+$\operatorname{Re}g_{\mathbf n} \ge (N-1)\gamma_{\min}$,
+$\operatorname{Re}g_{\mathbf n}+\operatorname{Re}\gamma_k \ge N\gamma_{\min}$ and
+$\sigma_{\mathbf n} \le (K-N+1)\kappa^2/(N\gamma_{\min})$ gives
+\begin{equation}
+\operatorname{Re}g_{\mathbf n}-\sigma_{\mathbf n} \ge
+\frac{\Delta}{N\gamma_{\min}},
+\qquad
+\Delta = N(N-1)\gamma_{\min}^2 - (K-N+1)\kappa^2 .
+\end{equation}
+If $\Delta > 0$, every margin is positive, so every diagonal block
+$T_{\mathbf n\mathbf n}$ is invertible by Eq.~\eqref{eq:margin}, and
+\begin{equation}
+\rho(J) \le q_w \le \frac{(N-1)(K-N+1)\,\kappa_\varepsilon^2}{\Delta} .
+\end{equation}
+Since $\rho(J)$ does not depend on $\varepsilon$ and
+$\kappa_\varepsilon^2 \to \kappa^2$ as $\varepsilon \to 0$, this yields
+Eq.~\eqref{eq:apriori}. When all coupling norms are positive, $\varepsilon = 0$
+may be taken directly, with $s_k = \sqrt{b_k/a_k}$. The right-hand side is below
+one if and only if $(K-N+1)\kappa^2 < (N-1)\gamma_{\min}^2$; a positive
+denominator alone is necessary for the bound to exist but not sufficient to
+certify convergence.
+
+\paragraph{Bound B (weights) and Bound C (log-norm margin).}
+Optimising the weights in~\eqref{eq:boundA} turns it into a weighted row sum
+whose infimum over positive weights is the Perron root of the corresponding
+nonnegative matrix of individual-rate estimates (Bound B), by the
+Collatz--Wielandt characterisation~\cite{Varga2000}; uniform weights are already
+optimal when all rates and couplings are equal. Most of the slack of Bounds~A
+and~B lies in the diagonal margin $\operatorname{Re}g_{\mathbf n}-\sigma_{\mathbf
+n}$: the self-energy is almost entirely anti-Hermitian, so it shifts frequencies
+but adds or removes almost no damping. Replacing the margin by the
+numerical-range margin
+\begin{equation}
+\delta_{\mathbf n} = \lambda_{\min}\!\Big(\tfrac12\big(-T_{\mathbf n\mathbf n}
+- T_{\mathbf n\mathbf n}^\dagger\big)\Big),
+\end{equation}
+for which $\|T_{\mathbf n\mathbf n}^{-1}\|_2 \le 1/\delta_{\mathbf n}$ whenever
+$\delta_{\mathbf n} > 0$ and $\delta_{\mathbf n} \ge \operatorname{Re}g_{\mathbf n}
+- \sigma_{\mathbf n}$ always, gives Bound~C (the logarithmic-norm bound). It
+needs one Hermitian $d^2\times d^2$ eigenvalue problem per ADO and is therefore
+a posteriori, but local and inexpensive. The sharpest local certificate is the
+Perron root $\rho(G)$ of Theorem~\ref{thm:neumann} itself.
+
+\paragraph{Bosonic hierarchies.}
+For bosonic hierarchies we use the symmetric ($\sqrt{n}$-scaled)
+normalisation, in which the upward and downward couplings of exponent $k$ carry
+the factors $\sqrt{n_k+1}$ and $\sqrt{n_k}$; it is related to the unscaled
+hierarchy by a diagonal rescaling of the ADOs and therefore has the same
+$\rho(J)$. The same
+argument then applies, with a factor $n_k+1$ in the self-energy and
+$\sqrt{(n_k+1)\,n_{k'}}$ in the off-diagonal blocks. Counting the induced
+neighbours of a tier-$p$ ADO with these factors gives
+\begin{equation}
+\rho(J) \le
+\frac{\kappa^2\sqrt{K(K+p)\min(K,p)\,p}}{Np\,\gamma_{\min}^2-(K+p)\,\kappa^2},
+\qquad p = N-1,
+\label{eq:apriori-boson}
+\end{equation}
+whenever the denominator is positive, which again also guarantees the
+invertibility of the diagonal blocks. Bounds~B and~C and $\rho(G)$ are evaluated
+for bosonic hierarchies in the same symmetric normalisation.
 
 \paragraph{Comparison with measured spectral radii.}
-We evaluated the bounds and the exact $\rho(J)$ on 52 cases with generators
-built by QuTiP (the Anderson impurity of Sec.~\ref{sec:model}, a resonant level,
-and Drude and underdamped spin--boson models, over temperature, coupling and
-depth; 1032 automated inequality checks, none violated). The measured $\rho(J)$
-ranges from $4\times10^{-4}$ to 0.50, so the Neumann series converges in every
-case. Table~\ref{tab:bounds} summarises how often each bound certifies this.
+The bounds and the exact $\rho(J)$ were evaluated on the 52 configurations of
+Table~\ref{tab:bounds-main}, with generators built by QuTiP: the Anderson
+impurity model of Sec.~\ref{sec:anderson} with one lead, a resonant level
+($\varepsilon = \mu = 0$, same lead), and spin--boson models ($\Delta = 1$,
+coupling through $\sigma_z$) with a Drude bath (cutoff 0.5, two Padé terms) or
+an underdamped mode ($\omega_0 = 1$, damping 0.1, one Padé term), over
+temperature, coupling strength and depth. For the fermionic configurations, the
+a priori entry of Table~\ref{tab:bounds-main} is Eq.~\eqref{eq:apriori}; for
+the spin--boson configurations, it is Eq.~\eqref{eq:apriori-boson}. A script
+checked 1032 inequalities (every upper bound at least $\rho(J)$, every lower
+bound at most $\rho(J)$) and found no violation.
 
-\begin{table}[h]
-\centering\small
-\begin{tabular}{lcc}
-\toprule
-bound & cases with bound $< 1$ & median overestimate of $\rho(J)$\\
-\midrule
-a priori, Eq.~\eqref{eq:apriori} & 19 of 52 & 32\\
-Bound B (weighted, individual rates) & 36 of 52 & 6\\
-Bound C (log-norm margin) & 50 of 52 & 3.8\\
-Perron root $\rho(N)$ & 52 of 52 & 3.3\\
-\bottomrule
-\end{tabular}
-\caption{Sufficient conditions for the convergence of the Neumann series at
-level $n-1$ compared with the measured $\rho(J)$, 52 cases.}
-\label{tab:bounds}
-\end{table}
-
-The a-priori bounds deteriorate like $1/\gamma_{\min}^2 \propto 1/T^2$ as the
+The a priori bounds deteriorate like $1/\gamma_{\min}^2 \propto 1/T^2$ as the
 temperature falls, because the slowest Padé exponent sets $\gamma_{\min}$; the
-measured $\rho(J)$ barely moves (for the resonant level it stays between
-0.0038 and 0.0049 from $T/\Gamma = 3$ down to 0.1), because the slow exponents
-also carry coefficients proportional to $T$, which only the individual-rate
-bounds can see. The largest measured value, $\rho = 0.50$, occurs one level
+measured $\rho(J)$ barely moves (for the resonant level it stays between 0.0038
+and 0.0049 from $T/\Gamma = 3$ down to 0.1), because the slow exponents also
+carry coefficients proportional to $T$, which only the individual-rate bounds
+can resolve. The largest measured value, $\rho(J) = 0.50$, occurs one level
 deeper, for an underdamped mode, where the Perron root (0.52) is nearly tight.
-The truncation bound (ii) of Theorem~\ref{thm:neumann} was checked directly: the
-estimate of $\|I - P_mT\|_w$ never exceeded $q_w^{m+1}$ for $m = 0$--4, and is
-nearly tight when $q_w \approx \rho(J)$ (spin--boson: $q_w = 0.168$,
-$\rho(J) = 0.152$), looser when $q_w \gg \rho(J)$ (Anderson, $N_k = 3$,
-$n = 3$: $q_w = 0.361$, $\rho(J) = 0.099$).
 
-\paragraph{Sufficient versus necessary.}
+The truncation bound of Theorem~\ref{thm:neumann} was checked directly: the
+estimate of $\|I - P_mT\|_w$ never exceeded $q_w^{m+1}$ for $m = 0$--4. It is
+nearly tight when $q_w \approx \rho(J)$ (spin--boson: $q_w = 0.168$,
+$\rho(J) = 0.152$) and looser when $q_w \gg \rho(J)$ (Anderson,
+$N_{\mathrm P} = 3$, $N = 3$: $q_w = 0.361$, $\rho(J) = 0.099$).
+
+\paragraph{Sufficient versus necessary conditions.}
 The Neumann series converges for every right-hand side if and only if
 $\rho(J) < 1$, which is classical~\cite{Varga2000}; every bound above is
 sufficient only. None of their validity conditions (a positive denominator,
-$\delta_{\mathbf j} > 0$) is necessary: for example, the Anderson model at
-$T/\Gamma = 0.3$ with $N_k = 3$, $n = 3$ has $\rho(J) = 0.099$ although the
-a-priori bound and Bounds A and B all fail. A rigorous necessary condition is
-available a posteriori: since $|\operatorname{tr}J^m| \le N_v\rho(J)^m$ for
-the $N_v\times N_v$ matrix $J$, $\rho(J) \ge |\operatorname{tr}J^m/N_v|^{1/m}$,
-and $\operatorname{tr}J = 0$; for $m = 2$ the trace runs only over closed
-two-step paths through a shared tier-$n$ ADO and is cheap. Over all cases the
-larger of the $m = 2$ and $m = 4$ bounds lies between $0.18\rho$ and
-$0.66\rho$. We found no a-priori necessary condition. The Theorem concerns the
-Neumann approximation of $T^{-1}$ only: it does not bound the iteration count of
-preconditioned GMRES on the whole reduced system, and replacing the
-tier-$(n-1)$ block of block Jacobi by $P_m$ or by $T^{-1}$ itself barely changes
-that count (the tier-0 block, not tier $n-1$, limits block Jacobi;
-Sec.~\ref{sec:twolevel}). What it controls is the approximate second
-elimination and hence the contraction of the two-level residual correction
+$\delta_{\mathbf n} > 0$) is necessary: for example, the Anderson model at
+$T/\Gamma = 0.3$ with $N_{\mathrm P} = 3$, $N = 3$ has $\rho(J) = 0.099$ although
+the a priori bound and Bounds A and B all fail. A rigorous necessary condition is
+available a posteriori: since $|\operatorname{tr}J^m| \le N_v\rho(J)^m$ for the
+$N_v\times N_v$ matrix $J$, $\rho(J) \ge |\operatorname{tr}J^m/N_v|^{1/m}$, and
+$\operatorname{tr}J = 0$; for $m = 2$ the trace runs only over closed two-step
+paths through a shared tier-$N$ ADO and is inexpensive. Over all configurations,
+the larger of the $m = 2$ and $m = 4$ lower bounds lies between $0.18\rho(J)$ and
+$0.66\rho(J)$. We found no a priori necessary condition.
+
+Theorem~\ref{thm:neumann} concerns the Neumann approximation of $T^{-1}$ only.
+It does not bound the iteration count of preconditioned GMRES on the whole
+reduced system, and replacing the tier-$(N-1)$ block of block Jacobi by $P_m$ or
+by $T^{-1}$ itself barely changes that count (the tier-0 block, not tier $N-1$,
+limits block Jacobi). What it controls is the approximate second elimination and
+hence the contraction of the two-level residual correction
 (Appendix~\ref{app:twolevel}).
 
 \paragraph{What is established and what is new.}
 Convergence of the Neumann series if and only if $\rho < 1$, block norms and
-block diagonal dominance~\cite{Ostrowski1961,FeingoldVarga1962}, the
-Collatz--Wielandt and log-norm inequalities, and the Schur-complement
-structure of truncated hierarchies with Gershgorin-type resolvent
-bounds~\cite{Vadimov2026} are established. The application of these tools to
-the second-order intra-tier couplings created by the elimination, Bounds A--C
-and the comparison with measured spectral radii are ours; we found no
-quantitative convergence condition for tier-wise iterations in the HEOM
-stationary solvers of Refs.~\cite{Zhang2017,KasparThoss2021}.
+block diagonal dominance~\cite{Ostrowski1961,FeingoldVarga1962}, Perron--Frobenius
+theory and the Collatz--Wielandt characterisation~\cite{Varga2000}, the
+logarithmic-norm inequality, and the Schur-complement structure of truncated
+hierarchies with Gershgorin-type resolvent bounds~\cite{Vadimov2026} are
+established. The application of these tools to the intra-tier couplings created
+by the elimination, the a priori bounds~\eqref{eq:apriori}
+and~\eqref{eq:apriori-boson}, Bounds A--C and the comparison with measured
+spectral radii are ours; we found no quantitative convergence condition for
+tier-wise iterations in the HEOM stationary solvers of
+Refs.~\cite{Zhang2017,KasparThoss2021}.
