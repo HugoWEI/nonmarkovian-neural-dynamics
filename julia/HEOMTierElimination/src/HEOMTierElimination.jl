@@ -285,15 +285,21 @@ end
 Base.:*(P::TwoLevelPreconditioner, r::AbstractVector) = mul!(similar(r, ComplexF64), P, r)
 
 """
-    TwoLevelPreconditioner(AE, B, C, Dexp, levels_kept, blk; info = nothing)
+    TwoLevelPreconditioner(AE, B, C, Dexp, levels_kept, blk; coarse = :auto, info = nothing)
 
 `AE = A + E` (kept block with the trace functional), `B`, `C` the couplings to the deepest
 tier, `Dexp` the explicit deepest-tier inverse, `levels_kept` the hierarchy level of every kept
 ADO (in the order of the reduced vector).  Requires at least two kept tiers.
+
+`coarse` selects the factorisation of M_0: `:sparse` (UMFPACK), `:dense` (LAPACK), or `:auto`:
+dense when M_0 has at least 10 % nonzeros and at most 15 000 rows (about 3.6 GB), sparse
+otherwise.  Measured: the double-dot coarse operators are 26-50 % dense, where UMFPACK took
+19 s against about 3 s for a dense LU (n = 4352); the Anderson ones are about 1 % dense, where
+the sparse LU is 35-45 times faster than a dense one.
 """
 function TwoLevelPreconditioner(AE::SparseMatrixCSC, B::SparseMatrixCSC, C::SparseMatrixCSC,
                                 Dexp::SparseMatrixCSC, levels_kept::AbstractVector{<:Integer}, blk::Int;
-                                info = nothing)
+                                coarse::Symbol = :auto, info = nothing)
     top = maximum(levels_kept)
     top >= 1 || error("the two-level preconditioner needs at least two kept tiers (depth >= 2)")
     iz = _expand(findall(<(top), levels_kept), blk)
@@ -304,11 +310,17 @@ function TwoLevelPreconditioner(AE::SparseMatrixCSC, B::SparseMatrixCSC, C::Spar
     Tdinv, _ = _block_inverse_sector(Td, blk)
     M0 = Szz - Szu * (Tdinv * Suz)
     t1 = time()
-    F = lu(M0)
+    nc = size(M0, 1)
+    if coarse === :auto
+        coarse = (nnz(M0) >= 0.1 * nc^2 && nc <= 15_000) ? :dense : :sparse
+    end
+    coarse in (:sparse, :dense) || throw(ArgumentError("coarse must be :auto, :sparse or :dense"))
+    F = coarse === :dense ? lu(Matrix(M0)) : lu(M0)
     t2 = time()
     if info !== nothing
         info[:coarse_size] = size(M0, 1); info[:coarse_nnz] = nnz(M0)
         info[:coarse_build_s] = t1 - t0; info[:coarse_factor_s] = t2 - t1
+        info[:coarse_kind] = coarse
     end
     return TwoLevelPreconditioner(iz, iu, Tdinv, sparse(Szu), sparse(Suz), F, size(AE, 1))
 end

@@ -116,6 +116,7 @@ function run_case(case, method, reps)
         "inverse_setup_s" => get(info, :deepest_inverse_setup_s, nothing),
         "precond_setup_s" => get(info, :precond_setup_s, nothing), "coarse_size" => get(info, :coarse_size, nothing),
         "coarse_factor_s" => get(info, :coarse_factor_s, nothing),
+        "coarse_kind" => string(get(info, :coarse_kind, "")), "coarse_nnz" => get(info, :coarse_nnz, nothing),
         "peak_increase_MiB" => (peak - base) / 2^20, "allocated_MiB_first_run" => alloc / 2^20,
         "res_inf" => maximum(abs, L * yv),
         "trace_err" => abs(tr(rho) - 1),

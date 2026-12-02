@@ -113,6 +113,10 @@ using HEOMTierElimination
         Sapprox = copy(S); Sapprox[iu, iu] = Td          # P = exact inverse of S with T -> T_d
         v = randn(ComplexF64, size(S, 1))
         @test norm(P * v - Sapprox \ v) / norm(Sapprox \ v) < 1e-10
+        for ck in (:sparse, :dense)                      # both coarse factorisations agree
+            Pk = TwoLevelPreconditioner(A + E, B, C, Dexp, levels, blk; coarse = ck)
+            @test norm(Pk * v - Sapprox \ v) / norm(Sapprox \ v) < 1e-10
+        end
         # (b) solutions agree with the direct solve; far fewer iterations than unpreconditioned
         ref = steadystate_eliminated(M; method = :direct)
         i0 = Dict{Symbol, Any}(); i2 = Dict{Symbol, Any}()
