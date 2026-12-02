@@ -1062,9 +1062,11 @@ machine has a two-core Intel Xeon processor at 2.1\,GHz and 7\,GB of RAM, with
 Python 3.13.18, NumPy 2.5.3, SciPy 1.18.1 and QuTiP 5.3.1. The environment and
 measurement procedure of each benchmark are specified alongside the
 corresponding results. Reported times are medians over repeated runs, with
-the range given in parentheses where it is shown. All Julia timings exclude
-compilation, because each process performs one warm-up solve with the same
-method on a small model before the timed runs.
+the range given in parentheses where it is shown. In all Julia timings, each
+process performs one warm-up solve with the same method on a small model before
+the timed runs, so that compilation triggered by that solve is excluded;
+compilation of code paths that only larger models reach can still fall into the
+first timed repeat.
 
 \paragraph{Assessment of numerical accuracy.} Since the elimination is
 mathematically exact, any discrepancy between the solutions of the full and
@@ -1236,10 +1238,14 @@ Full dimension & full GMRES & reduced GMRES & Iterations (full $\to$ reduced) & 
 \caption{Comparison of full and reduced GMRES with identical solver settings
 (Krylov.jl, $\mathrm{rtol} = 10^{-12}$, $\mathrm{atol} = 10^{-14}$; restart
 every 100 iterations for the largest system), on one thread of the local
-machine, median and range of three to five runs, each solve in its own
-process. Julia compilation is excluded, since each process first performs one
-warm-up solve with the same method on a small model. The maximum of the
-reduced runs is the first timed repeat in each process. Peak memory: absolute
+machine, median and range of three to five runs. Each combination of size and
+method runs in its own process, which first performs one warm-up solve with the
+same method on a small model ($N_{\mathrm P} = 3$, $N = 3$) and then the timed
+repeats in sequence. The maximum of the reduced runs is always the first timed
+repeat, which is slower than the median by an almost constant 0.9--3.6\,s
+(1.5--1.9\,s in most cases). We attribute this to compilation of code paths
+that the small warm-up model does not exercise, but we have not verified this;
+the medians exclude it. Peak memory: absolute
 peak resident set of the process, including the generator and the
 HierarchicalEOM.jl data structures. Accuracy: $r_{\mathrm{abs}}$ between
 $1.4\times10^{-13}$ and $2.8\times10^{-13}$, $r_{\mathrm{rel}}$ between
@@ -2522,8 +2528,8 @@ converges in seven and fifteen iterations for the two coupling strengths
 considered, while conventional block Jacobi fails in both cases, with final
 residuals between 0.05 and 0.23.
 
-For all converged calculations, the residual of the reconstructed full
-hierarchy satisfies
+For all converged two-level and residual-correction calculations, the residual
+of the reconstructed full hierarchy satisfies
 \begin{equation}
 \|L y\|_\infty \le 1.5\times10^{-13} .
 \end{equation}
@@ -2591,7 +2597,7 @@ correction provides a simpler alternative that does not require the
 construction of a Krylov basis. The residual-correction form also provides an
 inexpensive a posteriori error estimate for the approximate second elimination:
 the size of the first correction step matched the actual relative error to
-within 5\% in all 20 configurations tested (Appendix~\ref{app:twolevel}).
+within 5.2\% in all 20 configurations tested (Appendix~\ref{app:twolevel}).
 The equivalence of the two formulations was also checked numerically. An
 independent dense implementation of $\mathcal P_m$ agrees with the two-level
 preconditioner to $8\times10^{-16}$--$2.6\times10^{-14}$ on random vectors for
@@ -2805,21 +2811,22 @@ faster than the fastest HEOM-QUICK2 run by factors of 1.6 to 2.6. These timings 
 its own default stopping criterion. We did not evaluate a common residual or
 error measure for the two codes, so the speed-up is not a comparison at equal
 accuracy; the agreement of $\langle n_\uparrow\rangle$ to within
-$6\times10^{-12}$ shows only that both solutions are accurate at the level
-relevant here. Our solver requires six GMRES iterations in
+$6\times10^{-12}$ establishes agreement for that observable, not the accuracy of
+the full hierarchy. Our solver requires six GMRES iterations in
 each configuration. HEOM-QUICK2 requires between 150 and 250 matrix--vector
 products or self-consistent sweeps, depending on the algorithm. These counts are
 not directly comparable, since the individual iterations involve different
 operations.
 
-End to end, our calculation is faster by factors of 1.4 and 1.2 for Padé orders
-five and seven [Fig.~\ref{fig:hq2}(b)]. At Padé order nine, however, HEOM-QUICK2 is faster,
+Our median end-to-end time is shorter by factors of 1.4 and 1.2 for Padé
+orders five and seven, although at order seven the slowest of our runs (3.87\,s)
+is slower than every Jacobi run of HEOM-QUICK2 (3.57--3.62\,s) [Fig.~\ref{fig:hq2}(b)]. At Padé order nine, however, HEOM-QUICK2 is faster,
 despite the shorter solver phase of our implementation. Approximately two thirds
 of our total computation time is then spent assembling the hierarchy generator,
 an operation avoided entirely by HEOM-QUICK2.
 
 The difference in memory consumption is even more pronounced, with the peak
-memory of HEOM-QUICK2 being lower by factors of 19 to 62 in these benchmarks.
+memory of HEOM-QUICK2 being lower by factors of approximately 19 to 63 in these benchmarks.
 This difference arises from the explicitly stored hierarchy generator and the
 uncompressed representation of the ADOs in our implementation, but also from
 the LU factors of the coarse operator and the Python runtime. Although the
