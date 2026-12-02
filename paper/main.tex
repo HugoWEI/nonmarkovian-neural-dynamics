@@ -1737,11 +1737,182 @@ hierarchy whenever the application of its generator involves transformations
 that may introduce numerical components outside the physical sector.
 
 \section{Two-level preconditioning}\label{sec:twolevel-new}
-% TODO(author): section and subsection titles are placeholders; text to follow
 
-\subsection{Induced intra-tier couplings}\label{sec:induced}
+\subsection{Structure of the reduced hierarchy}\label{sec:induced}
 
 \input{fig_induced_couplings}
+
+Following the exact elimination of tier $N$, it is natural to consider whether
+the same procedure can be applied recursively to the remaining hierarchy. For
+$N \ge 2$, we partition the reduced vector as
+\begin{equation}
+x = \begin{pmatrix} z \\ v \end{pmatrix},
+\end{equation}
+where $z$ collects the ADOs belonging to tiers $0, \ldots, N-2$, and $v$
+collects those belonging to tier $N-1$. The reduced stationary equations then
+take the form
+\begin{equation}
+\begin{pmatrix} S_{zz} & S_{zv} \\ S_{vz} & T \end{pmatrix}
+\begin{pmatrix} z \\ v \end{pmatrix}
+= \begin{pmatrix} e_z \\ 0 \end{pmatrix},
+\label{eq:two-block}
+\end{equation}
+where $e_z$ is the unit vector associated with the trace constraint.
+
+Since the eliminated tier couples only to tier $N-1$, the Schur-complement
+correction affects only the block $T$, which is given by
+\begin{equation}
+T = A_{vv} - B_v D^{-1} C_v .
+\end{equation}
+Here, $A_{vv}$ is the original diagonal block associated with tier $N-1$, while
+$B_v$ and $C_v$ are the coupling matrices between tiers $N-1$ and $N$. The
+essential difference between $D$ and $T$ is that the latter is no longer block
+diagonal with respect to the individual ADOs.
+
+To understand the structure of these additional couplings, let
+$T_{\mathbf n,\mathbf n'}$ denote the local block of $T$ coupling two ADOs
+belonging to tier $N-1$. Since $D$ is block diagonal, we have
+\begin{equation}
+T_{\mathbf n,\mathbf n'} =
+\delta_{\mathbf n,\mathbf n'} D_{\mathbf n}
+- \sum_{|\mathbf m| = N} B_{\mathbf n,\mathbf m} D_{\mathbf m}^{-1} C_{\mathbf m,\mathbf n'} .
+\label{eq:T-blocks}
+\end{equation}
+The second term contributes only when $\mathbf n$ and $\mathbf n'$ share a
+common neighbour $\mathbf m$ in the eliminated tier
+(Fig.~\ref{fig:induced-couplings}).
+
+For a fermionic hierarchy, each ADO in tier $N-1$ contains $N-1$ occupied bath
+exponents and $K-N+1$ unoccupied bath exponents. Two distinct ADOs in this tier
+can therefore become coupled if they differ by exchanging one occupied exponent
+with one unoccupied exponent. Each retained ADO may consequently acquire up to
+\begin{equation}
+(N-1)(K-N+1)
+\end{equation}
+additional neighbours within its own tier. For a bosonic hierarchy, an
+analogous coupling arises through the transfer of one occupation between two
+distinct bath exponents.
+
+\paragraph{Limitations of a second exact elimination.} If $T$ is invertible,
+the same Schur-complement procedure can be applied once more, yielding
+\begin{equation}
+\left(S_{zz} - S_{zv} T^{-1} S_{vz}\right) z = e_z ,
+\end{equation}
+with
+\begin{equation}
+v = -T^{-1} S_{vz} z .
+\end{equation}
+Unlike the first elimination, however, this procedure requires applying the
+inverse of a matrix coupling multiple ADOs rather than a collection of
+independent local blocks.
+
+In the Anderson impurity benchmarks, the LU factors of $T$ alone contain 63\%
+to 86\% of the nonzero entries of the LU factors of the entire reduced matrix
+$S$. A second exact elimination would therefore retain a substantial part of
+the computational cost that we seek to avoid.
+% NOTE(Claude): author draft said "factorising T accounts for 75-94% of the time";
+% recursive_structure.json gives T_lu_nnz/S_lu_nnz = 0.63-0.86 (no S factorisation time recorded);
+% 80-94% is tier N-1's share of the reduced unknowns.
+
+This motivates replacing $T^{-1}$ by an approximation that exploits the
+structure of $T$, rather than computing its exact inverse. In the following
+subsection, we construct such an approximation using a Neumann series.
+
+\subsection{Approximate inversion through a Neumann series}\label{sec:neumann-new}
+
+Although the first Schur-complement elimination introduces couplings between
+ADOs within tier $N-1$, the local diagonal blocks may still dominate the action
+of the new deepest-tier operator $T$. We therefore decompose $T$ into its
+block-diagonal and off-diagonal contributions,
+\begin{equation}
+T = T_{\mathrm d} + T_{\mathrm{off}},
+\end{equation}
+where
+\begin{equation}
+T_{\mathrm d} = \bigoplus_{|\mathbf n| = N-1} T_{\mathbf n,\mathbf n},
+\end{equation}
+and $T_{\mathrm{off}}$ contains only the couplings between distinct ADOs.
+Assuming that the local diagonal blocks are invertible, we introduce the
+block-Jacobi iteration matrix
+\begin{equation}
+J = -T_{\mathrm d}^{-1} T_{\mathrm{off}} .
+\end{equation}
+The operator $T$ can then be written as
+\begin{equation}
+T = T_{\mathrm d}(I - J).
+\end{equation}
+If the spectral radius of $J$, defined as
+\begin{equation}
+\rho(J) = \max_{\lambda \in \sigma(J)} |\lambda| ,
+\end{equation}
+is strictly smaller than one, the inverse of $I - J$ admits the convergent
+Neumann series
+\begin{equation}
+(I - J)^{-1} = \sum_{\ell=0}^{\infty} J^\ell .
+\end{equation}
+Consequently,
+\begin{equation}
+T^{-1} = \sum_{\ell=0}^{\infty} J^\ell T_{\mathrm d}^{-1} .
+\end{equation}
+Truncating this series after order $m$, we obtain the approximate inverse
+\begin{equation}
+P_m = \sum_{\ell=0}^{m} J^\ell T_{\mathrm d}^{-1} .
+\label{eq:Pm}
+\end{equation}
+At order zero, the approximation reduces to the independent inversion of the
+local diagonal blocks,
+\begin{equation}
+P_0 = T_{\mathrm d}^{-1} .
+\end{equation}
+Higher orders progressively account for the couplings between distinct ADOs.
+For example,
+\begin{equation}
+P_1 = T_{\mathrm d}^{-1} - T_{\mathrm d}^{-1} T_{\mathrm{off}} T_{\mathrm d}^{-1} .
+\end{equation}
+More generally, each additional power of $J$ accounts for contributions
+propagated through an additional intra-tier coupling.
+
+The approximate inverse can be applied without explicitly constructing the
+matrix $P_m$. For an arbitrary vector $b$, we first compute
+\begin{equation}
+q_0 = T_{\mathrm d}^{-1} b ,
+\end{equation}
+and subsequently
+\begin{equation}
+q_{\ell+1} = -T_{\mathrm d}^{-1} T_{\mathrm{off}}\, q_\ell .
+\end{equation}
+The result is obtained by summing these contributions,
+\begin{equation}
+P_m b = \sum_{\ell=0}^{m} q_\ell .
+\end{equation}
+Each additional order therefore requires one application of the off-diagonal
+operator and one application of the block-diagonal inverse.
+
+\paragraph{Error of the truncated approximation.} The approximation satisfies a
+useful algebraic identity. Multiplying $P_m$ by $T$, we obtain
+\begin{equation}
+P_m T = \sum_{\ell=0}^{m} J^\ell T_{\mathrm d}^{-1} T_{\mathrm d}(I - J)
+= \sum_{\ell=0}^{m} \left(J^\ell - J^{\ell+1}\right) = I - J^{m+1} .
+\end{equation}
+Hence,
+\begin{equation}
+I - P_m T = J^{m+1} .
+\label{eq:neumann-identity}
+\end{equation}
+Whenever $T$ is invertible, multiplying this identity by $T^{-1}$ on the right
+gives
+\begin{equation}
+T^{-1} - P_m = J^{m+1} T^{-1} .
+\end{equation}
+These identities hold independently of whether the infinite Neumann series
+converges. They show that the accuracy of the truncated approximation is
+directly related to the behaviour of successive powers of $J$.
+
+When $\rho(J) < 1$, these powers converge to zero as $m$ increases. However,
+the spectral radius alone does not determine the accuracy of a finite-order
+approximation, particularly when $J$ is nonnormal. In the following subsection,
+we derive sufficient conditions for convergence and quantitative bounds on the
+approximation error by exploiting the block structure of $J$.
 
 \section{Model and hierarchy}\label{sec:model}
 
