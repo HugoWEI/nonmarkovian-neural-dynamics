@@ -565,6 +565,14 @@ obtain the linear system
 S_E x = e_x .
 \label{eq:reduced-system}
 \end{equation}
+Since $\tau$ vanishes on tier $N$, the identity $\tau^{\mathsf T} L = 0$ implies
+$\tau_x^{\mathsf T} A = 0$ and $\tau_x^{\mathsf T} B = 0$, and hence
+$\tau_x^{\mathsf T} S = 0$. Furthermore, when $D$ is invertible, the
+reconstruction map $x \mapsto (x, -D^{-1} C x)$ defines a bijection between
+$\ker S$ and $\ker L$. The argument of Sec.~\ref{sec:stationary} therefore
+establishes the invertibility of $S_E$ and the equivalence of the two
+formulations.
+
 Once this system has been solved, the stationary solution of the original
 hierarchy is reconstructed as
 \begin{equation}
@@ -586,6 +594,96 @@ The computational interest of this reduction depends on whether the inversion
 of $D$ can be performed efficiently. The structure of HEOM allows us to
 establish both its invertibility and a bound on the norm of its inverse, as
 shown in the following subsection.
+
+\subsection{Invertibility of the eliminated blocks}\label{sec:invertibility}
+
+The block structure established in Sec.~\ref{sec:liouville} implies that the
+deepest-tier block $D$ is block diagonal, with one block per ADO:
+\begin{equation}
+D = \bigoplus_{|\mathbf n| = N} D_{\mathbf n},
+\end{equation}
+where
+\begin{equation}
+D_{\mathbf n} = -iL_S - g_{\mathbf n} I_{d^2},
+\qquad
+g_{\mathbf n} = \sum_{k=1}^{K} n_k \gamma_k .
+\end{equation}
+We establish the invertibility of $D$ under the following assumptions:
+\begin{enumerate}
+\item[(A1)] The hierarchy is truncated at depth $N \ge 1$, without additional
+  correction terms in the equations of the deepest tier.
+\item[(A2)] The system Hamiltonian $H_S$ is finite-dimensional, Hermitian and
+  time-independent.
+\item[(A3)] All bath decay rates satisfy $\operatorname{Re}\gamma_k > 0$.
+\end{enumerate}
+
+\begin{proposition}\label{prop:invertibility}
+Under assumptions (A1)--(A3), every deepest-tier block $D_{\mathbf n}$ is
+invertible and satisfies
+\begin{equation}
+\|D_{\mathbf n}^{-1}\|_2 \le \frac{1}{\operatorname{Re} g_{\mathbf n}} .
+\end{equation}
+Here, $\|\cdot\|_2$ denotes the matrix norm induced by the Euclidean vector norm.
+\end{proposition}
+
+\begin{proof}
+Since $H_S$ is Hermitian, it admits a spectral decomposition
+\begin{equation}
+H_S = \sum_{a=1}^{d} E_a\, |a\rangle\langle a| ,
+\end{equation}
+where $E_a \in \mathbb{R}$ and the eigenvectors form an orthonormal basis of
+$\mathcal{H}_S$. The operators
+\begin{equation}
+X_{ab} = |a\rangle\langle b|
+\end{equation}
+form an orthonormal basis of Liouville space with respect to the
+Hilbert--Schmidt inner product. The system Liouvillian acts on these operators
+as
+\begin{equation}
+\mathcal{L}_S X_{ab} = [H_S, X_{ab}] = (E_a - E_b)\, X_{ab} .
+\end{equation}
+Consequently, $D_{\mathbf n}$ is unitarily diagonalisable, with eigenvalues
+\begin{equation}
+\lambda^{(\mathbf n)}_{ab} = -i(E_a - E_b) - g_{\mathbf n} .
+\end{equation}
+Since the eigenenergies are real,
+\begin{equation}
+\operatorname{Re}\lambda^{(\mathbf n)}_{ab} = -\operatorname{Re} g_{\mathbf n} .
+\end{equation}
+For every deepest-tier ADO, $|\mathbf n| = N \ge 1$. Assumption (A3) therefore
+implies
+\begin{equation}
+\operatorname{Re} g_{\mathbf n} = \sum_{k=1}^{K} n_k \operatorname{Re}\gamma_k > 0 .
+\end{equation}
+None of the eigenvalues of $D_{\mathbf n}$ can vanish, establishing its
+invertibility. Furthermore, since $D_{\mathbf n}$ is normal,
+\begin{equation}
+\|D_{\mathbf n}^{-1}\|_2
+= \frac{1}{\min_{a,b} |\lambda^{(\mathbf n)}_{ab}|}
+\le \frac{1}{\operatorname{Re} g_{\mathbf n}} .
+\end{equation}
+This completes the proof.
+\end{proof}
+
+Defining the minimum bath decay rate as
+\begin{equation}
+\gamma_{\min} = \min_{1 \le k \le K} \operatorname{Re}\gamma_k ,
+\end{equation}
+we obtain
+\begin{equation}
+\operatorname{Re} g_{\mathbf n} \ge N \gamma_{\min} .
+\end{equation}
+Since $D$ is block diagonal, this yields the global bound
+\begin{equation}
+\|D^{-1}\|_2 \le \frac{1}{N \gamma_{\min}} .
+\label{eq:Dinv-bound}
+\end{equation}
+
+The exact elimination introduced in Sec.~\ref{sec:elimination} is therefore
+valid for arbitrary finite-dimensional Hermitian system Hamiltonians satisfying
+the stated assumptions, irrespective of whether the Hamiltonian is diagonal in
+the basis used to represent the hierarchy. Moreover, the inversion of $D$
+reduces to the independent inversion of its $d^2 \times d^2$ blocks.
 
 \section{Model and hierarchy}\label{sec:model}
 
@@ -705,7 +803,7 @@ $Cx + Du = 0$, hence $u = -D^{-1}Cx$. Substitution into the first block
 row yields the reduced stationary system
 \begin{equation}
 S x \equiv \left(A - B D^{-1} C\right) x = 0, \qquad \tr \rho_{\mathbf{0}} = 1 ,
-\label{eq:schur}
+\label{eq:schur-old}
 \end{equation}
 and the stationary solution of the original depth-$n$ hierarchy is recovered
 as $y = (x, -D^{-1}Cx)$. The trace condition involves only $\rho_{\mathbf{0}}$,
