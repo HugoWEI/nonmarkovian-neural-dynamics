@@ -134,6 +134,28 @@ demonstrating reductions in memory requirements, condition numbers and iteration
 counts. More recently, the HEOM-QUICK2 package~\cite{HEOMQUICK2} has incorporated
 stationary solvers based on iterative methods and hierarchy closure techniques.
 
+These developments demonstrate that the structure of the hierarchy can be
+exploited to improve stationary-state calculations. In particular, setting the
+time derivatives of the highest-tier auxiliary density operators to zero allows
+them to be expressed in terms of the remaining operators. For the stationary
+problem, this is equivalent to an exact elimination of the deepest tier of the
+truncated hierarchy, as already exploited by Kaspar and Thoss (Secs.~3.3
+and~4.4 of Ref.~\cite{KasparThoss2021}).
+
+However, reducing the dimension of a linear system does not necessarily lead to
+a proportional reduction in its computational cost. The elimination introduces
+new couplings between the remaining auxiliary density operators, modifying the
+structure of the equations and influencing the performance of numerical solvers.
+The benefits of the reduction therefore depend not only on the number of
+eliminated unknowns, but also on how the reduced equations are represented,
+solved and preconditioned.
+
+This observation motivates the present work: we investigate how the
+mathematical structure of the stationary hierarchy can be exploited to reduce
+both the computational cost of solving the equations and the difficulties
+associated with their numerical convergence, without introducing additional
+approximations to the stationary solution.
+
 We first formulate the elimination of the deepest tier as an exact
 Schur-complement reduction of the stationary HEOM and establish its validity for
 arbitrary finite-dimensional Hermitian system Hamiltonians under standard
