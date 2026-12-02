@@ -1,7 +1,8 @@
 """Figure for the HEOM-QUICK2 comparison (paper Sec. "Comparison with HEOM-QUICK2").
 
 (a) solver phase (ours: reduction + preconditioner set-up + GMRES; HEOM-QUICK2: its
-    solver routine) on the Anderson model, 1 thread, median of 3.
+    solver routine) on the Anderson model, 1 thread, isolated runs, median of 5
+    (whiskers: min-max).
 (b) end-to-end time; ours split into QuTiP generator assembly and solver phase.
 (c) iterations on the 16-point stress grid (Anderson N_P=5, N=4); failures on the top band.
 
@@ -47,12 +48,14 @@ def style(ax, title, ylabel):
 # (a) solver phase
 ax = axes[0]
 for i, (m, lab, col) in enumerate(series):
-    v = [get(c, m)["solver_s"] for c in cases]
+    q = [get(c, m) for c in cases]; v = [r["solver_s"] for r in q]
     b = ax.bar(x + (i - 1) * w, v, w - 0.03, color=col, label=lab)
+    ax.errorbar(x + (i - 1) * w, v, yerr=[[r["solver_s"] - r["solver_min"] for r in q],
+                [r["solver_max"] - r["solver_s"] for r in q]], fmt="none", ecolor=INK, elinewidth=0.8, capsize=2)
 for j, c in enumerate(cases):
     o = get(c, "ours twolevel0")["solver_s"]
     best = min(get(c, "HEOM-QUICK2 tfqmr")["solver_s"], get(c, "HEOM-QUICK2 jacobi")["solver_s"])
-    ax.text(x[j], max(get(c, m)["solver_s"] for m, _, _ in series) * 1.03 + 0.1,
+    ax.text(x[j], max(get(c, m)["solver_max"] for m, _, _ in series) * 1.03 + 0.1,
             f"{best / o:.1f}×", ha="center", va="bottom", fontsize=8.5, color=INK)
 ax.set_xticks(x, clab); style(ax, "(a) solver phase", "time (s), 1 thread")
 
@@ -66,6 +69,10 @@ for i, (m, lab, col) in enumerate(series):
         ax.bar(x + (i - 1) * w, asm, w - 0.03, bottom=sol, color="white", edgecolor=col, hatch="////", lw=0.8)
     else:
         ax.bar(x + (i - 1) * w, [q["end_to_end_s"] for q in r], w - 0.03, color=col)
+    ax.errorbar(x + (i - 1) * w, [q["end_to_end_s"] for q in r],
+                yerr=[[q["end_to_end_s"] - q["end_to_end_min"] for q in r],
+                      [q["end_to_end_max"] - q["end_to_end_s"] for q in r]],
+                fmt="none", ecolor=INK, elinewidth=0.8, capsize=2)
 ax.set_xticks(x, clab); style(ax, "(b) end to end", "time (s), 1 thread")
 ax.legend(handles=[Patch(facecolor="white", edgecolor=OURS, hatch="////", label="ours: QuTiP assembly")],
           loc="upper left", fontsize=7.5)
