@@ -82,8 +82,10 @@ start-up RSS); 3 repeats, median, methods interleaved; failed runs not repeated.
 **Machine.** All tables: laptop, Windows 11, Intel 20 logical cores, 32 GB, Python 3.14, NumPy
 2.5.3, SciPy 1.18.1, QuTiP 5.3.1. Up to six cases ran concurrently, one process each. Within a
 case all methods share the same load (interleaved repeats), so comparisons inside a case are
-controlled; absolute times carry up to ~2× contention noise (visible in the Anderson N_k = 7
-repeats). Cloud runs of parity n = 2 and both bosonic cases (Linux, 2 cores, sequential,
+controlled; absolute times carry up to ~2× contention noise. Anderson N_k = 7 was therefore
+rerun alone (`anderson_7_4_laptop_solo.json`, repeats within 3 %); its row below is that run.
+The concurrent run (`anderson_7_4_laptop.json`) gives the same ranking with (0,0) 2.0× faster
+than reduced + BJ(S), the larger ratio being contention. Cloud runs of parity n = 2 and both bosonic cases (Linux, 2 cores, sequential,
 `results/cloud/`) agree within ~30 % in time and exactly in everything else (§4).
 Parity n = 3: one full repeat (`parity_1_3_laptop.json`), then three repeats of the four
 competitive methods (`parity_1_3_laptop_fast.json`); orders 2 were not repeated (≥ 6 min each).
@@ -97,7 +99,7 @@ Medians; "fail" = not converged in 5000 GMRES iterations.
 | bosonic λ=0.1 n=5 (32k) | fail (0.05), 184 s | fail (0.05), 75 s | 7 its, **37 s**, 1.5 GB | 7, **38 s**, 1.5 GB | 4, 98 / 98 s, 2.7 GB | 3, 175 / 180 s, 3.5 GB |
 | bosonic λ=0.5 n=5 (32k) | fail (0.23), 182 s | fail (0.23), 76 s | 15 its, **40 s**, 1.5 GB | 15, **41 s**, 1.5 GB | 8/9, 126 / 121 s, 2.9 GB | 6, 216 / 210 s, 3.8 GB |
 | Anderson N_k=5 n=4 (207k) | 40 its, 1.90 s, 203 MB | 38 its, 0.55 s, 138 MB | 6 its, **0.39 s**, 154 MB | 7, **0.37 s**, 152 MB | 4, 0.56 / 0.50 s, 232 MB | 3, 1.02 / 0.99 s, 472 MB |
-| Anderson N_k=7 n=4 (663k) | 41 its, 11.2 s, 657 MB | 39 its, 2.5 s, 424 MB | 6 its, **1.28 s**, 467 MB | 7, **1.18 s**, 467 MB | 4, 2.5 / 1.8 s, 733 MB | 3, 6.5 / 6.3 s, 1.77 GB |
+| Anderson N_k=7 n=4 (663k), run alone | 41 its, 5.8 s, 657 MB | 39 its, 1.71 s, 424 MB | 6 its, **1.18 s**, 467 MB | 7, **1.16 s**, 467 MB | 4, 1.71 / 1.62 s, 733 MB | 3, 3.75 / 3.65 s, 1.77 GB |
 
 **Accuracy.** Every converged run reaches a full-hierarchy ‖Ly‖_∞ of 1.3×10⁻¹⁶–1.5×10⁻¹³ and
 agrees with the most accurate run of its case to ≤ 4.5×10⁻¹² in every ADO (≤ 7×10⁻¹³ for
@@ -105,7 +107,7 @@ orders 1–2), i.e. at the solver tolerance. The failed block-Jacobi runs are of
 (parity n = 2) to 0.9 (bosonic) in ρ₀.
 
 **Findings.**
-1. **Order 0 wins on total time in every case**: 1.4× (Anderson N_k = 5) to 2.0× (N_k = 7)
+1. **Order 0 wins on total time in every case**: 1.4× (Anderson N_k = 5) to 1.5× (N_k = 7, run alone)
    faster than reduced + BJ(S), 10× on parity n = 2, and it converges where block Jacobi fails
    (parity n = 3, both bosonic chains). Memory: +10–12 % vs reduced + BJ(S) on Anderson, equal
    on parity n = 2; below the failing BJ runs on parity n = 3.
@@ -113,13 +115,13 @@ orders 1–2), i.e. at the solver tolerance. The failed block-Jacobi runs are of
    the explicit coarse operator M_m (products with T_off through near-dense sector inverses)
    and its LU dominate. Setup grows 1.4–5× (Anderson) to 8–50× (parity n = 3); memory 1.2–3.8×.
 3. **GMRES vs refinement at order 0: same cost** (identical setup; refinement saves Arnoldi
-   work per step, GMRES saves steps). Total times within 4 % except Anderson N_k = 7 (8 %).
+   work per step, GMRES saves steps). Total times within 4 % in every case.
 4. **Bosonic setup is the remaining cost driver**: (0,0) spends ~36 s of 37 s in setup; the
    coarse LU has 3.2×10⁷ nonzeros for the 8960-dimensional M₀ (d = 16, one 256-dimensional
    sector), i.e. it is 40 % dense (4.4–5.0×10⁷ at orders 1–2). Not pursued here (no new directions); recorded as the limitation.
 5. **Why the second-elimination study saw "no speed-up".** It benchmarked m = 1 only, on
-   fermionic models. Here m = 1 vs reduced + BJ(S) is 0.50 vs 0.55 s (N_k = 5) and 1.8 vs
-   2.5 s (N_k = 7) with 1.7× memory: consistent with its "about the same time, 2× memory".
+   fermionic models. Here m = 1 vs reduced + BJ(S) is 0.50 vs 0.55 s (N_k = 5) and 1.62 vs
+   1.71 s (N_k = 7) with 1.7× memory: consistent with its "about the same time, 2× memory".
    Its BJ timing (0.44 s, 187 MB, 38 its at N_k = 5) matches this table's 0.55 s, 138 MB, 38 its
    within machine differences.
 
@@ -141,8 +143,8 @@ The three cases run on both machines (cloud Linux 2-core sequential; laptop Wind
 concurrent) give **identical iteration counts and bit-identical full-hierarchy residuals for
 all 24 (case, method) pairs**, failures included, and the same convergence decisions. Repeat-
 to-repeat iteration counts and residuals are identical on each machine. Timings vary
-(contention); conclusions use ratios within a case. The 663k Anderson case is recommended to
-be rerun alone before absolute times are quoted anywhere.
+(contention); conclusions use ratios within a case. The 663k Anderson case was rerun alone: identical iterations and residuals, times within
+3 % between repeats; use that run for any absolute numbers.
 
 ## 5. The two symmetry-leakage analyses
 
@@ -199,7 +201,7 @@ and `results/2026-12-02-symmetry-leakage.md` + `paper/drafts/symmetry_leakage_*.
 | `src/nonmarkovian_neural_dynamics/two_level.py` | `ReducedSystem(trace_mode=)`, `TwoLevelPreconditioner`, `residual_correction`, `block_jacobi`, `gmres_right` |
 | `experiments/consolidated/equivalence_check.py/.json/.log` | §2 |
 | `experiments/consolidated/bench_consolidated.py`, `common.py`, `make_table.py`, `run_all.sh` | §3 harness |
-| `experiments/consolidated/results/*_laptop*.json`, `results/TABLE.md` | §3 data (laptop) |
+| `experiments/consolidated/results/*_laptop*.json`, `results/TABLE.md` | §3 data (laptop; `anderson_7_4_laptop_solo.json` = quiet-machine rerun) |
 | `experiments/consolidated/results/cloud/` | cloud runs (bosonic λ=0.5 has 2 of 3 repeats for R2 m=2; stopped) |
 | `experiments/consolidated/reproducibility_check.py/.json` | §4 |
 

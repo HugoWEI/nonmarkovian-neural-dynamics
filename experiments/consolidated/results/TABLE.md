@@ -85,3 +85,16 @@
 | R2 refine m=0 | converged | 3 | 1.18 | 1.03 | 0.155 | 7 | 466.8 | 1.2e-13 | 1.6e-12 | 1.6e-12 |
 | R2 refine m=1 | converged | 3 | 1.8 | 1.47 | 0.351 | 4 | 733.6 | 4.7e-15 | 1.7e-13 | 1.7e-13 |
 | R2 refine m=2 (ref) | converged | 3 | 6.26 | 5.74 | 0.516 | 3 | 1769 | 3.4e-16 | 0 | 0 |
+
+### anderson:7:4 [anderson_7_4_laptop_solo]  (663,184 unknowns, depth 4, d = 4)
+
+| method | status | runs | total s | setup s | solve s | its | peak MiB | full res_inf | Δρ₀ vs ref | Δ all ADOs vs ref |
+|---|---|---|---|---|---|---|---|---|---|---|
+| full GMRES + BJ | converged | 3 | 5.76 | 1.6 | 4.08 | 41 | 657.1 | 6.7e-14 | 1.2e-12 | 1.2e-12 |
+| reduced GMRES + BJ(S) | converged | 3 | 1.71 | 0.824 | 0.897 | 39 | 424 | 8.4e-14 | 2.8e-12 | 2.8e-12 |
+| two-level (0,0) | converged | 3 | 1.17 | 1.01 | 0.165 | 6 | 466.6 | 7.6e-14 | 1.4e-12 | 1.4e-12 |
+| two-level (1,1) | converged | 3 | 1.71 | 1.42 | 0.289 | 4 | 732.5 | 4.8e-16 | 9.9e-14 | 9.9e-14 |
+| two-level (2,2) | converged | 3 | 3.74 | 3.38 | 0.37 | 3 | 1769 | 9.3e-16 | 5.2e-14 | 5.2e-14 |
+| R2 refine m=0 | converged | 3 | 1.17 | 1.01 | 0.153 | 7 | 466.6 | 1.2e-13 | 1.6e-12 | 1.6e-12 |
+| R2 refine m=1 | converged | 3 | 1.62 | 1.42 | 0.193 | 4 | 733.8 | 4.7e-15 | 1.7e-13 | 1.7e-13 |
+| R2 refine m=2 (ref) | converged | 3 | 3.65 | 3.42 | 0.229 | 3 | 1770 | 3.4e-16 | 0 | 0 |
