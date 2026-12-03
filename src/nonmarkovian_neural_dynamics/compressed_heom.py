@@ -273,8 +273,11 @@ class CompressedHierarchy:
     Liouvillian on those entries), vsum (sum of v_k over each ADO's exponents)."""
 
     def __init__(self, H, exponents, max_depth, *, odd_parity=False, gradings=None,
-                 conjugation=None, keep_plan=False):
-        """conjugation: use the Hermitian-conjugate symmetry rho_nbar = c(n) rho_n^dagger to
+                 conjugation=None, keep_plan=False, max_depth_f=None, max_depth_b=None):
+        """max_depth: limit on the total number of bath excitations of an ADO (QuTiP's
+        convention).  max_depth_f, max_depth_b: optional separate limits on its fermionic and
+        bosonic excitations, applied together with max_depth (None: max_depth alone).
+        conjugation: use the Hermitian-conjugate symmetry rho_nbar = c(n) rho_n^dagger to
         store one ADO of each conjugate pair (None: whenever it holds, see
         conjugation_applies; True: require it; False: never)."""
         t0 = time.perf_counter()
@@ -312,6 +315,17 @@ class CompressedHierarchy:
         # rank_b = sum_i C(b_i + i, i + 1).  index = off[t, tb] + rank_f * Cb[tb] + rank_b,
         # so the position of any ADO follows from its members.
         fidx = np.flatnonzero(~isb); bidx = np.flatnonzero(isb); Kf, Kb = fidx.size, bidx.size
+        # separate limits; the total depth is cut to what they allow, so that the deepest
+        # tier (eliminated exactly by the solvers) is never empty
+        for name, v in (("max_depth_f", max_depth_f), ("max_depth_b", max_depth_b)):
+            if v is not None and int(v) < 0:
+                raise ValueError(f"{name} must be >= 0")
+        Nf = min(Kf, n if max_depth_f is None else int(max_depth_f))
+        Nb = (n if max_depth_b is None else int(max_depth_b)) if Kb else 0
+        n = min(n, Nf + Nb)
+        if n < 1:
+            raise ValueError("the depth limits leave no tier above the reduced density matrix")
+        self.max_depth = n; self.max_depth_f = min(Nf, n); self.max_depth_b = min(Nb, n)
         loc = np.zeros(K + 1, np.int64); loc[fidx] = np.arange(Kf); loc[bidx] = np.arange(Kb)
         self._loc = loc
         Mb = Kb + n - 1 if Kb else 0
@@ -320,17 +334,19 @@ class CompressedHierarchy:
         self._binom = Bn
 
         def colex_sets(M, tmax):
-            """All t-subsets of range(M) in colexicographic order, t = 0..tmax."""
+            """t-subsets of range(M(t)) in colexicographic order, t = 0..tmax.  Each list is
+            built from the previous one, which must cover range(M(t) - 1), as M(t - 1) does
+            for M(t) = const (sets) and for M(t) = Kb + t - 1 (multisets, stars and bars)."""
             out = [np.zeros((1, 0), np.int16)]; prev = out[0]
             for t in range(1, tmax + 1):
                 parts = [np.hstack([prev[:comb(m_, t - 1)],
                                     np.full((comb(m_, t - 1), 1), m_, np.int16)])
-                         for m_ in range(t - 1, M)]
+                         for m_ in range(t - 1, M(t))]
                 prev = np.vstack(parts) if parts else np.zeros((0, t), np.int16)
                 out.append(prev)
             return out
-        SF = colex_sets(Kf, min(n, Kf))
-        SB = colex_sets(Mb, n) if Kb else [np.zeros((1, 0), np.int16)]
+        SF = colex_sets(lambda t: Kf, min(n, Kf, Nf))
+        SB = colex_sets(lambda t: Kb + t - 1, min(n, Nb)) if Kb else [np.zeros((1, 0), np.int16)]
         Cf = np.array([comb(Kf, t) for t in range(n + 1)], np.int64)
         Cb = np.array([1] + [comb(Kb + t - 1, t) if Kb else 0 for t in range(1, n + 1)], np.int64)
         self._Cb = Cb
@@ -339,10 +355,10 @@ class CompressedHierarchy:
             for tb in range(t + 1):
                 off[t, tb] = pos; tf = t - tb
                 nf, nb = int(Cf[tf]), int(Cb[tb])
-                if nf == 0 or nb == 0:
+                if nf == 0 or nb == 0 or tf > Nf or tb > Nb:
                     continue
                 F = fidx[SF[tf]] if tf else np.zeros((1, 0), np.int64)
-                B = bidx[SB[tb][:nb] - np.arange(tb)] if tb else np.zeros((1, 0), np.int64)
+                B = bidx[SB[tb] - np.arange(tb)] if tb else np.zeros((1, 0), np.int64)
                 rows = np.hstack([np.repeat(F, nb, 0), np.tile(B, (nf, 1))])
                 if tf and tb:
                     rows.sort(axis=1)
@@ -1179,7 +1195,8 @@ def _gmres_right(A, b, P, rtol, atol, restart, maxiter, x0=None):
 
 
 def steady_state_compressed(H, exponents, max_depth, *, odd_parity=False, rtol=1e-12,
-                            atol=1e-14, restart=30, maxiter=50, conjugation=None):
+                            atol=1e-14, restart=30, maxiter=50, conjugation=None,
+                            max_depth_f=None, max_depth_b=None):
     """Stationary state of a fermionic HEOM on its charge-allowed entries.
 
     H: system Hamiltonian (d x d array, in a basis where the conserved charges are
@@ -1189,7 +1206,7 @@ def steady_state_compressed(H, exponents, max_depth, *, odd_parity=False, rtol=1
     info["hierarchy"].ado(info["y"], label)."""
     t0 = time.perf_counter()
     h = CompressedHierarchy(H, exponents, max_depth, odd_parity=odd_parity,
-                            conjugation=conjugation)
+                            conjugation=conjugation, max_depth_f=max_depth_f, max_depth_b=max_depth_b)
     t1 = time.perf_counter()
     if h.folded:
         R = ConjugateReducedSystem(h); P = ConjugateTwoLevel(R)

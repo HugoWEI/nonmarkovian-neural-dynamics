@@ -40,8 +40,9 @@ class StationarySweep:
 
     def __init__(self, max_depth, *, odd_parity=False, conjugation=None, rtol=1e-12,
                  atol=1e-14, restart=30, maxiter=50, dense_bytes=4 * 2 ** 20,
-                 min_extra=2, extrapolate="previous"):
+                 min_extra=2, extrapolate="previous", max_depth_f=None, max_depth_b=None):
         self.max_depth = max_depth; self.odd_parity = odd_parity
+        self.max_depth_f = max_depth_f; self.max_depth_b = max_depth_b
         self.conjugation = conjugation; self.rtol = rtol; self.atol = atol
         self.restart = restart; self.maxiter = maxiter; self.dense_bytes = dense_bytes
         self.min_extra = min_extra; self.extrapolate = extrapolate
@@ -75,7 +76,8 @@ class StationarySweep:
             self.h.update(H, exponents); rebuilt_h = False
         else:
             self.h = CompressedHierarchy(H, exponents, self.max_depth, odd_parity=self.odd_parity,
-                                         conjugation=self.conjugation, keep_plan=True)
+                                         conjugation=self.conjugation, keep_plan=True,
+                                         max_depth_f=self.max_depth_f, max_depth_b=self.max_depth_b)
             self.n_hierarchy += 1; rebuilt_h = True
             self.P = None; self._xs = []; self._its_ref = None
         h = self.h

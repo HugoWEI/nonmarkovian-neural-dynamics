@@ -8,7 +8,10 @@ UnderDampedBath with lam = sqrt(2 omega0) g.  Units: meV, hbar = 1; currents in 
 e Gamma / hbar.
 
     python vibrational_transport.py convergence OUT.json
-    python vibrational_transport.py sweep G_OVER_OMEGA NPOINTS VMAX OUT.json [NK NB DEPTH]
+    python vibrational_transport.py convergence-strong OUT.json      (g/omega0 = 1)
+    python vibrational_transport.py sweep G_OVER_OMEGA NPOINTS VMAX OUT.json [NK NB DEPTH [NF NBOS]]
+NK: Pade terms per lead; NB: Matsubara terms of the mode; DEPTH: total depth; NF, NBOS:
+separate fermionic and bosonic depth limits (DEPTH is then set to NF + NBOS).
 """
 import os
 for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -50,12 +53,13 @@ def current(h, y, ex, leads):
     return float(np.real(-1j * tot))
 
 
-def solve(V, gw, nk, nb, depth):
+def solve(V, gw, nk, nb, depth, nf=None, nbos=None):
     H, ex, leads = model(V, gw, nk, nb)
     t0 = time.perf_counter()
-    rho, info = steady_state_compressed(H, ex, depth)
+    rho, info = steady_state_compressed(H, ex, depth, max_depth_f=nf, max_depth_b=nbos)
     h = info["hierarchy"]
-    return dict(V=V, g_over_omega=gw, nk=nk, nb=nb, depth=depth, ados=h.n_ado_total,
+    return dict(V=V, g_over_omega=gw, nk=nk, nb=nb, depth=depth, nf=nf, nbos=nbos,
+                ados=h.n_ado_total,
                 unknowns=int(h.Nc if h.folded else h.N), iterations=info["iterations"],
                 converged=bool(info["converged"]), seconds=time.perf_counter() - t0,
                 I_over_Gamma=current(h, info["y"], ex, leads) / GAMMA,
@@ -76,10 +80,24 @@ def main():
                 out.append(solve(V, 0.7, 5, nb, 6)); print(json.dumps(out[-1]), flush=True)
         json.dump(out, open(sys.argv[2], "w"), indent=1)
         return
+    if mode == "convergence-strong":
+        # g/omega0 = 1: separate limits; the fermionic side converges at depth 2 and the
+        # bosonic side needs about 20 tiers (a joint limit would need a total depth of ~22)
+        out = []
+        for V in (1.0, 1.6):
+            for nk, nb, nf, nbos in ((5, 1, 2, 20), (5, 1, 2, 16), (5, 1, 2, 24), (7, 1, 2, 20),
+                                     (3, 1, 2, 20), (3, 1, 3, 20), (5, 1, 2, 14), (5, 2, 2, 14)):
+                out.append(solve(V, 1.0, nk, nb, nf + nbos, nf, nbos))
+                print(json.dumps(out[-1]), flush=True)
+        json.dump(out, open(sys.argv[2], "w"), indent=1)
+        return
     gw, npts, vmax, path = float(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4]), sys.argv[5]
     nk, nb, depth = (int(x) for x in sys.argv[6:9]) if len(sys.argv) > 8 else (5, 1, 6)
+    nf, nbos = (int(x) for x in sys.argv[9:11]) if len(sys.argv) > 10 else (None, None)
+    if nf is not None:
+        depth = nf + nbos
     Vs = np.linspace(0.0, vmax, npts)
-    sw = StationarySweep(depth); pts = []; t0 = time.perf_counter()
+    sw = StationarySweep(depth, max_depth_f=nf, max_depth_b=nbos); pts = []; t0 = time.perf_counter()
     for V in Vs:
         H, ex, leads = model(V, gw, nk, nb)
         rho, info = sw.solve(H, ex)
@@ -87,7 +105,7 @@ def main():
                         n=float(np.real(np.trace(NOP @ rho))), iterations=info["iterations"],
                         converged=bool(info["converged"])))
     h = info["hierarchy"]
-    rec = dict(g_over_omega=gw, nk=nk, nb=nb, depth=depth, eps0=EPS0, omega0=OMEGA0, Gamma=GAMMA,
+    rec = dict(g_over_omega=gw, nk=nk, nb=nb, depth=depth, nf=nf, nbos=nbos, eps0=EPS0, omega0=OMEGA0, Gamma=GAMMA,
                kT=KT, W=W, gamma_b=GAMMA_B, ados=h.n_ado_total, unknowns=int(h.Nc if h.folded else h.N),
                points=pts, total_s=time.perf_counter() - t0, all_converged=all(p["converged"] for p in pts),
                preconditioners=sw.n_preconditioner, hierarchies=sw.n_hierarchy,

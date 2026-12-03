@@ -2116,6 +2116,18 @@ repeated with the final runs)}. The two solutions agree to within $10^{-10}$.
 An application to vibration-assisted transport is given in
 Sec.~\ref{sec:transport}.
 
+QuTiP limits the total number of excitations of an ADO, fermionic and bosonic
+together. The solver also accepts separate limits $N_{\mathrm f}$ and
+$N_{\mathrm b}$ on the two kinds, applied together with the total limit. The
+truncated hierarchy is then the principal submatrix of the full one on the
+retained ADOs, which we check against a deeper hierarchy to exact agreement.
+The enumeration and indexing are unchanged, because the blocks of a tier with a
+given number of bosonic members are either kept or dropped as a whole. Separate
+limits are useful when the bosonic part requires many more tiers than the
+fermionic part, as for strong vibronic coupling, and they also reproduce
+truncations used elsewhere, such as the single bosonic tier of the heat-bath
+option of HEOM-QUICK2.
+
 \paragraph{Bath exponents.} The coefficients and decay rates of the Lorentzian
 Padé baths are computed by our own implementation of the Padé decomposition of
 Ref.~\cite{HuXuYan2010}, in the order and with the pairing of QuTiP. They agree
@@ -3600,10 +3612,13 @@ level is shifted to $\tilde\varepsilon = \varepsilon_0 - g^2/\omega_0$, and for
 $k_BT$, $\Gamma$ and $\gamma_b$ small compared with $\omega_0$ the current rises
 in steps when $\mu_L = V/2$ crosses $\tilde\varepsilon + n\omega_0$, with heights
 set by Franck--Condon factors. Figure~\ref{fig:vibrational} shows the
-current--voltage characteristics for $g/\omega_0 = 0$, $0.5$ and $0.7$. The
+current--voltage characteristics for $g/\omega_0 = 0$, $0.5$, $0.7$ and $1$. The
 peaks of $dI/dV$ lie at $V = 2(\tilde\varepsilon + n\omega_0)$ to within the
-bias step of $0.05$\,meV, and the current approaches the resonant-level limit
-$\Gamma/4$ at large bias.
+bias step of $0.05$\,meV. For $g/\omega_0 = 1$ the shifted level lies at the
+Fermi energy, so the elastic step is at zero bias and the vibrational side
+peaks appear at $V = 1$, $2$ and $3$\,meV. The current approaches the
+resonant-level limit $\Gamma/4$ at large bias, more slowly for stronger
+coupling.
 
 The calculations use $N_{\mathrm P} = 5$, one Matsubara term for the mode and
 $N = 6$, a hierarchy of $462{,}440$ ADOs, of which the restricted and folded
@@ -3611,24 +3626,36 @@ representation keeps $172{,}284$ unknowns. Increasing $N$ to 7, $N_{\mathrm P}$
 to 7 or the number of Matsubara terms to 2 changes the current at
 $V = 1.0$ and $1.6$\,meV by at most $0.12\%$. Each sweep of 61 bias points
 converges at every point and takes 33\,s with a peak memory of 0.5\,GiB
-\pending{(cloud virtual machine; to be repeated with the final runs)}. Because
-the depth limit is shared by the fermionic and bosonic exponents, stronger
-vibronic coupling is costly: at $g/\omega_0 = 1$ the current still changes by
-about $1\%$ between $N = 8$ and $N = 9$.
+\pending{(cloud virtual machine; to be repeated with the final runs)}.
+
+With a single depth limit, stronger vibronic coupling is costly: at
+$g/\omega_0 = 1$ the current still changes by about $1\%$ between $N = 8$ and
+$N = 9$, where the hierarchy already contains $6.6\times10^5$ ADOs for
+$N_{\mathrm P} = 3$. The fermionic exponents converge at a much smaller depth
+than the bosonic ones, so we use separate limits on the two kinds of
+excitation, $N_{\mathrm f} = 2$ and $N_{\mathrm b} = 16$
+(Sec.~\ref{sec:conjugate}). Increasing $N_{\mathrm f}$ to 3 or $N_{\mathrm b}$
+to 24 changes the current by at most $6\times10^{-5}$ relative, and the
+remaining error, from the Padé and Matsubara truncations, is at most $0.3\%$.
+The hierarchy contains $291{,}669$ ADOs, and the 61-point sweep takes 74\,s
+with a peak memory of 0.55\,GiB \pending{(cloud virtual machine)}. A single
+depth limit with the same bosonic depth would require $N = 18$.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{vibrational_transport.pdf}
 \caption{Vibration-assisted transport through a single level coupled to a damped
 vibrational mode, from the stationary solution of the mixed fermionic and
-bosonic hierarchy. (a)~Current as a function of the symmetric bias $V$ for three
+bosonic hierarchy. (a)~Current as a function of the symmetric bias $V$ for four
 electron--vibration couplings $g/\omega_0$; the dotted line marks the
 resonant-level limit $\Gamma/4$. (b)~Differential conductance from the same
 data; triangles mark $V = 2(\tilde\varepsilon + n\omega_0)$ with the
 polaron-shifted level $\tilde\varepsilon = \varepsilon_0 - g^2/\omega_0$.
 Parameters: $\varepsilon_0 = \omega_0 = 0.5$\,meV, $\Gamma = 0.02$\,meV,
 $W = 10$\,meV, $k_BT = 0.05$\,meV, $\gamma_b = 0.05$\,meV; $N_{\mathrm P} = 5$,
-one Matsubara term, $N = 6$; 61 bias points per curve.}
+one Matsubara term; depth $N = 6$ for $g/\omega_0 \le 0.7$ and separate
+fermionic and bosonic limits $N_{\mathrm f} = 2$, $N_{\mathrm b} = 16$ for
+$g/\omega_0 = 1$; 61 bias points per curve.}
 \label{fig:vibrational}
 \end{figure}
 

@@ -364,3 +364,40 @@ def test_mixed_update_equals_fresh_and_fold_conditions():
     # a non-Hermitian bosonic coupling operator disables the folding
     nh = exponents_from_qutip([DrudeLorentzBath(d_up, lam=0.1, gamma=0.5, T=0.3, Nk=0)])
     assert not conjugation_applies(H.full(), ex0[:12] + nh, depth)
+
+
+# --- separate fermionic and bosonic depth limits ----------------------------------------------
+@pytest.mark.parametrize("n,nf,nb", [(4, 2, 2), (4, 3, 1), (10, 2, 4), (3, 1, None)])
+def test_separate_depth_limits_are_a_principal_submatrix(n, nf, nb):
+    import scipy.sparse.linalg as spl
+    d_up = tensor(destroy(2), qeye(2)); d_dn = tensor(sigmaz(), destroy(2))
+    nt = d_up.dag() * d_up + d_dn.dag() * d_dn
+    H = (-0.4 * nt + 0.8 * d_up.dag() * d_up * d_dn.dag() * d_dn).full()
+    baths = [LorentzianPadeBath(Q, gamma=0.1, w=5.0, mu=m, T=0.3, Nk=1) for Q, m in ((d_up, .1), (d_dn, -.1))]
+    baths.append(UnderDampedBath(nt, lam=0.3, gamma=0.2, w0=0.6, T=0.3, Nk=0))
+    ex = exponents_from_qutip(baths)
+    isb = np.array([not hasattr(e, "partner") or e.type in ("R", "I", "RI") for e in ex])
+    big = CompressedHierarchy(H, ex, 6, conjugation=False)
+    pos = {lab: i for i, lab in enumerate(big.labels())}
+    h = CompressedHierarchy(H, ex, n, conjugation=False, max_depth_f=nf, max_depth_b=nb)
+    labs = h.labels()
+    nfer = lambda l: sum(v for v, b in zip(l, isb) if not b)
+    expected = [l for l in big.labels() if sum(l) <= h.max_depth and nfer(l) <= h.max_depth_f
+                and sum(l) - nfer(l) <= h.max_depth_b]
+    assert sorted(labs) == sorted(expected)
+    idx = np.concatenate([big.offset[pos[l]] + np.arange(big.size[pos[l]]) for l in labs])
+    assert abs(big.generator().tocsr()[idx][:, idx] - h.generator()).max() == 0
+    # stationary state: direct solve of the truncated generator vs ours, folded and unfolded
+    L = h.generator().tolil(); d = h.d; L[0, :] = 0
+    for a in range(d):
+        j = np.flatnonzero(h.class_idx[h.cls[0]] == a * d + a)
+        if j.size:
+            L[0, h.offset[0] + j[0]] = 1.0
+    b = np.zeros(L.shape[0], complex); b[0] = 1.0
+    y = spl.spsolve(L.tocsc(), b)
+    for conj in (False, True):
+        rho, info = steady_state_compressed(H, ex, n, conjugation=conj, max_depth_f=nf, max_depth_b=nb)
+        hh = info["hierarchy"]
+        for l in labs:
+            mem = [k for k, v in enumerate(l) for _ in range(v)]
+            assert np.allclose(hh.ado(info["y"], mem), h.ado(y, mem), atol=1e-10)

@@ -1,5 +1,5 @@
 """Figure for the vibration-assisted transport example (paper, mixed hierarchies).
-Reads results_cloud/vib_iv_g{0,0.5,0.7}.json (vibrational_transport.py sweep ...) and
+Reads results_cloud/vib_iv_g{0,0.5,0.7,1.0}.json (vibrational_transport.py sweep ...) and
 writes paper/vibrational_transport.pdf.  Usage: python plot_vibrational.py [RESULTS_DIR]"""
 import json, sys
 from pathlib import Path
@@ -9,7 +9,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 HERE = Path(__file__).resolve().parent
-SERIES = [("0", "#8c8c8c", "o"), ("0.5", "#4a90c8", "s"), ("0.7", "#0b3d78", "D")]
+SERIES = [("0", "#8c8c8c", "o"), ("0.5", "#6aaed6", "s"), ("0.7", "#2171b5", "D"),
+          ("1.0", "#08306b", "v")]
 
 
 def load(res):
@@ -31,13 +32,14 @@ def make_figure(res=HERE / "results_cloud"):
     fig, (a, b) = plt.subplots(1, 2, figsize=(6.4, 2.6), gridspec_kw=dict(wspace=0.32))
     for g, col, mk in SERIES:
         d, V, I = data[g]
-        lab = r"$g/\omega_0 = $" + g
+        lab = r"$g/\omega_0 = $" + g.rstrip("0").rstrip(".") if "." in g else r"$g/\omega_0 = $" + g
         a.plot(V, I, color=col, marker=mk, ms=2.4, lw=1.2, label=lab)
         b.plot(V, np.gradient(I, V), color=col, marker=mk, ms=2.4, lw=1.2, label=lab)
         eps_t = d["eps0"] - (float(g) * d["omega0"]) ** 2 / d["omega0"]     # polaron-shifted level
-        nmax = 3 if float(g) > 0 else 1
-        pos = [2 * (eps_t + n * d["omega0"]) for n in range(nmax)]
-        b.plot(pos, [-0.06] * len(pos), ls="none", marker="^", ms=4.5, color=col, clip_on=False)
+        nmax = 4 if float(g) > 0 else 1
+        pos = [p for p in (2 * (eps_t + n * d["omega0"]) for n in range(nmax)) if p <= V[-1] + 1e-9]
+        b.plot(pos, [-0.06] * len(pos), ls="none", marker="^", ms=4.5, color=col, clip_on=False,
+               markeredgecolor="white", markeredgewidth=0.4)
     a.axhline(0.25, color="#bdbdbd", lw=0.8, ls=":", zorder=0)
     a.text(3.0, 0.252, r"$\Gamma/4$", ha="right", va="bottom", fontsize=8, color="#6e6e6e")
     a.set_xlabel("bias voltage $V$ (meV)"); a.set_ylabel(r"current $I$ ($e\Gamma/\hbar$)")
