@@ -2106,6 +2106,15 @@ and a Drude--Lorentz bath on the dot occupation at $N = 4$, the hierarchy
 contains $54{,}151$ ADOs. The restriction keeps the two charges of the Anderson
 model, and folding reduces the unknowns of the restricted hierarchy from
 $59{,}964$ to $30{,}444$.
+Against the direct sparse solve of QuTiP's \texttt{HEOMSolver} on this model
+with one lead per spin and an underdamped bath, the stationary solution is 4 to
+1{,}900 times faster for hierarchies of 500 to $5{,}615$ ADOs, with peak memory
+of 63 to 70\,MiB against 155\,MiB to 1.9\,GiB. At $18{,}609$ ADOs the direct
+factorisation exceeds 6\,GiB, whereas our solver takes 0.13\,s and 81\,MiB
+\pending{(cloud virtual machine, one thread, SciPy's SuperLU in QuTiP; to be
+repeated with the final runs)}. The two solutions agree to within $10^{-10}$.
+An application to vibration-assisted transport is given in
+Sec.~\ref{sec:transport}.
 
 \paragraph{Bath exponents.} The coefficients and decay rates of the Lorentzian
 Padé baths are computed by our own implementation of the Padé decomposition of
@@ -3573,6 +3582,55 @@ preconditioner and the previous solution from point to point.
 \pending{Timing of the bias sweep at $N = 4$ and $N = 5$ against independent
 solves and against the block-Jacobi solver of Table~\ref{tab:transport}, from
 the final runs (\path{experiments/heom_quick2_comparison/bench_transport_sweep.py}).}
+
+\paragraph{Vibration-assisted transport.} Mixed hierarchies
+(Sec.~\ref{sec:conjugate}) allow a vibrational mode to be included as a bosonic
+environment. We consider a spinless level of energy $\varepsilon_0 = 0.5$\,meV
+between two leads as above, with $\Gamma = 0.02$\,meV, $W = 10$\,meV and
+$k_BT = 0.05$\,meV, coupled through its occupation $n$ to a damped mode of
+frequency $\omega_0 = 0.5$\,meV. The mode enters as an underdamped bosonic bath
+with spectral density
+\begin{equation}
+J(\omega) = \frac{2g^2\omega_0\gamma_b\,\omega}{(\omega_0^2-\omega^2)^2 + \gamma_b^2\omega^2},
+\qquad \gamma_b = 0.05\,\mathrm{meV},
+\end{equation}
+which describes a coupling $g\,n(b + b^\dagger)$ to a mode with damping rate
+$\gamma_b$ and reorganisation energy $g^2/\omega_0$. In the polaron picture the
+level is shifted to $\tilde\varepsilon = \varepsilon_0 - g^2/\omega_0$, and for
+$k_BT$, $\Gamma$ and $\gamma_b$ small compared with $\omega_0$ the current rises
+in steps when $\mu_L = V/2$ crosses $\tilde\varepsilon + n\omega_0$, with heights
+set by Franck--Condon factors. Figure~\ref{fig:vibrational} shows the
+current--voltage characteristics for $g/\omega_0 = 0$, $0.5$ and $0.7$. The
+peaks of $dI/dV$ lie at $V = 2(\tilde\varepsilon + n\omega_0)$ to within the
+bias step of $0.05$\,meV, and the current approaches the resonant-level limit
+$\Gamma/4$ at large bias.
+
+The calculations use $N_{\mathrm P} = 5$, one Matsubara term for the mode and
+$N = 6$, a hierarchy of $462{,}440$ ADOs, of which the restricted and folded
+representation keeps $172{,}284$ unknowns. Increasing $N$ to 7, $N_{\mathrm P}$
+to 7 or the number of Matsubara terms to 2 changes the current at
+$V = 1.0$ and $1.6$\,meV by at most $0.12\%$. Each sweep of 61 bias points
+converges at every point and takes 33\,s with a peak memory of 0.5\,GiB
+\pending{(cloud virtual machine; to be repeated with the final runs)}. Because
+the depth limit is shared by the fermionic and bosonic exponents, stronger
+vibronic coupling is costly: at $g/\omega_0 = 1$ the current still changes by
+about $1\%$ between $N = 8$ and $N = 9$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{vibrational_transport.pdf}
+\caption{Vibration-assisted transport through a single level coupled to a damped
+vibrational mode, from the stationary solution of the mixed fermionic and
+bosonic hierarchy. (a)~Current as a function of the symmetric bias $V$ for three
+electron--vibration couplings $g/\omega_0$; the dotted line marks the
+resonant-level limit $\Gamma/4$. (b)~Differential conductance from the same
+data; triangles mark $V = 2(\tilde\varepsilon + n\omega_0)$ with the
+polaron-shifted level $\tilde\varepsilon = \varepsilon_0 - g^2/\omega_0$.
+Parameters: $\varepsilon_0 = \omega_0 = 0.5$\,meV, $\Gamma = 0.02$\,meV,
+$W = 10$\,meV, $k_BT = 0.05$\,meV, $\gamma_b = 0.05$\,meV; $N_{\mathrm P} = 5$,
+one Matsubara term, $N = 6$; 61 bias points per curve.}
+\label{fig:vibrational}
+\end{figure}
 
 \subsection{Initialisation of correlated quantum dynamics}\label{sec:quench}
 
