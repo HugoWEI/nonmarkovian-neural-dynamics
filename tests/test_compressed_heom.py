@@ -227,3 +227,66 @@ def test_sweep_matches_independent_solves_and_rebuilds_on_structure_change():
     assert info["rebuilt_hierarchy"] and sweep.n_hierarchy == 2
     qrho, _ = HEOMSolver(H2, baths2, max_depth=3, options={"progress_bar": ""}).steady_state()
     assert np.allclose(rho, qrho.full(), atol=1e-10)
+
+
+# --- bosonic baths ---------------------------------------------------------------------------
+from qutip import sigmax                                                   # noqa: E402
+from qutip.solver.heom import DrudeLorentzBath, UnderDampedBath            # noqa: E402
+
+
+def _bosonic_models():
+    H1 = 0.5 * sigmaz() + 0.3 * sigmax()
+    sz1, sz2 = tensor(sigmaz(), qeye(2)), tensor(qeye(2), sigmaz())
+    sx1, sx2 = tensor(sigmax(), qeye(2)), tensor(qeye(2), sigmax())
+    H2 = sz1 * sz2 + 0.7 * (sx1 + sx2) + 0.3 * (sz1 + sz2) + 0.25 * sz1
+    return {
+        "drude": (H1, [DrudeLorentzBath(sigmaz(), lam=0.2, gamma=0.5, T=0.7, Nk=2)], 3),
+        "underdamped": (H1, [UnderDampedBath(sigmaz(), lam=0.15, gamma=0.3, w0=1.0, T=0.6, Nk=1)], 3),
+        "chain": (H2, [DrudeLorentzBath(sz1, lam=0.1, gamma=1.0, T=0.5, Nk=1),
+                       DrudeLorentzBath(sz2, lam=0.1, gamma=1.0, T=0.5, Nk=1)], 3),
+    }
+
+
+@pytest.mark.parametrize("name", ["drude", "underdamped", "chain"])
+def test_bosonic_generator_and_all_ados(name):
+    H, baths, depth = _bosonic_models()[name]
+    solver = HEOMSolver(H, baths, max_depth=depth, options={"progress_bar": ""})
+    Lq = solver.rhs(0.0).data.as_scipy().tocsr()
+    ex = exponents_from_qutip(baths)
+    h = CompressedHierarchy(H.full(), ex, depth, conjugation=False)
+    d2 = h.d ** 2
+    qidx = np.array([solver.ados.idx(lab) for lab in h.labels()])
+    full = np.concatenate([qidx[i] * d2 + h.class_idx[h.cls[i]] for i in range(len(qidx))])
+    assert abs(Lq[full][:, full] - h.generator()).max() <= 1e-13 * abs(Lq).max()
+    rho_q, ados_q = solver.steady_state()
+    for conj in (False, True):
+        rho, info = steady_state_compressed(H.full(), ex, depth, conjugation=conj)
+        assert info["converged"] and info["folded"] == conj
+        hh, y = info["hierarchy"], info["y"]
+        for lab in solver.ados.labels:
+            mem = [k for k, v in enumerate(lab) for _ in range(v)]
+            assert np.allclose(hh.ado(y, mem), ados_q.extract(lab).full(), atol=1e-10)
+
+
+def test_bosonic_partners_and_folding_conditions():
+    from nonmarkovian_neural_dynamics.compressed_heom import bosonic_partners, conjugation_applies
+    H, baths, depth = _bosonic_models()["underdamped"]
+    ex = exponents_from_qutip(baths)
+    part = bosonic_partners(ex)
+    assert part is not None and all(part[part[k]] == k for k in range(len(ex)))
+    assert part[0] == 1 and part[2] == 2                 # conjugate pair and a real exponent
+    assert conjugation_applies(H.full(), ex, depth)
+    H, baths, depth = _bosonic_models()["drude"]
+    assert bosonic_partners(exponents_from_qutip(baths)) == list(range(3))
+
+
+def test_bosonic_sweep_update_equals_fresh():
+    H, _, depth = _bosonic_models()["drude"]
+    b0 = exponents_from_qutip([DrudeLorentzBath(sigmaz(), lam=0.2, gamma=0.5, T=0.7, Nk=2)])
+    b1 = exponents_from_qutip([DrudeLorentzBath(sigmaz(), lam=0.35, gamma=0.8, T=0.4, Nk=2)])
+    for conj in (False, True):
+        h = CompressedHierarchy(H.full(), b0, depth, conjugation=conj, keep_plan=True)
+        h.update(H.full() * 1.3, b1)
+        ref = CompressedHierarchy(H.full() * 1.3, b1, depth, conjugation=conj)
+        for q in ([x + t for x in "ABC" for t in "PQ"] if conj else ["A", "B", "C"]):
+            assert abs(getattr(h, q) - getattr(ref, q)).max() < 1e-13
