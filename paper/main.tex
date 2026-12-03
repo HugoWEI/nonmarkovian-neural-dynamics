@@ -63,7 +63,10 @@ symmetry sectors that can otherwise significantly slow Krylov convergence.
 Finally, we restrict the stationary problem to the symmetry sector that
 contains the stationary state, which we identify automatically from the
 charges conserved by the system Hamiltonian and shifted by the system--bath
-coupling, and assemble the hierarchy directly on this sector.
+coupling, assemble the hierarchy directly on this sector, and keep one ADO of
+each pair related by Hermitian conjugation. We extend the two-level
+preconditioner recursively to a multilevel one and bound its error by the
+truncation errors of its levels.
 
 Numerical experiments on fermionic and bosonic systems demonstrate speed-ups of
 up to two orders of magnitude relative to sparse direct solves of the full
@@ -77,14 +80,15 @@ relative to block-Jacobi preconditioning of the reduced system. It also achieves
 convergence to a residual tolerance of $10^{-12}$ in systems where conventional
 block-Jacobi preconditioning fails.
 
-For the Anderson impurity model, this restriction reduces the reduced
-system by a further factor of about 13 without changing the iteration counts.
+For the Anderson impurity model, the restriction reduces the reduced system by
+a further factor of about 13 without changing the iteration counts, and the
+conjugate-pair folding halves it again.
 Compared with the specialised stationary solvers of HEOM-QUICK2, the
 restricted two-level solver is faster by factors of 21 to 34 in the solver
 phase and 14 to 20 end to end, with each code run to its own convergence
 criterion, and converges across all 16 tested physical parameter configurations
-without problem-specific tuning. Its peak memory remains six to seven times
-that of HEOM-QUICK2. The practical benefits of the reduction are further
+without problem-specific tuning. Its peak memory remains \pending{(factor from
+the final runs)} that of HEOM-QUICK2. The practical benefits of the reduction are further
 demonstrated in steady-state quantum transport and correlated-quench
 simulations.
 \end{abstract}
@@ -1968,6 +1972,92 @@ The numerical results of Secs.~\ref{sec:solvers} to~\ref{sec:twolevel} use the
 unrestricted representation. The restricted representation is used in
 Sec.~\ref{sec:hq2}, where both are compared.
 
+\subsection{Conjugate pairs of ADOs}\label{sec:conjugate}
+
+The fermionic hierarchy has a second exact symmetry, which relates each ADO to
+the Hermitian conjugate of another. It halves the number of independent
+unknowns again and is used by HEOM-QUICK2. In the convention of QuTiP's
+\texttt{HEOMSolver}~\cite{Lambert2023}, each fermionic exponent $k$ has a
+partner $\bar k$ of the opposite type, with the same coupling operator. For a
+multi-index $\mathbf n$ with occupied exponents $k_1 < \cdots < k_t$, we denote
+by $\bar{\mathbf n}$ the multi-index with occupied exponents
+$\bar k_1, \ldots, \bar k_t$, and by $\pi(\mathbf n)$ the parity of the
+permutation that sorts the sequence $(\bar k_1, \ldots, \bar k_t)$.
+
+\begin{proposition}\label{prop:conjugate}
+Assume that $H_S$ is Hermitian, that $\bar{\bar k} = k$ for every exponent,
+that partners have the same coupling operator and conjugate decay rates,
+$\gamma_{\bar k} = \gamma_k^*$, and that the hierarchy is built for an
+even-parity state. Then the antilinear map $\mathcal J$ defined by
+\begin{equation}
+(\mathcal J\rho)_{\bar{\mathbf n}} = c(\mathbf n)\, \rho_{\mathbf n}^\dagger ,
+\qquad c(\mathbf n) = (-1)^{t(t-1)/2 + \pi(\mathbf n)} , \quad t = |\mathbf n| ,
+\label{eq:conjugation}
+\end{equation}
+satisfies $\mathcal J^2 = I$ and commutes with the hierarchy generator,
+$\mathcal L\mathcal J = \mathcal J\mathcal L$. The stationary solution
+therefore satisfies $\rho_{\bar{\mathbf n}} = c(\mathbf n)\rho_{\mathbf n}^\dagger$.
+\end{proposition}
+
+The proof is given in Appendix~\ref{app:conjugate}. No relation between the
+coefficients $\eta_k$ and $\eta_{\bar k}$ is required. The conditions hold for
+the Lorentzian Padé baths used here and for the fermionic baths constructed by
+QuTiP. They do not involve conserved charges, so models that conserve only
+fermionic parity, such as the parity-only double dot of
+Sec.~\ref{sec:leak-numerics}, also benefit. When a condition fails, the solver
+uses the representation of Sec.~\ref{sec:compression} unchanged.
+
+\paragraph{Folded representation.} We keep one entry of each pair related by
+Eq.~\eqref{eq:conjugation}: all entries of $\rho_{\mathbf n}$ when
+$\bar{\mathbf n} \ne \mathbf n$ and $\mathbf n$ precedes $\bar{\mathbf n}$, and
+one of each pair $(a, b)$, $(b, a)$ in a self-conjugate ADO,
+$\bar{\mathbf n} = \mathbf n$. The diagonal entries of a self-conjugate ADO are
+real for $c(\mathbf n) = 1$ and imaginary for $c(\mathbf n) = -1$; the reduced
+density matrix belongs to this case. A column of the generator that refers to a
+discarded entry is folded onto the conjugate of the kept entry, with the factor
+$c(\mathbf n)$. Each block of the generator then acts as the real-linear map
+\begin{equation}
+x \mapsto Px + Q\,x^* ,
+\label{eq:real-linear}
+\end{equation}
+which we store as the two complex sparse matrices $P$ and $Q$, only on the rows
+of kept entries. Because the generator commutes with $\mathcal J$, the rows of
+discarded entries are the conjugates of kept rows and carry no further
+information. The folding acts within each tier, so the reduction of
+Sec.~\ref{sec:elimination}, the two-level preconditioner and its multilevel
+extension keep their form. The inverses of the deepest-tier blocks and of the
+block-diagonal part of $T$ are computed in this real-linear form.
+
+\paragraph{Real formulation of the solve.} The folded operator is linear over
+the real numbers but not over the complex numbers, so we solve it in real
+arithmetic, on the interleaved real and imaginary parts of the kept entries.
+For a diagonal entry of a self-conjugate ADO, the component that must vanish
+(the imaginary part for $c(\mathbf n) = 1$ and the real part for
+$c(\mathbf n) = -1$) receives the equation that sets it to zero. The trace
+condition replaces the real part of the first equation, as before. Any solution
+of this real system is invariant under $\mathcal J$ and solves the stationary
+equations, so the system is nonsingular whenever the stationary state is
+unique. The preconditioner is built from the same real blocks: real
+$2m \times 2m$ blocks for the block-diagonal inverses, which include the
+equations of the vanishing components, and a real dense factorisation at the
+coarsest level. The number of real unknowns of the folded system is close to the
+number of complex unknowns of the restricted system, so the Krylov vectors and
+the coarse factors occupy about half the memory, and each stored coupling is
+kept once instead of twice.
+
+\paragraph{Dimensions.} For the Anderson impurity model with $N = 4$ and
+$N_{\mathrm P} = 5, 7, 9$, folding reduces the restricted reduced system from
+$2{,}932$, $6{,}724$ and $12{,}884$ complex unknowns to $1{,}492$, $3{,}396$
+and $6{,}484$. Between 79 and 211 ADOs are self-conjugate. The folded full
+hierarchy at $N_{\mathrm P} = 9$ contains $52{,}964$ complex unknowns, against
+$93{,}444$ in HEOM-QUICK2's representation of the same hierarchy.
+
+\paragraph{Bath exponents.} The coefficients and decay rates of the Lorentzian
+Padé baths are computed by our own implementation of the Padé decomposition of
+Ref.~\cite{HuXuYan2010}, in the order and with the pairing of QuTiP. They agree
+with QuTiP's to within $2\times10^{-16}$ relative, and the solver no longer
+imports QuTiP at run time.
+
 \section{Two-level preconditioning}\label{sec:twolevel}
 
 \subsection{Structure of the reduced hierarchy}\label{sec:induced}
@@ -2686,7 +2776,8 @@ $S_E\mathcal P^{(1)}$.
 recursion at the first level whose operator can be factorised densely within a
 prescribed memory budget (4\,MiB in the computations reported here). The
 recursion is applied to the restricted representation of
-Sec.~\ref{sec:compression}, with ADO blocks of variable size.
+Sec.~\ref{sec:compression}, with ADO blocks of variable size, and in the real
+arithmetic of the conjugate-pair representation of Sec.~\ref{sec:conjugate}.
 
 \subsection{Numerical performance and robustness}\label{sec:twolevel-numerics}
 
@@ -2984,8 +3075,12 @@ Hermitian-conjugate relationships between ADOs, uses real arithmetic and never
 assembles the hierarchy generator. We report two versions of our solver. The
 unrestricted version stores the full generator and keeps the symmetry-imposed
 zeros as coordinates. The restricted version of Sec.~\ref{sec:compression}
-uses the same charge conservation as HEOM-QUICK2, but no conjugate relationships,
-and stores the blocks $A$, $B$ and $C$ of the generator on the physical sector.
+uses the same charge conservation as HEOM-QUICK2 and stores the blocks $A$, $B$
+and $C$ of the generator on the physical sector. With the folding of
+Sec.~\ref{sec:conjugate}, it also uses the conjugate relationships between
+ADOs. \pending{The timings below were obtained before the folding and the
+multilevel coarse solve were introduced, and will be replaced by the final
+runs.}
 For $N_{\mathrm P} = 7$ and $N = 4$, HEOM-QUICK2 solves for $39{,}844$ complex
 unknowns. Our unrestricted reduced hierarchy has $87{,}824$ and our restricted
 reduced hierarchy $6{,}724$, against $663{,}184$ in the unrestricted full
@@ -3196,12 +3291,12 @@ on those models.
 \paragraph{Perspectives arising from the comparison.} With the restricted
 representation, our solver is faster than HEOM-QUICK2 in every tested
 configuration and converges across the tested parameter grid, whereas
-HEOM-QUICK2 retains a memory advantage of a factor of six to seven. Part of
-this advantage comes from the Python runtime. The rest could be reduced by
-applying the coupling blocks without storing them, as HEOM-QUICK2 does, and by
-exploiting the Hermitian-conjugate relationships between ADOs, which we do not
-use. These developments are complementary to the reduction and preconditioning
-methods introduced in this work.
+HEOM-QUICK2 retains a memory advantage. Part of this advantage comes from the
+Python runtime. The conjugate-pair folding of Sec.~\ref{sec:conjugate} halves
+the stored couplings and the coarse factors, and applying the coupling blocks
+without storing them, as HEOM-QUICK2 does, would reduce the remainder. These
+developments are complementary to the reduction and preconditioning methods
+introduced in this work.
 
 \section{Physical applications}\label{sec:applications}
 
@@ -3591,33 +3686,36 @@ stationary solvers. Restricting our solver to the physical sector, as
 HEOM-QUICK2 does through its symmetry-adapted storage, reduced its end-to-end
 time by factors of 15 to 23 with unchanged iteration counts. Combined with the
 reduction and the two-level preconditioner, this makes our solver faster than
-HEOM-QUICK2 in all tested configurations. HEOM-QUICK2 still requires less
-memory, owing to its generator-free implementation, its use of
-Hermitian-conjugate relationships between ADOs and its compiled runtime.
+HEOM-QUICK2 in all tested configurations. Folding conjugate pairs of ADOs, as
+HEOM-QUICK2 also does, halves the remaining unknowns. HEOM-QUICK2 still
+requires less memory, owing to its generator-free implementation and its
+compiled runtime.
 
 \paragraph{Limitations and future directions.} The restricted implementation
-stores the inter-tier coupling blocks $B$ and $C$ on the physical sector and
-factorises the coarse operator as a dense matrix. In the tested configurations,
-its peak memory is six to seven times that of HEOM-QUICK2, of which roughly
-130\,MiB is the Python runtime and the QuTiP import used for the bath
-exponents. Applying the coupling blocks from their per-class templates without
-storing them, constructing the bath exponents without QuTiP and exploiting
-Hermitian-conjugate relationships between ADOs would reduce this further.
+stores the inter-tier coupling blocks $B$ and $C$ on the kept entries, and its
+peak memory remains above that of HEOM-QUICK2 \pending{by a factor to be
+updated with the final runs}, of which about 57\,MiB is the Python runtime
+with NumPy and SciPy. Applying the coupling blocks from their per-class
+templates without storing them would reduce the remainder, but it requires
+compiled kernels to avoid slowing down each iteration.
 
-The dense coarse factorisation scales with the square of the number of
-unknowns in tiers $0$ to $N-2$, and becomes prohibitive for deeper hierarchies
-or larger Hilbert spaces. It could be replaced by an iterative solution of the
-coarse equations, or by applying the elimination recursively to further
-hierarchy levels. Such extensions would require controlling the accuracy of the
-inner solves and their influence on the convergence of the outer iterative
-method.
+The multilevel construction of Sec.~\ref{sec:multilevel} removes the quadratic
+cost of the coarse factorisation, but its convergence guarantee,
+Theorem~\ref{thm:multilevel}, is a sufficient condition whose constants we have
+not evaluated on the benchmarks, and each added level slightly increases the
+number of GMRES iterations. Neumann orders chosen level by level, as the bound
+suggests, are a natural refinement.
 
 The restriction uses only $U(1)$ charges that are diagonal in the
-computational basis. Systems that conserve only fermionic parity, such as the
-parity-only double dot of Sec.~\ref{sec:leak-numerics}, are not compressed, and
-conserved quantities that are not diagonal in the occupation basis, such as
-total spin, would require a symmetry-adapted basis. The timing comparison with
-HEOM-QUICK2 is limited to the Anderson impurity model, since the other models
+computational basis, and the folding requires conjugate partner rates and an
+even-parity hierarchy. Both are implemented for fermionic baths only, although
+the bosonic hierarchy has analogous symmetries. Conserved quantities that are
+not diagonal in the occupation basis, such as total spin, would require a
+symmetry-adapted basis. Systems that conserve only fermionic parity, such as
+the parity-only double dot of Sec.~\ref{sec:leak-numerics}, are folded but not
+restricted.
+
+The timing comparison with HEOM-QUICK2 is limited to the Anderson impurity model, since the other models
 cannot be configured in the tested HEOM-QUICK2 implementation without modifying
 its source code.
 
@@ -3676,9 +3774,11 @@ unchanged iteration counts. Compared with the specialised stationary solvers of
 HEOM-QUICK2, the restricted two-level solver is faster by factors of 21 to 34
 during the solver phase and 14 to 20 end to end, under each code's own stopping
 criterion, and converges across all 16 tested physical parameter configurations
-without problem-specific tuning. HEOM-QUICK2 still requires six to seven times
-less memory, which generator-free operator applications and conjugate
-relationships between ADOs could reduce.
+without problem-specific tuning. Folding conjugate pairs of ADOs halves the
+remaining unknowns, and the recursive multilevel coarse solve removes the
+quadratic cost of the coarse factorisation for deeper hierarchies.
+HEOM-QUICK2 still requires less memory \pending{(factor from the final
+runs)}, which generator-free operator applications could reduce.
 
 The applications to stationary quantum transport and correlated quantum
 dynamics demonstrate how the proposed reduction can facilitate physical
