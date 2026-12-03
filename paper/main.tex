@@ -1949,7 +1949,10 @@ unrestricted generator. The ADOs of each tier are enumerated in
 colexicographic order, so that the position of any ADO follows from its occupied
 exponents through the combinatorial number system; the neighbours and
 conjugate partners of all ADOs are therefore located by direct index
-computation, without sorting or searching. ADOs with equal charges form a class, within which the
+computation, without sorting or searching. When fermionic and bosonic
+exponents are combined, an ADO is a set of fermionic exponents and a multiset
+of bosonic ones, and its position within a tier combines the colexicographic
+ranks of the two parts. ADOs with equal charges form a class, within which the
 allowed entries and the restriction of $\mathcal L_S$ are identical; the
 Anderson hierarchies above contain 41 classes. The coupling block between
 $\rho_{\mathbf n}$ and $\rho_{\mathbf n-\mathbf e_k}$ depends, up to a scalar
@@ -1965,12 +1968,15 @@ in a prescribed memory budget, and otherwise apply the recursive construction of
 Sec.~\ref{sec:multilevel}.
 
 The implementation follows the conventions of QuTiP's \texttt{HEOMSolver} for
-fermionic baths, including the fermionic signs and the \texttt{odd\_parity}
-option. For models with two, one and no conserved charges, the restricted
+fermionic, bosonic and mixed baths, including the fermionic signs, which count
+only fermionic exponents, and the \texttt{odd\_parity} option. For models with two, one and no conserved charges, the restricted
 generator agrees with QuTiP's generator restricted to $\mathcal V$ to within
 $10^{-13}$ relative to its largest entry, and QuTiP's generator has no entries
 coupling $\mathcal V$ to its complement. The stationary states and higher-tier
-ADOs agree with QuTiP's direct solution to within $10^{-10}$.
+ADOs agree with QuTiP's direct solution to within $10^{-10}$. The same checks
+hold for an Anderson impurity coupled to Lorentzian leads and, through its
+occupation, to a Drude--Lorentz or underdamped bosonic bath, with two
+conserved charges and, after adding pairing and spin-flip terms, with none.
 
 The numerical results of Secs.~\ref{sec:solvers} to~\ref{sec:twolevel} use the
 unrestricted representation. The restricted representation is used in
@@ -2084,6 +2090,22 @@ $q_k = -q_k^*$, and real charges then give $q_k = 0$. Such an $F$ commutes with
 $H_S$ and with every coupling operator, so it is conserved by the full dynamics
 and the stationary state is not unique unless $F$ is a multiple of the
 identity. The solver issues a warning in this case.
+
+\paragraph{Mixed hierarchies.} When a hierarchy contains both fermionic and
+bosonic exponents, as for a quantum dot coupled to electronic leads and to a
+vibrational mode, the two symmetries combine. The bosonic terms carry no sign
+factors and leave the fermionic occupations unchanged, so the map
+$\mathcal J$ of Eq.~\eqref{eq:conjugation}, with $t$ and $\pi(\mathbf n)$
+taken over the fermionic exponents only, commutes with the generator under the
+conditions of Proposition~\ref{prop:conjugate} for the fermionic exponents and
+those stated above for the bosonic ones. The restriction also applies: the
+bosonic coupling operators must conserve the charges, as the occupation of the
+dot does, while the fermionic leads exchange charge with the system and the
+stationary state remains unique. For an Anderson impurity with $N_{\mathrm P} = 7$
+and a Drude--Lorentz bath on the dot occupation at $N = 4$, the hierarchy
+contains $54{,}151$ ADOs. The restriction keeps the two charges of the Anderson
+model, and folding reduces the unknowns of the restricted hierarchy from
+$59{,}964$ to $30{,}444$.
 
 \paragraph{Bath exponents.} The coefficients and decay rates of the Lorentzian
 Padé baths are computed by our own implementation of the Padé decomposition of
@@ -3800,8 +3822,7 @@ The restriction uses only $U(1)$ charges that are diagonal in the
 computational basis, and applies to fermionic baths only, since a charge of a
 bosonic hierarchy with Hermitian coupling operators makes the stationary state
 non-unique. The folding requires conjugate partner rates and, for fermionic
-baths, an even-parity hierarchy. It is implemented for both kinds of bath,
-but the solver does not yet support hierarchies that mix them. Conserved quantities that are
+baths, an even-parity hierarchy. Conserved quantities that are
 not diagonal in the occupation basis, such as total spin, would require a
 symmetry-adapted basis. Systems that conserve only fermionic parity, such as
 the parity-only double dot of Sec.~\ref{sec:leak-numerics}, are folded but not

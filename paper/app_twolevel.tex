@@ -289,6 +289,15 @@ $\mathcal J$ with $c(\mathbf n) = 1$ therefore commutes with $\mathcal L$, and
 the stationary argument above applies unchanged. For a Drude--Lorentz bath with
 real coefficients and rates, every exponent is its own partner.
 
+\paragraph{Mixed hierarchies.} In QuTiP's mixed hierarchy, $t$ and
+$s(\mathbf n, k)$ in the fermionic terms count only fermionic exponents, and the
+bosonic terms are those above, whatever the fermionic occupations. With $t$ and
+$\pi(\mathbf n)$ defined over the fermionic exponents, a bosonic term relates
+ADOs with the same fermionic occupations and hence the same $c(\mathbf n)$, and
+the bosonic argument applies to it with this common factor. A fermionic term
+leaves the bosonic occupations unchanged, so the fermionic argument applies
+without modification.
+
 \paragraph{Numerical check.} For the Anderson impurity model and for two
 spinless orbitals with interorbital hopping, $\|\mathcal L\mathcal J y -
 \mathcal J\mathcal L y\|$ relative to $\|\mathcal L y\|$ is about $10^{-16}$
