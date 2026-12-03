@@ -18,7 +18,7 @@ for path in sys.argv[1:]:
         cells[key][m] = (f"{t:.1f} s ({r.get('iterations')})", r.get("n_up"))
 base = ["HQ2 tfqmr", "HQ2 jacobi", "HQ2 bicg"]
 seen = {m for row in cells.values() for m in row}
-methods = [m for m in base if m in seen] + sorted((m for m in seen if "damping" in m), key=lambda s: float(s.split(" x")[1].split()[0])) + [m for m in ("ours twolevel0", "ours redbj") if m in seen]
+methods = [m for m in base if m in seen] + sorted((m for m in seen if "damping" in m), key=lambda s: float(s.split(" x")[1].split()[0])) + [m for m in ("ours compressed", "ours twolevel0", "ours redbj") if m in seen]
 print("| Γ | kT | U | " + " | ".join(methods) + " | max Δ<n_up> |")
 print("|---" * (4 + len(methods)) + "|")
 fails = defaultdict(int); tried = defaultdict(int)

@@ -15,7 +15,7 @@ jobs_file=$(mktemp)
 for G in $GAMMAS; do for T in $TEMPS; do for U in $US; do
   P="G=$G:T=$T:U=$U"
   for m in tfqmr jacobi; do echo "$PY -I $HERE/run_hq2.py $BIN $F $CASE:$m:1e-10:$P:timeout=$TIMEOUT" >> "$jobs_file"; done
-  for m in twolevel0 redbj; do
+  for m in ${OURS_METHODS:-compressed twolevel0 redbj}; do
     echo "timeout $TIMEOUT $PY $HERE/run_ours.py $REPO $F $CASE:$m:1e-12:$P || echo '{\"case\":\"anderson:$CASE\",\"method\":\"$m\",\"G\":$G,\"kT\":$T,\"U\":$U,\"converged\":false,\"status\":\"timeout/crash\"}' >> $F" >> "$jobs_file"
   done
 done; done; done

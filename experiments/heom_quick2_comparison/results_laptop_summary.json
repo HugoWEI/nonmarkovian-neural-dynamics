@@ -37,17 +37,34 @@
   },
   {
    "case": "anderson:5:4",
+   "method": "ours compressed",
+   "runs": 5,
+   "solver_s": 0.028965597999984993,
+   "solver_min": 0.026711630999955105,
+   "solver_max": 0.03024418100000048,
+   "end_to_end_s": 0.07792949800000315,
+   "end_to_end_min": 0.07087215899997545,
+   "end_to_end_max": 0.08240779199999793,
+   "assembly_s": 0.049473504000019375,
+   "iterations": 6,
+   "peak_MiB": 122.41796875,
+   "unknowns": 2932,
+   "residual": 1.5072132409986306e-15,
+   "n_up": 0.5038535958612617
+  },
+  {
+   "case": "anderson:5:4",
    "method": "ours redbj",
    "runs": 5,
-   "solver_s": 0.3992314850000014,
-   "solver_min": 0.3902623829999925,
-   "solver_max": 0.4333611810000093,
-   "end_to_end_s": 1.041931231999996,
-   "end_to_end_min": 1.0276732469999956,
-   "end_to_end_max": 1.0781734060000048,
-   "assembly_s": 0.6444240900000011,
+   "solver_s": 0.47952490000000125,
+   "solver_min": 0.444401245999984,
+   "solver_max": 0.5357005569999842,
+   "end_to_end_s": 1.2776617719999876,
+   "end_to_end_min": 1.2621550509999793,
+   "end_to_end_max": 1.4040485310000008,
+   "assembly_s": 0.8180376010000145,
    "iterations": 38,
-   "peak_MiB": 334.89453125,
+   "peak_MiB": 334.73046875,
    "unknowns": 37200,
    "residual": 6.103109673447513e-15,
    "n_up": 0.5038535958670224
@@ -56,15 +73,15 @@
    "case": "anderson:5:4",
    "method": "ours twolevel0",
    "runs": 5,
-   "solver_s": 0.3076154700000018,
-   "solver_min": 0.3058473069999934,
-   "solver_max": 0.32543181500000173,
-   "end_to_end_s": 0.9675623549999983,
-   "end_to_end_min": 0.9456524729999956,
-   "end_to_end_max": 1.2189214760000002,
-   "assembly_s": 0.6441562740000109,
+   "solver_s": 0.3865748449999842,
+   "solver_min": 0.36042748599999186,
+   "solver_max": 0.40010686800002304,
+   "end_to_end_s": 1.2103430460000197,
+   "end_to_end_min": 1.1710526749999985,
+   "end_to_end_max": 1.2801076279999961,
+   "assembly_s": 0.8168622540000001,
    "iterations": 6,
-   "peak_MiB": 399.06640625,
+   "peak_MiB": 400.265625,
    "unknowns": 37200,
    "residual": 1.5072359495546191e-15,
    "n_up": 0.5038535958612919
@@ -105,17 +122,34 @@
   },
   {
    "case": "anderson:7:4",
+   "method": "ours compressed",
+   "runs": 5,
+   "solver_s": 0.08366865099998222,
+   "solver_min": 0.07943139399998245,
+   "solver_max": 0.08981725199998891,
+   "end_to_end_s": 0.175899754999989,
+   "end_to_end_min": 0.17410242199997583,
+   "end_to_end_max": 0.1871119460000159,
+   "assembly_s": 0.09467102799999338,
+   "iterations": 6,
+   "peak_MiB": 156.7109375,
+   "unknowns": 6724,
+   "residual": 2.8673091329641032e-15,
+   "n_up": 0.5039049808641484
+  },
+  {
+   "case": "anderson:7:4",
    "method": "ours redbj",
    "runs": 5,
-   "solver_s": 1.3471570560000146,
-   "solver_min": 1.2664240169999914,
-   "solver_max": 1.4107991009999985,
-   "end_to_end_s": 3.316719199000005,
-   "end_to_end_min": 3.186938213999994,
-   "end_to_end_max": 3.4366579339999994,
-   "assembly_s": 1.9695621429999903,
+   "solver_s": 1.4775670410000146,
+   "solver_min": 1.384850561999997,
+   "solver_max": 1.5714826610000046,
+   "end_to_end_s": 3.966962814999988,
+   "end_to_end_min": 3.539772438,
+   "end_to_end_max": 4.229711522999992,
+   "assembly_s": 2.4727741639999863,
    "iterations": 39,
-   "peak_MiB": 822.109375,
+   "peak_MiB": 822.17578125,
    "unknowns": 87824,
    "residual": 3.0347584204143393e-15,
    "n_up": 0.5039049808664967
@@ -124,15 +158,15 @@
    "case": "anderson:7:4",
    "method": "ours twolevel0",
    "runs": 5,
-   "solver_s": 1.0062905279999939,
-   "solver_min": 0.9904904939999994,
-   "solver_max": 1.0897204359999932,
-   "end_to_end_s": 2.982904308000002,
-   "end_to_end_min": 2.9405680950000033,
-   "end_to_end_max": 3.8678751850000026,
-   "assembly_s": 1.968419522999998,
+   "solver_s": 1.233242830999984,
+   "solver_min": 1.1059787370000436,
+   "solver_max": 1.2689353069999925,
+   "end_to_end_s": 3.8287421279999876,
+   "end_to_end_min": 3.3827995750000355,
+   "end_to_end_max": 4.044768036999983,
+   "assembly_s": 2.559806820999995,
    "iterations": 6,
-   "peak_MiB": 886.0078125,
+   "peak_MiB": 890.625,
    "unknowns": 87824,
    "residual": 2.7611842417408027e-15,
    "n_up": 0.503904980864081
@@ -173,17 +207,34 @@
   },
   {
    "case": "anderson:9:4",
+   "method": "ours compressed",
+   "runs": 5,
+   "solver_s": 0.23992943000001787,
+   "solver_min": 0.20678486899998916,
+   "solver_max": 0.25580680799998845,
+   "end_to_end_s": 0.43616009100000497,
+   "end_to_end_min": 0.37044394600002306,
+   "end_to_end_max": 0.44488596799999414,
+   "assembly_s": 0.18907916000000569,
+   "iterations": 6,
+   "peak_MiB": 225.60546875,
+   "unknowns": 12884,
+   "residual": 1.4949520531171633e-15,
+   "n_up": 0.5039101242151295
+  },
+  {
+   "case": "anderson:9:4",
    "method": "ours redbj",
    "runs": 5,
-   "solver_s": 2.8493751949999933,
-   "solver_min": 2.8225648020000023,
-   "solver_max": 2.9277784179999955,
-   "end_to_end_s": 8.299879048000008,
-   "end_to_end_min": 8.182754210000013,
-   "end_to_end_max": 8.803396346999996,
-   "assembly_s": 5.450503853000015,
+   "solver_s": 3.5175625300000206,
+   "solver_min": 3.427456033999988,
+   "solver_max": 4.122642556000017,
+   "end_to_end_s": 10.31393104,
+   "end_to_end_min": 9.491203058999986,
+   "end_to_end_max": 10.691128734000017,
+   "assembly_s": 6.634977726999978,
    "iterations": 39,
-   "peak_MiB": 1854.1328125,
+   "peak_MiB": 1853.8671875,
    "unknowns": 171216,
    "residual": 2.3371717341343543e-15,
    "n_up": 0.5039101242179653
@@ -192,15 +243,15 @@
    "case": "anderson:9:4",
    "method": "ours twolevel0",
    "runs": 5,
-   "solver_s": 2.727035588999968,
-   "solver_min": 2.6515881970000237,
-   "solver_max": 2.9977778499999985,
-   "end_to_end_s": 7.963330052000003,
-   "end_to_end_min": 7.8648539060000076,
-   "end_to_end_max": 8.249269206999998,
-   "assembly_s": 5.251491356999999,
+   "solver_s": 3.282011945000022,
+   "solver_min": 3.050138482999955,
+   "solver_max": 4.019682607999982,
+   "end_to_end_s": 10.05001654199998,
+   "end_to_end_min": 8.869203488999972,
+   "end_to_end_max": 10.931245635999971,
+   "assembly_s": 6.586625041000019,
    "iterations": 6,
-   "peak_MiB": 2024.796875,
+   "peak_MiB": 2032.25,
    "unknowns": 171216,
    "residual": 1.4768307021912791e-15,
    "n_up": 0.5039101242151826
@@ -219,7 +270,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 1750,
    "HEOM-QUICK2 Jacobi x10 damping": 3400,
    "ours two-level (0,0)": 8,
-   "ours reduced BJ": 69
+   "ours reduced BJ": 69,
+   "ours compressed (0,0)": 8
   },
   {
    "G": 0.1,
@@ -232,7 +284,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 2050,
    "HEOM-QUICK2 Jacobi x10 damping": 4100,
    "ours two-level (0,0)": 5,
-   "ours reduced BJ": 55
+   "ours reduced BJ": 55,
+   "ours compressed (0,0)": 5
   },
   {
    "G": 0.1,
@@ -245,7 +298,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 550,
    "HEOM-QUICK2 Jacobi x10 damping": 1100,
    "ours two-level (0,0)": 6,
-   "ours reduced BJ": 38
+   "ours reduced BJ": 38,
+   "ours compressed (0,0)": 6
   },
   {
    "G": 0.1,
@@ -258,7 +312,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 1300,
    "HEOM-QUICK2 Jacobi x10 damping": 2650,
    "ours two-level (0,0)": 5,
-   "ours reduced BJ": 34
+   "ours reduced BJ": 34,
+   "ours compressed (0,0)": 5
   },
   {
    "G": 0.5,
@@ -271,7 +326,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 1950,
    "HEOM-QUICK2 Jacobi x10 damping": 3900,
    "ours two-level (0,0)": 15,
-   "ours reduced BJ": 270
+   "ours reduced BJ": 270,
+   "ours compressed (0,0)": 15
   },
   {
    "G": 0.5,
@@ -284,7 +340,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 1400,
    "HEOM-QUICK2 Jacobi x10 damping": 2750,
    "ours two-level (0,0)": 11,
-   "ours reduced BJ": 161
+   "ours reduced BJ": 161,
+   "ours compressed (0,0)": 11
   },
   {
    "G": 0.5,
@@ -297,7 +354,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 1050,
    "HEOM-QUICK2 Jacobi x10 damping": 2050,
    "ours two-level (0,0)": 10,
-   "ours reduced BJ": 73
+   "ours reduced BJ": 73,
+   "ours compressed (0,0)": 10
   },
   {
    "G": 0.5,
@@ -310,7 +368,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 1950,
    "HEOM-QUICK2 Jacobi x10 damping": 3850,
    "ours two-level (0,0)": 11,
-   "ours reduced BJ": 67
+   "ours reduced BJ": 67,
+   "ours compressed (0,0)": 11
   },
   {
    "G": 1,
@@ -323,7 +382,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 1600,
    "HEOM-QUICK2 Jacobi x10 damping": 3200,
    "ours two-level (0,0)": 14,
-   "ours reduced BJ": 444
+   "ours reduced BJ": 444,
+   "ours compressed (0,0)": 14
   },
   {
    "G": 1,
@@ -336,7 +396,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 2050,
    "HEOM-QUICK2 Jacobi x10 damping": 4050,
    "ours two-level (0,0)": 15,
-   "ours reduced BJ": 276
+   "ours reduced BJ": 276,
+   "ours compressed (0,0)": 15
   },
   {
    "G": 1,
@@ -349,7 +410,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 700,
    "HEOM-QUICK2 Jacobi x10 damping": 1450,
    "ours two-level (0,0)": 11,
-   "ours reduced BJ": 100
+   "ours reduced BJ": 100,
+   "ours compressed (0,0)": 11
   },
   {
    "G": 1,
@@ -362,7 +424,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 1700,
    "HEOM-QUICK2 Jacobi x10 damping": 3350,
    "ours two-level (0,0)": 14,
-   "ours reduced BJ": 102
+   "ours reduced BJ": 102,
+   "ours compressed (0,0)": 14
   },
   {
    "G": 2,
@@ -375,7 +438,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 2100,
    "HEOM-QUICK2 Jacobi x10 damping": 4200,
    "ours two-level (0,0)": 12,
-   "ours reduced BJ": 742
+   "ours reduced BJ": 742,
+   "ours compressed (0,0)": 12
   },
   {
    "G": 2,
@@ -388,7 +452,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 2300,
    "HEOM-QUICK2 Jacobi x10 damping": 4550,
    "ours two-level (0,0)": 17,
-   "ours reduced BJ": 490
+   "ours reduced BJ": 490,
+   "ours compressed (0,0)": 17
   },
   {
    "G": 2,
@@ -401,7 +466,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 800,
    "HEOM-QUICK2 Jacobi x10 damping": 1550,
    "ours two-level (0,0)": 12,
-   "ours reduced BJ": 172
+   "ours reduced BJ": 172,
+   "ours compressed (0,0)": 12
   },
   {
    "G": 2,
@@ -414,7 +480,8 @@
    "HEOM-QUICK2 Jacobi x5 damping": 1000,
    "HEOM-QUICK2 Jacobi x10 damping": 2000,
    "ours two-level (0,0)": 15,
-   "ours reduced BJ": 171
+   "ours reduced BJ": 171,
+   "ours compressed (0,0)": 15
   }
  ],
  "speed_concurrent": [
@@ -563,5 +630,6 @@
    "n_up": 0.5039101242152
   }
  ],
- "note_speed": "speed: isolated runs (one at a time, 1 thread, 5 repeats, WSL2 local machine); speed_concurrent: earlier runs with four executing concurrently, 3 repeats."
+ "note_speed": "speed: isolated runs (one at a time, 1 thread, 5 repeats, WSL2 local machine); speed_concurrent: earlier runs with four executing concurrently, 3 repeats.",
+ "note_robustness_compressed": "ours compressed (0,0): cloud VM, one run at a time (results_cloud/robust_5_4_compressed.jsonl); iteration counts equal the uncompressed two-level solver at every point."
 }

@@ -60,6 +60,10 @@ overcomes convergence difficulties encountered with conventional block-Jacobi
 preconditioning. We also develop a symmetry-preserving implementation of the
 spectral inverse, preventing the amplification of rounding errors across
 symmetry sectors that can otherwise significantly slow Krylov convergence.
+Finally, we restrict the stationary problem to the symmetry sector that
+contains the stationary state, which we identify automatically from the
+charges conserved by the system Hamiltonian and shifted by the system--bath
+coupling, and assemble the hierarchy directly on this sector.
 
 Numerical experiments on fermionic and bosonic systems demonstrate speed-ups of
 up to two orders of magnitude relative to sparse direct solves of the full
@@ -73,12 +77,14 @@ relative to block-Jacobi preconditioning of the reduced system. It also achieves
 convergence to a residual tolerance of $10^{-12}$ in systems where conventional
 block-Jacobi preconditioning fails.
 
-Compared with the specialised stationary solvers of HEOM-QUICK2, our two-level
-solver is faster by factors of 1.8 to 2.8 in the solver phase, with each code
-run to its own convergence criterion, and achieves
-convergence across all 16 tested physical parameter configurations without
-problem-specific tuning, although our current implementation requires
-substantially more memory. The practical benefits of the reduction are further
+For the Anderson impurity model, this restriction reduces the reduced
+system by a further factor of about 13 without changing the iteration counts.
+Compared with the specialised stationary solvers of HEOM-QUICK2, the
+restricted two-level solver is faster by factors of 21 to 34 in the solver
+phase and 14 to 20 end to end, with each code run to its own convergence
+criterion, and converges across all 16 tested physical parameter configurations
+without problem-specific tuning. Its peak memory remains six to seven times
+that of HEOM-QUICK2. The practical benefits of the reduction are further
 demonstrated in steady-state quantum transport and correlated-quench
 simulations.
 \end{abstract}
@@ -175,7 +181,10 @@ For non-diagonal system Hamiltonians, we exploit the spectral and symmetry
 structures of the local operators to reduce the cost of their inversion. We
 examine how finite-precision arithmetic can break the invariance of physical
 symmetry sectors during Krylov iterations and show how preserving these
-symmetries improves numerical convergence.
+symmetries improves numerical convergence. We then restrict the stationary
+problem to the sector containing the stationary state, using conserved charges
+that are identified automatically, and assemble the hierarchy directly on that
+sector.
 
 We then investigate whether the dimensional reduction can be extended to
 subsequent tiers of the hierarchy. Although the couplings introduced by the
@@ -830,9 +839,13 @@ x_m = \underset{x \in x_0 + \mathcal{K}_m(S_E, r_0)}{\arg\min}
 \| e_x - S_E x \|_2 .
 \end{equation}
 The construction of the Krylov subspace requires successive applications of
-$S_E$, which can be performed using the matrix-free formulation above. In our
-implementation, the original hierarchy generator remains stored in memory; only
-the explicit construction of the reduced matrix is avoided.
+$S_E$, which can be performed using the matrix-free formulation above. In the
+unrestricted implementation used in this section, the original hierarchy
+generator remains stored in memory; only the explicit construction of the
+reduced matrix is avoided. Section~\ref{sec:compression} describes a
+representation restricted to the physical symmetry sector, in which the
+generator is assembled only on that sector and the deepest-tier block is not
+stored.
 
 Unlike the sparse direct method, this iterative approach avoids the fill-in
 associated with matrix factorisation. Its computational cost instead depends on
@@ -1815,6 +1828,144 @@ These results motivate explicitly preserving the symmetry structure of the
 hierarchy whenever the application of its generator involves transformations
 that may introduce numerical components outside the physical sector.
 
+\subsection{Restriction to the physical sector}\label{sec:compression}
+
+The sector-preserving implementations of Sec.~\ref{sec:symmetry} keep the
+components outside the physical sector at exactly zero, but they still store
+and process them. When the conserved observables are diagonal in the
+computational basis, these coordinates can be removed from the numerical
+representation altogether. The stationary problem is then posed on the physical
+sector only, without any approximation.
+
+\paragraph{Selection rule.} Let $F^{(1)}, \ldots, F^{(g)}$ be commuting
+Hermitian observables that are diagonal in the computational basis,
+$F^{(c)}|a\rangle = f^{(c)}_a|a\rangle$, and satisfy $[H_S, F^{(c)}] = 0$. We
+assume that, for every exponent $k$, the superoperator
+$\mathcal{A}_{\mathbf n,k}$ in Eq.~\eqref{eq:heom-general} is a combination of
+left and right multiplications by an operator $X_k$ with
+$[F^{(c)}, X_k] = -q^{(c)}_k X_k$, and that $\mathcal{C}_{\mathbf n,k}$ is a
+combination of left and right multiplications by an operator $Y_k$ with
+$[F^{(c)}, Y_k] = q^{(c)}_k Y_k$. For fermionic baths coupled through creation
+and annihilation operators, $X_k$ and $Y_k$ are the coupling operator and its
+adjoint, and $q^{(c)}_k = \pm 1$ is the charge transferred by exponent $k$. We
+assign to each ADO the charges
+\begin{equation}
+q^{(c)}(\mathbf n) = \sum_{k=1}^{K} n_k\, q^{(c)}_k
+\end{equation}
+and define the physical sector $\mathcal V$ as the set of hierarchies whose
+entries satisfy
+\begin{equation}
+\langle a|\rho_{\mathbf n}|b\rangle = 0
+\quad \text{unless} \quad
+f^{(c)}_a - f^{(c)}_b = q^{(c)}(\mathbf n)
+\quad \text{for all } c .
+\label{eq:selection-rule}
+\end{equation}
+
+\begin{proposition}\label{prop:sector}
+Under these assumptions, $\mathcal V$ is invariant under the hierarchy
+generator and contains the unique stationary solution of the trace-constrained
+problem.
+\end{proposition}
+
+\begin{proof}
+The terms $i\mathcal L_S$ and $n_k\gamma_k\mathcal I$ map $|a\rangle\langle b|$
+to combinations of $|a'\rangle\langle b'|$ with
+$f^{(c)}_{a'} - f^{(c)}_{b'} = f^{(c)}_a - f^{(c)}_b$, since $H_S$ commutes
+with $F^{(c)}$. An entry $|a\rangle\langle b|$ of $\rho_{\mathbf n+\mathbf e_k}$
+that is allowed by Eq.~\eqref{eq:selection-rule} satisfies
+$f^{(c)}_a - f^{(c)}_b = q^{(c)}(\mathbf n) + q^{(c)}_k$. Left or right
+multiplication by $X_k$ lowers this difference by $q^{(c)}_k$, so
+$\mathcal A_{\mathbf n,k}$ maps it to entries of $\rho_{\mathbf n}$ that are
+allowed. The same argument applies to $\mathcal C_{\mathbf n,k}$, which raises
+the difference by $q^{(c)}_k$. The trace condition involves only the diagonal
+entries of $\rho_{\mathbf 0}$, for which $q^{(c)}(\mathbf 0) = 0$, and the
+right-hand side therefore lies in $\mathcal V$. Uniqueness of the stationary
+solution then places it in $\mathcal V$.
+\end{proof}
+
+Since $\mathcal V$ is a direct sum of subspaces of individual ADOs, it is
+compatible with the partition into tiers. The blocks $A$, $B$, $C$ and $D$ of
+Sec.~\ref{sec:elimination}, the inverse $D^{-1}$, the block-diagonal part
+of $T$ and the coarse operator of Sec.~\ref{sec:twolevel-construction} all map
+the corresponding parts of $\mathcal V$ into themselves. The reduction and the
+two-level preconditioner can therefore be formed directly on $\mathcal V$, and
+they coincide with the restrictions of the unrestricted operators. In exact
+arithmetic, GMRES started in $\mathcal V$ produces the same iterates in both
+representations. Removing the coordinates outside $\mathcal V$ also removes
+the mechanism of symmetry leakage described in Sec.~\ref{sec:symmetry}.
+
+\paragraph{Automatic identification of the charges.} The conserved charges do
+not have to be specified. We treat the values $f_a$ and, for each distinct
+coupling operator $Q$, the shift $\delta_Q$ as unknowns. Every off-diagonal
+element $\langle a|H_S|b\rangle \neq 0$ imposes $f_a - f_b = 0$, and every
+element $\langle a|Q|b\rangle \neq 0$ imposes $f_a - f_b = \delta_Q$. The null
+space of this homogeneous linear system, from which the constant solution
+$f_a = 1$, $\delta_Q = 0$ is removed, spans all charges that are diagonal in
+the computational basis and compatible with the coupling. For the Anderson
+impurity model of Sec.~\ref{sec:anderson}, it yields the two spin-resolved
+particle numbers. With hopping between two spinless orbitals, only the total
+particle number remains, and with a pairing term the null space is empty. In
+the last case, the representation reduces to the unrestricted one.
+
+\paragraph{Dimensions.} Table~\ref{tab:restricted-dims} compares the
+unrestricted and restricted dimensions for the Anderson impurity model with
+$N = 4$. Between 42\% and 45\% of the ADOs vanish identically, because their
+charges cannot be produced by any pair of states. The reduced system shrinks by
+a factor of about 13 in all three cases, and the coarse problem by a factor of
+about 10.
+
+\begin{table}[!htbp]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rrrrrrrrr}
+\toprule
+& & \multicolumn{2}{c}{ADOs} & \multicolumn{2}{c}{full hierarchy} &
+\multicolumn{2}{c}{reduced system} & coarse \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-9}
+$N_{\mathrm P}$ & $K$ & total & non-zero & unrestricted & restricted &
+unrestricted & restricted & restricted \\
+\midrule
+5 & 24 & 12{,}951 & 7{,}531 & 207{,}216 & 14{,}236 & 37{,}200 & 2{,}932 & 484 \\
+7 & 32 & 41{,}449 & 23{,}361 & 663{,}184 & 43{,}716 & 87{,}824 & 6{,}724 & 836 \\
+9 & 40 & 102{,}091 & 56{,}491 & 1{,}633{,}456 & 105{,}084 & 171{,}216 & 12{,}884 & 1{,}284 \\
+\bottomrule
+\end{tabular}
+\caption{Unrestricted and restricted dimensions for the Anderson impurity model
+with $N = 4$ (two conserved charges). Non-zero ADOs are those with at least one
+entry allowed by Eq.~\eqref{eq:selection-rule}. Coarse: tiers $0$ to $N-2$, on
+which the coarse operator of Sec.~\ref{sec:twolevel-construction} acts; its
+unrestricted dimensions are $4{,}816$, $8{,}464$ and $13{,}136$.}
+\label{tab:restricted-dims}
+\end{table}
+
+\paragraph{Assembly in the restricted representation.} We assemble the
+restricted generator directly from the ADO labels, without forming the
+unrestricted generator. ADOs with equal charges form a class, within which the
+allowed entries and the restriction of $\mathcal L_S$ are identical; the
+Anderson hierarchies above contain 41 classes. The coupling block between
+$\rho_{\mathbf n}$ and $\rho_{\mathbf n-\mathbf e_k}$ depends, up to a scalar
+prefactor, only on $k$ and on the class of $\mathbf n-\mathbf e_k$. It is
+therefore computed once for each pair and replicated. The unknowns are ordered
+by tier, so that $A$, $B$ and $C$ are contiguous blocks. The diagonal blocks of
+the deepest tier, $D_{\mathbf n} = -iL_S - g_{\mathbf n}I$ in
+Eq.~\eqref{eq:ado-block}, and their inverses are formed class by class from the
+restriction of $L_S$, and $D$ itself is not stored. The trace condition is imposed within the matrix--vector
+product. On the restricted representation, the LU factors of the coarse operator
+fill in almost completely, and we factorise it as a dense matrix.
+
+The implementation follows the conventions of QuTiP's \texttt{HEOMSolver} for
+fermionic baths, including the fermionic signs and the \texttt{odd\_parity}
+option. For models with two, one and no conserved charges, the restricted
+generator agrees with QuTiP's generator restricted to $\mathcal V$ to within
+$10^{-13}$ relative to its largest entry, and QuTiP's generator has no entries
+coupling $\mathcal V$ to its complement. The stationary states and higher-tier
+ADOs agree with QuTiP's direct solution to within $10^{-10}$.
+
+The numerical results of Secs.~\ref{sec:solvers} to~\ref{sec:twolevel} use the
+unrestricted representation. The restricted representation is used in
+Sec.~\ref{sec:hq2}, where both are compared.
+
 \section{Two-level preconditioning}\label{sec:twolevel}
 
 \subsection{Structure of the reduced hierarchy}\label{sec:induced}
@@ -2715,18 +2866,19 @@ during each matrix--vector product and approximately doubles the computation
 time in the tested configuration. We therefore compare our solver against the
 full-hierarchy solvers of HEOM-QUICK2.
 
-An important distinction between the two implementations concerns their
-representation of the hierarchy. HEOM-QUICK2 exploits charge and spin
-conservation to store only the symmetry-allowed entries of each ADO. It
-additionally exploits Hermitian-conjugate relationships between ADOs and uses
-real arithmetic. The hierarchy generator is never explicitly assembled. Our
-implementation, in contrast, retains the original generator in memory and
-preserves symmetry-imposed zeros without eliminating the corresponding
-coordinates from the numerical representation. Consequently, although our exact
-reduction decreases the dimension of the hierarchy, HEOM-QUICK2 may still
-operate on a substantially smaller number of unknowns. For $N_{\mathrm P} = 7$
-and $N = 4$, it solves for $39{,}844$ complex unknowns, against $87{,}824$ in our
-reduced hierarchy and $663{,}184$ in the unrestricted full hierarchy.
+The two implementations also differ in their representation of the hierarchy.
+HEOM-QUICK2 exploits charge and spin conservation to store only the
+symmetry-allowed entries of each ADO. It additionally exploits
+Hermitian-conjugate relationships between ADOs, uses real arithmetic and never
+assembles the hierarchy generator. We report two versions of our solver. The
+unrestricted version stores the full generator and keeps the symmetry-imposed
+zeros as coordinates. The restricted version of Sec.~\ref{sec:compression}
+uses the same charge conservation as HEOM-QUICK2, but no conjugate relationships,
+and stores the blocks $A$, $B$ and $C$ of the generator on the physical sector.
+For $N_{\mathrm P} = 7$ and $N = 4$, HEOM-QUICK2 solves for $39{,}844$ complex
+unknowns. Our unrestricted reduced hierarchy has $87{,}824$ and our restricted
+reduced hierarchy $6{,}724$, against $663{,}184$ in the unrestricted full
+hierarchy and $43{,}716$ in its physical sector.
 
 \subsubsection{Computational performance}\label{sec:hq2-performance}
 
@@ -2743,12 +2895,18 @@ and $\langle n_\uparrow\rangle$ to $2\times10^{-12}$.
 Both implementations are executed in the same Linux environment (WSL2) on the
 local machine, using one computational thread and a fresh process for each run,
 with one run executing at a time. The reported times are medians of five runs,
-with the range in parentheses. An earlier set of runs with four executing
-concurrently (three repeats each) gave solver-phase speed-ups of 1.4 to 2.5 and
-the same qualitative picture; the isolated runs reported here are the
+with the range in parentheses. Our runs, in both representations, were repeated
+in a later session on the same machine and environment after the restricted
+version had been implemented; the HEOM-QUICK2 runs are those of the earlier
+session. An earlier set of runs with four executing
+concurrently (three repeats each) gave solver-phase speed-ups of 1.4 to 2.5 for
+the unrestricted version and the same qualitative picture; the isolated runs reported here are the
 reference. We distinguish the solver phase, which includes the reduction and
 preconditioner construction in our implementation, from the end-to-end
-calculation, which additionally includes the preparation of the hierarchy. Our
+calculation, which additionally includes the preparation of the hierarchy
+(generator assembly with QuTiP for the unrestricted version, and the
+construction of the bath exponents with QuTiP followed by our own restricted
+assembly for the restricted version). Our
 solver-phase times are wall-clock times, whereas HEOM-QUICK2 reports the CPU time
 of its solver routine; with a single thread the two are comparable but not
 identical. End-to-end times are wall-clock times for both codes.
@@ -2759,7 +2917,9 @@ $\mathtt{crit} = 10^{-10}$, checked every 50 iterations; we stop when
 $\|e_x - S_E x\|_2 \le 10^{-12}$. The residuals reported by the two codes are
 therefore different quantities and are not directly comparable. We instead
 compare the physical observable $\langle n_\uparrow\rangle$, which agrees to
-within $6\times10^{-12}$ across all three configurations.
+within $6\times10^{-12}$ across all three configurations. The two
+representations of our solver give the same $\langle n_\uparrow\rangle$ to
+within $10^{-13}$.
 
 \begin{table}[!htbp]
 \centering\footnotesize
@@ -2768,29 +2928,35 @@ within $6\times10^{-12}$ across all three configurations.
 \toprule
 $N_{\mathrm P}$ & method & solver phase (s) & end to end (s) & iter. & memory & unknowns & own residual\\
 \midrule
-5 & \textbf{two-level GMRES} & \textbf{0.31 (0.31--0.33)} & \textbf{0.97 (0.95--1.22)} & 6 & 399 MiB & 37{,}200 & $1.5\times10^{-15}$\\
+5 & \textbf{two-level, restricted} & \textbf{0.03 (0.03--0.03)} & \textbf{0.08 (0.07--0.08)} & 6 & 122 MiB & 2{,}932 & $1.5\times10^{-15}$\\
+  & two-level, unrestricted & 0.39 (0.36--0.40) & 1.21 (1.17--1.28) & 6 & 400 MiB & 37{,}200 & $1.5\times10^{-15}$\\
   & HEOM-QUICK2 TFQMR & 0.89 (0.86--0.92) & 1.47 (1.47--1.52) & 200 & 22 MiB & 13{,}492 & $2.5\times10^{-11}$\\
   & HEOM-QUICK2 Jacobi & 0.74 (0.73--0.75) & 1.32 (1.32--1.37) & 150 & 21 MiB & 13{,}492 & $3.0\times10^{-12}$\\
 \midrule
-7 & \textbf{two-level GMRES} & \textbf{1.01 (0.99--1.09)} & \textbf{2.98 (2.94--3.87)} & 6 & 886 MiB & 87{,}824 & $2.8\times10^{-15}$\\
+7 & \textbf{two-level, restricted} & \textbf{0.08 (0.08--0.09)} & \textbf{0.18 (0.17--0.19)} & 6 & 157 MiB & 6{,}724 & $2.9\times10^{-15}$\\
+  & two-level, unrestricted & 1.23 (1.11--1.27) & 3.83 (3.38--4.04) & 6 & 891 MiB & 87{,}824 & $2.8\times10^{-15}$\\
   & HEOM-QUICK2 TFQMR & 3.14 (3.13--3.17) & 3.93 (3.88--3.93) & 250 & 28 MiB & 39{,}844 & $2.5\times10^{-12}$\\
   & HEOM-QUICK2 Jacobi & 2.81 (2.79--2.83) & 3.58 (3.57--3.62) & 200 & 25 MiB & 39{,}844 & $9.9\times10^{-13}$\\
 \midrule
-9 & \textbf{two-level GMRES} & \textbf{2.73 (2.65--3.00)} & 7.96 (7.86--8.25) & 6 & 2025 MiB & 171{,}216 & $1.5\times10^{-15}$\\
+9 & \textbf{two-level, restricted} & \textbf{0.24 (0.21--0.26)} & \textbf{0.44 (0.37--0.44)} & 6 & 226 MiB & 12{,}884 & $1.5\times10^{-15}$\\
+  & two-level, unrestricted & 3.28 (3.05--4.02) & 10.05 (8.87--10.93) & 6 & 2032 MiB & 171{,}216 & $1.5\times10^{-15}$\\
   & HEOM-QUICK2 TFQMR & 7.34 (7.25--7.71) & 8.49 (8.39--8.90) & 250 & 42 MiB & 93{,}444 & $1.9\times10^{-11}$\\
-  & HEOM-QUICK2 Jacobi & 4.96 (4.94--5.10) & \textbf{6.08 (6.08--6.24)} & 150 & 32 MiB & 93{,}444 & $1.1\times10^{-11}$\\
+  & HEOM-QUICK2 Jacobi & 4.96 (4.94--5.10) & 6.08 (6.08--6.24) & 150 & 32 MiB & 93{,}444 & $1.1\times10^{-11}$\\
 \bottomrule
 \end{tabular}
-\caption{Two-level GMRES ($m = 0$) and HEOM-QUICK2 on the Anderson impurity model
-with $N = 4$ (local machine, WSL2, one thread, one run at a time, median and
-range of five runs). Solver
-phase: wall-clock time of the reduction, preconditioner set-up and GMRES for
-ours; CPU time of the solver routine for HEOM-QUICK2. End to end: wall-clock time
-of the process, including our QuTiP generator assembly (0.64, 1.97 and 5.25\,s).
+\caption{Two-level GMRES ($m = 0$), in the restricted and unrestricted
+representations, and HEOM-QUICK2 on the Anderson impurity model with $N = 4$
+(local machine, WSL2, one thread, one run at a time, median and range of five
+runs). Solver phase: wall-clock time of the reduction, preconditioner set-up and
+GMRES for ours; CPU time of the solver routine for HEOM-QUICK2. End to end:
+wall-clock time of the process, including the preparation of our hierarchy
+(restricted: 0.05, 0.09 and 0.19\,s; unrestricted QuTiP generator assembly:
+0.82, 2.56 and 6.59\,s).
 Iterations: GMRES iterations for ours; matrix--vector products (TFQMR) or sweeps
 (Jacobi) for HEOM-QUICK2, in multiples of 50. Peak memory: peak resident set of
-the process. Unknowns: complex unknowns solved for (our reduced hierarchy;
-HEOM-QUICK2's symmetry-compressed hierarchy). Own residual: relative residual
+the process. Unknowns: complex unknowns solved for (our reduced hierarchy, on
+the physical sector or unrestricted; HEOM-QUICK2's symmetry-compressed full
+hierarchy). Own residual: relative residual
 $\|e_x - S_Ex\|_2$ for ours and HEOM-QUICK2's own residual norm for its compressed
 system; these are different quantities.}
 \label{tab:hq2}
@@ -2800,13 +2966,16 @@ system; these are different quantities.}
 \centering
 \includegraphics[width=\linewidth]{hq2_comparison.pdf}
 \caption{Two-level GMRES against HEOM-QUICK2 on the Anderson impurity model (one
-thread per run). (a)~Solver phase for $N = 4$, with the speed-up over the
-faster HEOM-QUICK2 solver, from the isolated timing runs (one run at a time);
-bars are medians of five runs and whiskers the range. (b)~End-to-end time from
-the same isolated runs; the hatched part is our QuTiP generator assembly.
-(c)~Iterations on the stress grid ($N_{\mathrm P} = 5$, $N = 4$; $\Gamma$,
+thread per run, logarithmic scales). (a)~Solver phase for $N = 4$, with the
+speed-up of the restricted solver over the faster HEOM-QUICK2 solver, from the
+isolated timing runs (one run at a time); bars are medians of five runs and
+whiskers the range. (b)~End-to-end time from the same isolated runs; the
+hatched part is the preparation of our hierarchy. (c)~Peak resident memory of
+the process. (d)~Iterations on the stress grid ($N_{\mathrm P} = 5$, $N = 4$; $\Gamma$,
 $T_{\mathrm{bath}}$, $U$ in meV), from separate runs with up to eight
-executing concurrently; iteration counts do not depend on concurrency. Runs that did not converge with
+executing concurrently; iteration counts do not depend on concurrency. The
+restricted and unrestricted two-level solvers take identical iteration counts
+at every point. Runs that did not converge with
 default settings are on the top band. Jacobi with twice the suggested damping
 shift is the only HEOM-QUICK2 solver that converges throughout. Two converged
 TFQMR runs, whose iteration counts are not reported by the package, and the two
@@ -2814,11 +2983,17 @@ converged BiCG runs are omitted.}
 \label{fig:hq2}
 \end{figure}
 
-The two-level solver is faster than both HEOM-QUICK2 solvers during the solver
-phase in all three configurations [Table~\ref{tab:hq2} and
-Fig.~\ref{fig:hq2}(a)]. Relative to the fastest HEOM-QUICK2 solver, the
-acceleration ranges from 1.8 to 2.8, and even the slowest of our runs is
-faster than the fastest HEOM-QUICK2 run by factors of 1.6 to 2.6. These timings refer to each code run to
+The restricted two-level solver is faster than both HEOM-QUICK2 solvers in all
+three configurations, during the solver phase and end to end
+[Table~\ref{tab:hq2} and Fig.~\ref{fig:hq2}(a,b)]. Relative to the fastest
+HEOM-QUICK2 solver, the solver phase is shorter by factors of 25, 34 and 21 for
+Padé orders five, seven and nine, and the end-to-end time by factors of 17, 20
+and 14. The slowest of our runs is faster than the fastest HEOM-QUICK2 run by
+factors of 19 to 31 in the solver phase and 14 to 19 end to end. The
+unrestricted version is faster in the solver phase by factors of 1.5 to 2.3,
+but its end-to-end time exceeds that of HEOM-QUICK2 at Padé orders seven and
+nine. These
+timings refer to each code run to
 its own default stopping criterion. We did not evaluate a common residual or
 error measure for the two codes, so the speed-up is not a comparison at equal
 accuracy; the agreement of $\langle n_\uparrow\rangle$ to within
@@ -2829,22 +3004,22 @@ products or self-consistent sweeps, depending on the algorithm. These counts are
 not directly comparable, since the individual iterations involve different
 operations.
 
-Our median end-to-end time is shorter by factors of 1.4 and 1.2 for Padé
-orders five and seven, although at order seven the slowest of our runs (3.87\,s)
-is slower than every Jacobi run of HEOM-QUICK2 (3.57--3.62\,s) [Fig.~\ref{fig:hq2}(b)]. At Padé order nine, however, HEOM-QUICK2 is faster,
-despite the shorter solver phase of our implementation. Approximately two thirds
-of our total computation time is then spent assembling the hierarchy generator,
-an operation avoided entirely by HEOM-QUICK2.
+Two effects account for the gain of the restricted version over the
+unrestricted one, by factors of 13 to 15 in the solver phase and 15 to 23 end
+to end. The reduced system is about 13 times smaller
+(Table~\ref{tab:restricted-dims}), with the same number of GMRES iterations,
+and the assembly of the unrestricted generator, which accounted for about two
+thirds of the unrestricted end-to-end time, is replaced by a restricted assembly
+that takes 0.05 to 0.19\,s.
 
-The difference in memory consumption is even more pronounced, with the peak
-memory of HEOM-QUICK2 being lower by factors of approximately 19 to 63 in these benchmarks.
-This difference arises from the explicitly stored hierarchy generator and the
-uncompressed representation of the ADOs in our implementation, but also from
-the LU factors of the coarse operator and the Python runtime. Although the
-two-level preconditioner substantially reduces the number of iterations required
-for convergence, its computational advantages are therefore partly offset by
-the cost of constructing and storing the hierarchy and the coarse operator, a
-limitation of our current implementation.
+Peak memory remains higher than that of HEOM-QUICK2, by factors of 5.9, 6.3 and
+7.0 for the restricted version [Fig.~\ref{fig:hq2}(c)], against 19 to 63 for the
+unrestricted one. About 58\,MiB of each restricted run is the Python runtime
+with NumPy and SciPy, measured at the start of the process, and a further
+70\,MiB or so is the import of QuTiP, which we use only to construct the bath
+exponents. The remainder consists mainly of the stored coupling blocks $B$ and
+$C$ and of the dense LU factors of the coarse operator, 26\,MiB at Padé order
+nine.
 
 \subsubsection{Robustness across physical parameters}\label{sec:hq2-robustness}
 
@@ -2887,8 +3062,12 @@ value also converge throughout, but more slowly, in 550 to 2,300 and 1,100 to
 Using the same order-zero preconditioner throughout the parameter grid, without
 problem-specific tuning, our two-level solver converges in all sixteen
 configurations, requiring between five and seventeen GMRES iterations, to
-relative residuals of about $10^{-15}$. The end-to-end computation times range
-from 1.2 to 1.9 seconds. For comparison, our conventional
+relative residuals of about $10^{-15}$. The end-to-end computation times of the
+unrestricted version range from 1.2 to 1.9 seconds in these concurrent runs.
+The restricted version, run separately on a cloud virtual machine with one run
+at a time, takes the same number of iterations at every point, reproduces
+$\langle n_\uparrow\rangle$ of the unrestricted version to within
+$4\times10^{-14}$ and takes between 0.09 and 0.29\,s end to end. For comparison, our conventional
 block-Jacobi-preconditioned GMRES solver also converges in all sixteen
 configurations, but requires between 34 and 742 iterations. The two-level
 approach therefore improves convergence across a range of interaction
@@ -2901,17 +3080,15 @@ cannot be configured in the tested HEOM-QUICK2 implementation without
 modifying its source code. We therefore make no direct performance comparison
 on those models.
 
-\paragraph{Perspectives arising from the comparison.} The comparison with
-HEOM-QUICK2 is balanced. Our solver phase is faster and converges robustly
-across the tested parameter grid, but HEOM-QUICK2 has a substantial memory
-advantage and is faster end to end at the largest tested Padé order. Its
-symmetry compression and generator-free representation are promising
-directions for improving our implementation. In particular, restricting the
-numerical representation to symmetry-allowed coordinates, exploiting conjugate
-relationships between ADOs and applying the hierarchy generator without
-explicitly assembling it could substantially reduce the memory requirements of
-our implementation. Such developments are complementary to the mathematical
-reduction and preconditioning methods introduced in this work.
+\paragraph{Perspectives arising from the comparison.} With the restricted
+representation, our solver is faster than HEOM-QUICK2 in every tested
+configuration and converges across the tested parameter grid, whereas
+HEOM-QUICK2 retains a memory advantage of a factor of six to seven. Part of
+this advantage comes from the Python runtime. The rest could be reduced by
+applying the coupling blocks without storing them, as HEOM-QUICK2 does, and by
+exploiting the Hermitian-conjugate relationships between ADOs, which we do not
+use. These developments are complementary to the reduction and preconditioning
+methods introduced in this work.
 
 \section{Physical applications}\label{sec:applications}
 
@@ -3297,32 +3474,39 @@ retaining the couplings neglected by conventional block Jacobi.
 
 The numerical comparison with HEOM-QUICK2 also illustrates how the
 representation of the hierarchy influences the overall performance of
-stationary solvers. Although our two-level solver exhibits shorter solver-phase
-computation times in the configurations considered, HEOM-QUICK2 achieves
-substantially lower memory consumption through its symmetry-adapted
-representation and its generator-free implementation. These representation
-strategies are compatible in principle with the reduction and preconditioning
-methods developed here.
+stationary solvers. Restricting our solver to the physical sector, as
+HEOM-QUICK2 does through its symmetry-adapted storage, reduced its end-to-end
+time by factors of 15 to 23 with unchanged iteration counts. Combined with the
+reduction and the two-level preconditioner, this makes our solver faster than
+HEOM-QUICK2 in all tested configurations. HEOM-QUICK2 still requires less
+memory, owing to its generator-free implementation, its use of
+Hermitian-conjugate relationships between ADOs and its compiled runtime.
 
-\paragraph{Limitations and future directions.} The current implementation
-retains the full hierarchy generator in memory, even when the reduced operator
-is applied in matrix-free form. Furthermore, the construction and factorisation
-of the coarse operator can become expensive for systems with larger Hilbert
-spaces. These costs limit the practical advantages of the two-level solver
-despite its favourable convergence properties.
+\paragraph{Limitations and future directions.} The restricted implementation
+stores the inter-tier coupling blocks $B$ and $C$ on the physical sector and
+factorises the coarse operator as a dense matrix. In the tested configurations,
+its peak memory is six to seven times that of HEOM-QUICK2, of which roughly
+130\,MiB is the Python runtime and the QuTiP import used for the bath
+exponents. Applying the coupling blocks from their per-class templates without
+storing them, constructing the bath exponents without QuTiP and exploiting
+Hermitian-conjugate relationships between ADOs would reduce this further.
 
-A direction for future development is therefore to combine the proposed method
-with a representation that retains only the symmetry-allowed components of the
-ADOs. Exploiting Hermitian-conjugate relationships between ADOs and implementing
-the hierarchy operator without explicitly constructing its matrix
-representation could further reduce memory requirements.
+The dense coarse factorisation scales with the square of the number of
+unknowns in tiers $0$ to $N-2$, and becomes prohibitive for deeper hierarchies
+or larger Hilbert spaces. It could be replaced by an iterative solution of the
+coarse equations, or by applying the elimination recursively to further
+hierarchy levels. Such extensions would require controlling the accuracy of the
+inner solves and their influence on the convergence of the outer iterative
+method.
 
-The coarse factorisation could also be replaced by an iterative solution of the
-coarse equations. This would avoid the storage of large LU factors and
-potentially allow the elimination procedure to be extended recursively to
-additional hierarchy levels. Such extensions would require controlling the
-accuracy of the inner solves and their influence on the convergence of the
-outer iterative method.
+The restriction uses only $U(1)$ charges that are diagonal in the
+computational basis. Systems that conserve only fermionic parity, such as the
+parity-only double dot of Sec.~\ref{sec:leak-numerics}, are not compressed, and
+conserved quantities that are not diagonal in the occupation basis, such as
+total spin, would require a symmetry-adapted basis. The timing comparison with
+HEOM-QUICK2 is limited to the Anderson impurity model, since the other models
+cannot be configured in the tested HEOM-QUICK2 implementation without modifying
+its source code.
 
 The convergence bounds established in Sec.~\ref{sec:neumann-bounds} are
 sufficient conditions and can become pessimistic at low temperatures. Developing
@@ -3335,10 +3519,11 @@ stationary operator, its dependence on the physical parameters, and the scaling
 of the computational cost with $K$, $N$ and $d$ would also be valuable.
 
 Finally, the amplification of rounding errors outside symmetry sectors observed
-in Sec.~\ref{sec:nondiag} suggests that numerical implementations involving
+in Sec.~\ref{sec:nondiag} shows that numerical implementations involving
 changes of basis should explicitly account for the invariant subspaces of the
-hierarchy. Restricting the computation to these subspaces would both prevent
-symmetry leakage and further reduce the dimension of the stationary problem.
+hierarchy. The restriction of Sec.~\ref{sec:compression} removes this
+mechanism for charges that are diagonal in the occupation basis, and extending
+it to discrete symmetries such as parity would cover the remaining cases.
 
 \subsection{Conclusion}\label{sec:conclusion}
 
@@ -3371,13 +3556,16 @@ to the amplification of rounding errors outside the physical symmetry sector.
 Explicitly preserving symmetry-imposed zeros resolves this discrepancy without
 introducing additional approximations.
 
-Compared with the specialised stationary solvers of HEOM-QUICK2, the two-level
-solver is faster by factors of 1.8 to 2.8 during the solver phase, under each
-code's own stopping criterion, and converges
-across all 16 tested physical parameter configurations without problem-specific
-tuning. The substantially lower memory consumption of HEOM-QUICK2 nevertheless
-highlights the potential for further improvements through symmetry-compressed
-representations and generator-free operator applications.
+Restricting the problem to the symmetry sector containing the stationary
+state, identified automatically from the conserved charges, reduces the reduced
+system of the Anderson impurity model by a further factor of about 13 with
+unchanged iteration counts. Compared with the specialised stationary solvers of
+HEOM-QUICK2, the restricted two-level solver is faster by factors of 21 to 34
+during the solver phase and 14 to 20 end to end, under each code's own stopping
+criterion, and converges across all 16 tested physical parameter configurations
+without problem-specific tuning. HEOM-QUICK2 still requires six to seven times
+less memory, which generator-free operator applications and conjugate
+relationships between ADOs could reduce.
 
 The applications to stationary quantum transport and correlated quantum
 dynamics demonstrate how the proposed reduction can facilitate physical
@@ -3396,9 +3584,11 @@ takes full responsibility for the content of this paper.
 \paragraph{Code and data availability.}
 {\sloppy All code, raw results and plotting scripts are available in the
 repository listed above. This includes the Python implementation of the
-reduction (\path{src/nonmarkovian_neural_dynamics/tier_elimination.py}) and of
+reduction (\path{src/nonmarkovian_neural_dynamics/tier_elimination.py}), of
 the two-level preconditioner (\path{src/nonmarkovian_neural_dynamics/two_level.py})
-with their unit tests against QuTiP; the Julia package HEOMTierElimination.jl
+and of the restricted representation with automatic charge identification
+(\path{src/nonmarkovian_neural_dynamics/compressed_heom.py}), with their unit
+tests against QuTiP; the Julia package HEOMTierElimination.jl
 (\path{julia/HEOMTierElimination/}) with its tests; the benchmark scripts of
 Secs.~\ref{sec:solvers} and~\ref{sec:applications}
 (\path{benchmarks/heom_steady_state/}, including \path{revision_checks.py} and
