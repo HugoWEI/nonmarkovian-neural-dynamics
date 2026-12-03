@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from itertools import combinations
+from math import comb
 
 import numpy as np
 import scipy.sparse as sp
@@ -212,20 +212,35 @@ class CompressedHierarchy:
         sgn = np.array([-1.0 if e.type == "+" else 1.0 for e in exponents])
         shift = np.vstack([sgn[:, None] * delta[op_of], np.zeros((1, C.shape[1]))])  # row K: pad
 
-        # ADOs, tier by tier, members sorted ascending (as QuTiP's labels)
-        mem = [np.full((1, n), K, np.int8)]
+        # ADOs, tier by tier, members sorted ascending, tiers in colexicographic order so
+        # that the position of any ADO follows from its members (combinatorial number
+        # system): index = tier_off[t] + sum_i C(c_i, i + 1)
+        Bn = np.zeros((K + 1, n + 2), np.int64)
+        for m_ in range(K + 1):
+            for j_ in range(n + 2):
+                Bn[m_, j_] = comb(m_, j_) if m_ < K else 0      # row K: padding -> 0
+        self._binom = Bn
+        mem = [np.full((1, n), K, np.int8)]; prev = np.zeros((1, 0), np.int8)
         for t in range(1, n + 1):
-            c = np.fromiter((x for cmb in combinations(range(K), t) for x in cmb), np.int8)
-            c = c.reshape(-1, t)
-            mem.append(np.hstack([c, np.full((c.shape[0], n - t), K, np.int8)]))
+            parts = [np.hstack([prev[:comb(m_, t - 1)], np.full((comb(m_, t - 1), 1), m_, np.int8)])
+                     for m_ in range(t - 1, K)]
+            prev = np.vstack(parts) if parts else np.zeros((0, t), np.int8)
+            mem.append(np.hstack([prev, np.full((prev.shape[0], n - t), K, np.int8)]))
+        del prev
         members = np.vstack(mem); del mem
         tier = (members < K).sum(1).astype(np.int8)
+        self._tier_off = np.r_[0, np.cumsum([comb(K, t) for t in range(n + 1)])].astype(np.int64)
 
         # charge classes and allowed entries
         a = np.tile(np.arange(d), d); b = np.repeat(np.arange(d), d)  # i = b*d + a
         if C.shape[1]:
             keys = np.round(shift[members].sum(1) / _KEY_TOL).astype(np.int64)
-            ukeys, cls = np.unique(keys, axis=0, return_inverse=True); del keys
+            code = np.zeros(len(members), np.int64)
+            for col in range(keys.shape[1]):               # mixed radix over the charges
+                u, inv = np.unique(keys[:, col], return_inverse=True)
+                code = code * len(u) + inv.reshape(-1)
+            _, first, cls = np.unique(code, return_index=True, return_inverse=True)
+            ukeys = keys[first]; del keys, code
             self._class_keys = ukeys
             cls = cls.reshape(-1)
             cd = C[a] - C[b]
@@ -238,6 +253,8 @@ class CompressedHierarchy:
         keep = csize[cls] > 0                                       # drop identically zero ADOs
         self.n_ado_total = len(members)
         self.members = members[keep]; self.tier = tier[keep]; self.cls = cls[keep].astype(np.int32)
+        self._full2kept = np.full(len(members), -1, np.int64)
+        self._full2kept[np.flatnonzero(keep)] = np.arange(int(keep.sum()))
         del members, tier, cls
         self.class_idx = class_idx
         self.size = csize[self.cls]
@@ -260,10 +277,12 @@ class CompressedHierarchy:
         self.assembly_s = time.perf_counter() - t0
 
     # --- helpers -------------------------------------------------------------------------
-    def _keys(self):
-        """Integer keys of ADOs (bitmask of members) for parent lookup."""
-        m = self.members.astype(np.int64)
-        return np.where(m < self.K, np.left_shift(np.int64(1), np.minimum(m, 62)), 0).sum(1)
+    def _index_sorted(self, m, t):
+        """Stored index (-1 if identically zero) of the ADOs with sorted members m (rows,
+        padded with K) and tiers t."""
+        cols = np.arange(m.shape[1]) + 1
+        rank = self._binom[m, np.minimum(cols, self._binom.shape[1] - 1)[None, :]].sum(1)
+        return self._full2kept[self._tier_off[t] + rank]
 
     def _ab(self, c):
         i = self.class_idx[c]; return i % self.d, i // self.d
@@ -318,21 +337,46 @@ class CompressedHierarchy:
             lr, lc = np.nonzero(pat)
             if lr.size == 0:
                 return
-            r0, c0 = shifts[q]
-            R = (self.offset[rows_ado][:, None] + lr[None, :]).reshape(-1)
-            C = (self.offset[cols_ado][:, None] + lc[None, :]).reshape(-1)
             V = blocks[:, lr, lc].reshape(-1)
             info = None
             if keep:
                 npair = rows_ado.size
-                if how[0] == 1:
-                    info = (1, how[1], np.tile(how[2][lr, lc], npair), np.tile(how[3][lr, lc], npair))
-                elif how[0] == 2:
+                if how[0] == 2:
                     s_ = len(self.class_idx[how[1]])
                     info = (2, np.tile(self._Loff[how[1]] + lr * s_ + lc, npair),
                             np.tile(lr == lc, npair), np.repeat(rows_ado, lr.size).astype(np.int32))
                 else:
                     info = (0,)
+            finish(q, rows_ado, cols_ado, lr, lc, V, info)
+
+        def emit_pair(q, rows_ado, cols_ado, pre, post, c1, c2, plan1=None):
+            """Pair-dependent combination c1 pre + c2 post of two templates (one exponent,
+            one pair of classes); plan1 = (k, u1 coefficients, u2 coefficients) for the
+            previous-tier couplings, whose values depend on the bath coefficients."""
+            if fold:
+                kp = self.canon_ado[rows_ado]
+                if not kp.all():
+                    rows_ado = rows_ado[kp]; cols_ado = cols_ado[kp]; c1 = c1[kp]; c2 = c2[kp]
+                    if plan1 is not None:
+                        plan1 = (plan1[0], plan1[1][kp], plan1[2][kp])
+                if rows_ado.size == 0:
+                    return
+            lr, lc = np.nonzero((pre != 0) | (post != 0))
+            if lr.size == 0:
+                return
+            a_, b_ = pre[lr, lc], post[lr, lc]
+            V = (c1[:, None] * a_[None, :] + c2[:, None] * b_[None, :]).reshape(-1)
+            info = None
+            if keep:
+                info = (0,) if plan1 is None else \
+                    (1, plan1[0], (plan1[1][:, None] * a_[None, :]).reshape(-1),
+                     (plan1[2][:, None] * b_[None, :]).reshape(-1))
+            finish(q, rows_ado, cols_ado, lr, lc, V, info)
+
+        def finish(q, rows_ado, cols_ado, lr, lc, V, info):
+            r0, c0 = shifts[q]
+            R = (self.offset[rows_ado][:, None] + lr[None, :]).reshape(-1)
+            C = (self.offset[cols_ado][:, None] + lc[None, :]).reshape(-1)
             if not fold:
                 quad[q][0].append((R - r0).astype(np.int32)); quad[q][1].append((C - c0).astype(np.int32))
                 quad[q][2].append(V)
@@ -363,40 +407,50 @@ class CompressedHierarchy:
             blocks = Ls[None] - self.vsum[ados][:, None, None] * np.eye(Ls.shape[0])[None]
             emit("A", ados, ados, blocks, (2, c))
 
-        # couplings between child j and parent p = j - e_k
-        keys = self._keys(); order = np.argsort(keys); skeys = keys[order]
+        # couplings between child j and parent p = j - e_k, all tiers at once, grouped by
+        # (exponent, parent class); signs depend on the pair through its tier and position
         Qd = [np.asarray(e.Q, complex) for e in ex]; Qdag = [q.conj().T for q in Qd]
         ncls = len(self.class_idx)
+        Bn = self._binom; Js, Ps, Ks, Ss, Ts = [], [], [], [], []
         for t in range(1, n + 1):
             child = np.flatnonzero(self.tier == t)
             if child.size == 0:
                 continue
-            for s in range(t):
-                k = self.members[child, s].astype(np.int64)
-                pk = keys[child] - np.left_shift(np.int64(1), k)
-                pos = np.minimum(np.searchsorted(skeys, pk), len(skeys) - 1)
-                ok = skeys[pos] == pk                         # parent stored (non-zero ADO)
-                j = child[ok]; p = order[pos[ok]]; k = k[ok]
-                if j.size == 0:
+            m = self.members[child].astype(np.int64)
+            A_ = np.stack([Bn[m[:, i], i + 1] for i in range(t)], 1)      # C(c_i, i+1)
+            B_ = np.stack([Bn[m[:, i], i] for i in range(t)], 1)          # C(c_i, i)
+            for s_ in range(t):
+                prank = A_[:, :s_].sum(1) + B_[:, s_ + 1:].sum(1)
+                p = self._full2kept[self._tier_off[t - 1] + prank]
+                ok = p >= 0                                               # parent not zero
+                Js.append(child[ok].astype(np.int32)); Ps.append(p[ok].astype(np.int32))
+                Ks.append(m[ok, s_].astype(np.int16))
+                Ss.append(np.full(int(ok.sum()), s_, np.int8)); Ts.append(np.full(int(ok.sum()), t, np.int8))
+        J = np.concatenate(Js); Pp = np.concatenate(Ps); Kk = np.concatenate(Ks)
+        S_ = np.concatenate(Ss); T_ = np.concatenate(Ts)
+        del Js, Ps, Ks, Ss, Ts
+        grp = Kk.astype(np.int64) * ncls + self.cls[Pp]
+        o = np.argsort(grp, kind="stable"); cuts = np.flatnonzero(np.diff(grp[o])) + 1; del grp
+        sgn = lambda v: 1.0 - 2.0 * (v % 2)
+        for g in np.split(o, cuts):
+            kk = int(Kk[g[0]]); cp = int(self.cls[Pp[g[0]]]); cj = int(self.cls[J[g[0]]])
+            e = ex[kk]
+            X = Qdag[kk] if e.type == "+" else Qd[kk]     # prev: rho_j <- rho_p
+            Y = Qd[kk] if e.type == "+" else Qdag[kk]     # next: rho_p <- rho_j
+            preX, postX = self._pre(X, cj, cp), self._post(X, cj, cp)
+            preY, postY = self._pre(Y, cp, cj), self._post(Y, cp, cj)
+            Sg = S_[g].astype(np.int64); Tg = T_[g].astype(np.int64)
+            s2 = sgn(Sg + odd); u1 = -1j * s2; u2 = 1j * s2 * sgn(Tg + 1 - odd)
+            c1 = u1 * ck[kk]; c2 = u2 * np.conj(ck[e.partner])
+            n1 = -1j * s2; n2 = -1j * s2 * sgn(Tg - odd)            # row ADO p (next)
+            deep = Tg == n
+            for sel, qp, qn in ((~deep, "A", "A"), (deep, "C", "B")):
+                if not sel.any():
                     continue
-                sign2 = (-1.0) ** (s + odd)
-                sign1_j = (-1.0) ** (t + 1 - odd)              # row ADO j (prev)
-                sign1_p = (-1.0) ** (t - 1 + 1 - odd)          # row ADO p (next)
-                qp, qn = ("C", "B") if t == n else ("A", "A")
-                grp = k * ncls + self.cls[p]
-                o = np.argsort(grp, kind="stable"); grp_s = grp[o]
-                for g in np.split(o, np.flatnonzero(np.diff(grp_s)) + 1):
-                    kk = int(k[g[0]]); cp = int(self.cls[p[g[0]]]); cj = int(self.cls[j[g[0]]])
-                    e = ex[kk]
-                    X = Qdag[kk] if e.type == "+" else Qd[kk]     # prev: rho_j <- rho_p
-                    Y = Qd[kk] if e.type == "+" else Qdag[kk]     # next: rho_p <- rho_j
-                    U1 = -1j * sign2 * self._pre(X, cj, cp)
-                    U2 = 1j * sign2 * sign1_j * self._post(X, cj, cp)
-                    blk = U1 * ck[kk] + U2 * np.conj(ck[e.partner])
-                    emit(qp, j[g], p[g], np.broadcast_to(blk, (g.size,) + blk.shape), (1, kk, U1, U2))
-                    blk = (-1j * sign2) * (self._pre(Y, cp, cj) + sign1_p * self._post(Y, cp, cj))
-                    emit(qn, p[g], j[g], np.broadcast_to(blk, (g.size,) + blk.shape))
-        del keys, skeys, order
+                jj, pp = J[g][sel], Pp[g][sel]
+                emit_pair(qp, jj, pp, preX, postX, c1[sel], c2[sel], (kk, u1[sel], u2[sel]))
+                emit_pair(qn, pp, jj, preY, postY, n1[sel], n2[sel])
+        del J, Pp, Kk, S_, T_, o
         Ntot = self.Nc if fold else self.N
         shapes = {"A": (Nkc, Nkc), "B": (Nkc, Ntot - Nkc), "C": (Ntot - Nkc, Nkc)}
         self._plan = {}
@@ -480,12 +534,9 @@ class CompressedHierarchy:
         K, d, n = self.K, self.d, self.max_depth
         part = np.r_[[e.partner for e in self.exponents], K].astype(np.int64)
         m = self.members.astype(np.int64); pm = part[m]
-        keys = self._keys(); order = np.argsort(keys); skeys = keys[order]; del keys
-        pkeys = np.where(pm < K, np.left_shift(np.int64(1), np.minimum(pm, 62)), 0).sum(1)
-        pos = np.minimum(np.searchsorted(skeys, pkeys), len(skeys) - 1)
-        if not np.all(skeys[pos] == pkeys):
+        pado = self._index_sorted(np.sort(pm, axis=1), self.tier.astype(np.int64))
+        if np.any(pado < 0):
             raise RuntimeError("conjugate partner of a stored ADO is missing")
-        pado = order[pos]; del order, skeys, pkeys, pos
         inv = np.zeros(len(m), np.int64)
         for i in range(n):
             for j in range(i + 1, n):
