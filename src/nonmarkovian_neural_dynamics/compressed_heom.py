@@ -194,7 +194,7 @@ class CompressedHierarchy:
     Liouvillian on those entries), vsum (sum of v_k over each ADO's exponents)."""
 
     def __init__(self, H, exponents, max_depth, *, odd_parity=False, gradings=None,
-                 conjugation=None):
+                 conjugation=None, keep_plan=False):
         """conjugation: use the Hermitian-conjugate symmetry rho_nbar = c(n) rho_n^dagger to
         store one ADO of each conjugate pair (None: whenever it holds, see
         conjugation_applies; True: require it; False: never)."""
@@ -252,6 +252,8 @@ class CompressedHierarchy:
         if conjugation and not ok:
             raise ValueError("the conjugate-pair symmetry does not hold for this model")
         self.folded = bool(ok if conjugation is None else conjugation)
+        self.keep_plan = bool(keep_plan); self._H = H
+        self._Hpat = np.abs(H) > _TOL
         if self.folded:
             self._build_conjugation()
         self._assemble()
@@ -281,17 +283,35 @@ class CompressedHierarchy:
         fold = self.folded
         names = [q + t for q in "ABC" for t in ("PQ" if fold else ("",))]
         quad = {q: ([], [], []) for q in names}
+        keep = self.keep_plan
+        plan = {q: dict(kind=[], k=[], u1=[], u2=[], li=[], isd=[], ado=[], f=[]) for q in names}
+        if keep:
+            sz = [len(i) for i in self.class_idx]
+            self._Loff = np.r_[0, np.cumsum(np.square(sz))].astype(np.int64)
         Nkc = self.Nk_c if fold else Nk
         shifts = {"A": (0, 0), "B": (0, Nkc), "C": (Nkc, 0)}
 
-        def emit(q, rows_ado, cols_ado, blocks):
+        def record(q, sel, info, f):
+            """Value recipe of the emitted entries (keep_plan): 0 constant, 1 previous-tier
+            coupling u1 c_k + u2 conj(c_kbar), 2 diagonal-block entry; f = folding factor."""
+            P = plan[q]; kind = info[0]; m = int(sel.sum()) if sel.dtype == bool else sel.size
+            P["kind"].append(np.full(m, kind, np.int8))
+            if kind == 1:
+                P["k"].append(np.full(m, info[1], np.int16))
+                P["u1"].append(info[2][sel] * f); P["u2"].append(info[3][sel] * f)
+            elif kind == 2:
+                P["li"].append(info[1][sel]); P["isd"].append(info[2][sel])
+                P["ado"].append(info[3][sel]); P["f"].append(np.broadcast_to(f, (m,)).astype(np.int8))
+
+        def emit(q, rows_ado, cols_ado, blocks, how=(0,)):
             """blocks: (n_pairs, sr, sc) dense; emit the union pattern of non-zeros.
             Folded: only rows of canonical entries; columns of the other member of a
-            conjugate pair go to the Q block (conjugated unknown) with the factor c(n)."""
+            conjugate pair go to the Q block (conjugated unknown) with the factor c(n).
+            how: (0,) constant, (1, k, U1, U2) previous-tier coupling, (2, class) diagonal."""
             if fold:
-                keep = self.canon_ado[rows_ado]
-                if not keep.all():
-                    rows_ado = rows_ado[keep]; cols_ado = cols_ado[keep]; blocks = blocks[keep]
+                kp = self.canon_ado[rows_ado]
+                if not kp.all():
+                    rows_ado = rows_ado[kp]; cols_ado = cols_ado[kp]; blocks = blocks[kp]
                 if rows_ado.size == 0:
                     return
             pat = np.any(blocks != 0, axis=0)
@@ -302,18 +322,37 @@ class CompressedHierarchy:
             R = (self.offset[rows_ado][:, None] + lr[None, :]).reshape(-1)
             C = (self.offset[cols_ado][:, None] + lc[None, :]).reshape(-1)
             V = blocks[:, lr, lc].reshape(-1)
+            info = None
+            if keep:
+                npair = rows_ado.size
+                if how[0] == 1:
+                    info = (1, how[1], np.tile(how[2][lr, lc], npair), np.tile(how[3][lr, lc], npair))
+                elif how[0] == 2:
+                    s_ = len(self.class_idx[how[1]])
+                    info = (2, np.tile(self._Loff[how[1]] + lr * s_ + lc, npair),
+                            np.tile(lr == lc, npair), np.repeat(rows_ado, lr.size).astype(np.int32))
+                else:
+                    info = (0,)
             if not fold:
                 quad[q][0].append((R - r0).astype(np.int32)); quad[q][1].append((C - c0).astype(np.int32))
-                quad[q][2].append(V); return
+                quad[q][2].append(V)
+                if keep:
+                    record(q, np.ones(V.size, bool), info, 1)
+                return
             rm = self.rowmap[R]; k = rm >= 0
             rm = rm[k]; C = C[k]; V = V[k]
+            if keep and info[0]:
+                info = (info[0],) + tuple(a[k] if isinstance(a, np.ndarray) else a for a in info[1:])
             cm = self.colmap[C]; cj = self.cconj[C]
             for t, sel in (("P", ~cj), ("Q", cj)):
                 if sel.any():
-                    v = V[sel] if t == "P" else V[sel] * self.cfac[C[sel]]
+                    f = 1 if t == "P" else self.cfac[C[sel]]
+                    v = V[sel] if t == "P" else V[sel] * f
                     quad[q + t][0].append((rm[sel] - r0).astype(np.int32))
                     quad[q + t][1].append((cm[sel] - c0).astype(np.int32))
                     quad[q + t][2].append(v)
+                    if keep:
+                        record(q + t, sel, info, f)
 
         # diagonal blocks of tiers < n: L_sys - sum_k v_k (tier n is kept implicit)
         for c in range(len(self.class_idx)):
@@ -322,7 +361,7 @@ class CompressedHierarchy:
                 continue
             Ls = self.class_L[c]
             blocks = Ls[None] - self.vsum[ados][:, None, None] * np.eye(Ls.shape[0])[None]
-            emit("A", ados, ados, blocks)
+            emit("A", ados, ados, blocks, (2, c))
 
         # couplings between child j and parent p = j - e_k
         keys = self._keys(); order = np.argsort(keys); skeys = keys[order]
@@ -351,14 +390,16 @@ class CompressedHierarchy:
                     e = ex[kk]
                     X = Qdag[kk] if e.type == "+" else Qd[kk]     # prev: rho_j <- rho_p
                     Y = Qd[kk] if e.type == "+" else Qdag[kk]     # next: rho_p <- rho_j
-                    blk = (-1j * sign2 * ck[kk]) * self._pre(X, cj, cp) + \
-                        (1j * sign2 * sign1_j * np.conj(ck[e.partner])) * self._post(X, cj, cp)
-                    emit(qp, j[g], p[g], np.broadcast_to(blk, (g.size,) + blk.shape))
+                    U1 = -1j * sign2 * self._pre(X, cj, cp)
+                    U2 = 1j * sign2 * sign1_j * self._post(X, cj, cp)
+                    blk = U1 * ck[kk] + U2 * np.conj(ck[e.partner])
+                    emit(qp, j[g], p[g], np.broadcast_to(blk, (g.size,) + blk.shape), (1, kk, U1, U2))
                     blk = (-1j * sign2) * (self._pre(Y, cp, cj) + sign1_p * self._post(Y, cp, cj))
                     emit(qn, p[g], j[g], np.broadcast_to(blk, (g.size,) + blk.shape))
         del keys, skeys, order
         Ntot = self.Nc if fold else self.N
         shapes = {"A": (Nkc, Nkc), "B": (Nkc, Ntot - Nkc), "C": (Ntot - Nkc, Nkc)}
+        self._plan = {}
         for q in names[::-1]:
             R, Cc, V = quad.pop(q)
             if R:
@@ -366,9 +407,71 @@ class CompressedHierarchy:
                 v = np.concatenate(V); V.clear()
             else:
                 r = c = np.zeros(0, np.int32); v = np.zeros(0, complex)
-            M = sp.csr_matrix((v, (r, c)), shape=shapes[q[0]]); del r, c, v
-            M.sum_duplicates(); M.eliminate_zeros(); M.sort_indices()
+            shape = shapes[q[0]]
+            if not keep:
+                M = sp.csr_matrix((v, (r, c)), shape=shape); del r, c, v
+                M.sum_duplicates(); M.eliminate_zeros(); M.sort_indices()
+                setattr(self, q, M); continue
+            # keep_plan: CSR built by hand so that every stored entry has one recipe
+            order = np.lexsort((c, r))
+            rs, cs = r[order], c[order]
+            if rs.size > 1 and np.any((rs[1:] == rs[:-1]) & (cs[1:] == cs[:-1])):
+                raise RuntimeError("duplicate entries: value plan not applicable")
+            indptr = np.r_[0, np.cumsum(np.bincount(rs, minlength=shape[0]))]
+            M = sp.csr_matrix((v[order], cs, indptr), shape=shape)
+            inv = np.empty_like(order); inv[order] = np.arange(order.size)
+            P = plan[q]
+            kind = np.concatenate(P["kind"]) if P["kind"] else np.zeros(0, np.int8)
+            pl = dict(pos1=inv[kind == 1].astype(np.int64), pos2=inv[kind == 2].astype(np.int64))
+            pl["k"] = np.concatenate(P["k"]) if P["k"] else np.zeros(0, np.int16)
+            pl["u1"] = np.concatenate(P["u1"]) if P["u1"] else np.zeros(0, complex)
+            pl["u2"] = np.concatenate(P["u2"]) if P["u2"] else np.zeros(0, complex)
+            for key in ("li", "isd", "ado", "f"):
+                pl[key] = np.concatenate(P[key]) if P[key] else np.zeros(0)
+            self._plan[q] = pl; plan.pop(q)
             setattr(self, q, M)
+
+    def compatible(self, H, exponents):
+        """True if (H, exponents) has the structure of this hierarchy: same exponent types,
+        partners and coupling operators, same off-diagonal pattern of H, and the same
+        applicability of the conjugate-pair folding."""
+        if len(exponents) != self.K:
+            return False
+        for a, b in zip(exponents, self.exponents):
+            if a.type != b.type or a.partner != b.partner or not np.array_equal(a.Q, b.Q):
+                return False
+        H = np.asarray(H)
+        if H.shape != self._Hpat.shape or not np.array_equal(np.abs(H) > _TOL, self._Hpat):
+            return False
+        return conjugation_applies(H, exponents, self.max_depth, self.odd_parity) == self.folded \
+            or not self.folded
+
+    def update(self, H=None, exponents=None):
+        """Refresh the values for new parameters with the same structure (keep_plan=True):
+        coefficients and rates of the exponents and/or entries of H.  The ADOs, classes,
+        conjugate pairs and sparsity patterns are reused."""
+        if not self.keep_plan:
+            raise RuntimeError("update() needs keep_plan=True")
+        H = self._H if H is None else np.asarray(H, complex)
+        exponents = self.exponents if exponents is None else exponents
+        if not self.compatible(H, exponents):
+            raise ValueError("incompatible structure: build a new hierarchy")
+        self.exponents = exponents; self._H = H
+        vk = np.r_[[e.vk for e in exponents], 0.0]
+        self.vsum = vk[self.members].sum(1)
+        self.class_L = [-1j * (self._pre(H, c, c) - self._post(H, c, c))
+                        for c in range(len(self.class_idx))]
+        Lflat = np.concatenate([L.ravel() for L in self.class_L])
+        ck = np.array([e.ck for e in exponents])
+        part = np.array([e.partner for e in exponents])
+        for q, pl in self._plan.items():
+            M = getattr(self, q)
+            if pl["pos1"].size:
+                k = pl["k"].astype(np.int64)
+                M.data[pl["pos1"]] = pl["u1"] * ck[k] + pl["u2"] * np.conj(ck[part[k]])
+            if pl["pos2"].size:
+                li = pl["li"].astype(np.int64); ado = pl["ado"].astype(np.int64)
+                M.data[pl["pos2"]] = (Lflat[li] - pl["isd"] * self.vsum[ado]) * pl["f"]
 
     def _build_conjugation(self):
         """Partner of every ADO and entry under rho_nbar = c(n) rho_n^dagger, with
@@ -814,13 +917,23 @@ class ConjugateTwoLevel:
         return np.concatenate([z, u1 - self.Tdinv @ (self.Suz @ z)])
 
 
-def _gmres_right(A, b, P, rtol, atol, restart, maxiter):
+def _gmres_right(A, b, P, rtol, atol, restart, maxiter, x0=None):
+    """Right-preconditioned GMRES on A x = b with x = P y; stops when
+    ||b - A x||_2 <= max(rtol ||b||_2, atol).  x0: initial guess (warm start)."""
     n = b.size; its = [0]
     op = spla.LinearOperator((n, n), matvec=lambda v: A @ P(v), dtype=b.dtype)
-    y, info = spla.gmres(op, b, rtol=rtol, atol=atol, restart=restart, maxiter=maxiter,
+    tol = max(rtol * np.linalg.norm(b), atol)
+    if x0 is None:
+        r, x0 = b, None
+    else:
+        r = b - A @ x0
+        if np.linalg.norm(r) <= tol:
+            return x0, 0, 0
+    y, info = spla.gmres(op, r, rtol=0.0, atol=tol, restart=restart, maxiter=maxiter,
                          callback=lambda _: its.__setitem__(0, its[0] + 1),
                          callback_type="pr_norm")
-    return P(y), its[0], info
+    x = P(y)
+    return (x if x0 is None else x0 + x), its[0], info
 
 
 def steady_state_compressed(H, exponents, max_depth, *, odd_parity=False, rtol=1e-12,

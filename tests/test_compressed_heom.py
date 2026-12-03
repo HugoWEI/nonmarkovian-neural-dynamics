@@ -191,3 +191,39 @@ def test_multilevel_coarse_matches_dense(conj):
     solver = HEOMSolver(H, baths, max_depth=4, options={"progress_bar": ""})
     rho_q, _ = solver.steady_state()
     assert np.allclose(h.rho(xs[1]), rho_q.full(), atol=1e-10)
+
+
+# --- parameter sweeps ---------------------------------------------------------------------
+@pytest.mark.parametrize("conj", [True, False])
+def test_update_equals_fresh_assembly(conj):
+    from nonmarkovian_neural_dynamics.baths import lorentzian_pade_baths
+    ops = [tensor(destroy(2), qeye(2)), tensor(sigmaz(), destroy(2))]
+    nu = (ops[0].dag() * ops[0]).full(); nd = (ops[1].dag() * ops[1]).full()
+    mk = lambda mu, U: ((-U / 2) * (nu + nd) + U * nu @ nd,
+                        lorentzian_pade_baths([dict(Q=o.full(), gamma=0.2, W=6.0, mu=mu, T=0.3, Nk=2)
+                                               for o in ops]))
+    H0, e0 = mk(0.1, 1.0); H1, e1 = mk(-0.4, 2.3)
+    h = CompressedHierarchy(H0, e0, 3, conjugation=conj, keep_plan=True)
+    h.update(H1, e1)
+    ref = CompressedHierarchy(H1, e1, 3, conjugation=conj)
+    for q in ([x + t for x in "ABC" for t in "PQ"] if conj else ["A", "B", "C"]):
+        assert abs(getattr(h, q) - getattr(ref, q)).max() < 1e-13
+
+
+def test_sweep_matches_independent_solves_and_rebuilds_on_structure_change():
+    from nonmarkovian_neural_dynamics.sweep import StationarySweep
+    H, _ = anderson(2)
+    up = tensor(destroy(2), qeye(2)); dn = tensor(sigmaz(), destroy(2))
+    sweep = StationarySweep(3)
+    for mu in np.linspace(-0.5, 0.5, 7):
+        baths = [LorentzianPadeBath(op, 0.15, 7.0, mu, 0.3, 2) for op in (up, dn)]
+        ex = exponents_from_qutip(baths)
+        rho, info = sweep.solve(H.full(), ex)
+        ref, _ = steady_state_compressed(H.full(), ex, 3)
+        assert info["converged"] and np.allclose(rho, ref, atol=1e-10)
+    assert sweep.n_hierarchy == 1 and sweep.n_points == 7
+    H2, baths2 = two_orbital(2)                       # different structure: new hierarchy
+    rho, info = sweep.solve(H2.full(), exponents_from_qutip(baths2))
+    assert info["rebuilt_hierarchy"] and sweep.n_hierarchy == 2
+    qrho, _ = HEOMSolver(H2, baths2, max_depth=3, options={"progress_bar": ""}).steady_state()
+    assert np.allclose(rho, qrho.full(), atol=1e-10)
