@@ -1,0 +1,94 @@
+"""The charge-compressed fermionic HEOM equals QuTiP's generator on the allowed entries,
+never couples to the dropped ones, and gives the same stationary state."""
+import numpy as np
+import pytest
+
+qutip = pytest.importorskip("qutip")
+from qutip import destroy, qeye, sigmaz, tensor                       # noqa: E402
+from qutip.solver.heom import HEOMSolver, LorentzianPadeBath          # noqa: E402
+
+from nonmarkovian_neural_dynamics.compressed_heom import (            # noqa: E402
+    CompressedHierarchy, charge_gradings, exponents_from_qutip, steady_state_compressed)
+
+
+def anderson(nk):
+    up = tensor(destroy(2), qeye(2)); dn = tensor(sigmaz(), destroy(2))
+    nu, nd = up.dag() * up, dn.dag() * dn
+    H = -0.8 * (nu + nd) + 1.5 * nu * nd
+    baths = [LorentzianPadeBath(op, 0.15, 7.0, 0.07, 0.3, nk, tag=s)
+             for s, op in (("up", up), ("down", dn))]
+    return H, baths
+
+
+def two_orbital(nk, pairing=0.0):
+    """Spinless two-orbital dot with hopping (total charge only) and an optional pairing
+    term, which leaves no U(1) charge."""
+    c1 = tensor(destroy(2), qeye(2)); c2 = tensor(sigmaz(), destroy(2))
+    n1, n2 = c1.dag() * c1, c2.dag() * c2
+    H = -0.3 * n1 + 0.4 * n2 + 0.25 * (c1.dag() * c2 + c2.dag() * c1) + 0.9 * n1 * n2
+    if pairing:
+        H = H + pairing * (c1 * c2 + c2.dag() * c1.dag())
+    baths = [LorentzianPadeBath(c1, 0.2, 6.0, 0.1, 0.4, nk, tag="L"),
+             LorentzianPadeBath(c2, 0.12, 6.0, -0.05, 0.4, nk, tag="R")]
+    return H, baths
+
+
+def compare(H, baths, depth, odd_parity=False):
+    solver = HEOMSolver(H, baths, max_depth=depth, odd_parity=odd_parity,
+                        options={"progress_bar": ""})
+    Lq = solver.rhs(0.0).data.as_scipy().tocsr()
+    h = CompressedHierarchy(H.full(), exponents_from_qutip(baths), depth,
+                            odd_parity=odd_parity)
+    d2 = h.d ** 2
+    qidx = np.array([solver.ados.idx(lab) for lab in h.labels()])
+    full = np.concatenate([qidx[i] * d2 + h.class_idx[h.cls[i]] for i in range(len(qidx))])
+    L = h.generator()
+    assert abs(Lq[full][:, full] - L).max() <= 1e-13 * abs(Lq).max()
+    mask = np.zeros(Lq.shape[0], bool); mask[full] = True
+    assert Lq[~mask][:, mask].nnz == 0                       # the kept entries are invariant
+    return solver, h
+
+
+def test_charges_detected():
+    H, baths = anderson(2)
+    C, delta, _ = charge_gradings(H.full(), [e.Q for e in exponents_from_qutip(baths)])
+    assert C.shape[1] == 2                                   # N_up and N_down
+    H, baths = two_orbital(2)
+    assert charge_gradings(H.full(), [e.Q for e in exponents_from_qutip(baths)])[0].shape[1] == 1
+    H, baths = two_orbital(2, pairing=0.3)
+    assert charge_gradings(H.full(), [e.Q for e in exponents_from_qutip(baths)])[0].shape[1] == 0
+
+
+@pytest.mark.parametrize("nk,depth", [(1, 2), (2, 3), (3, 3)])
+def test_anderson_generator(nk, depth):
+    _, h = compare(*anderson(nk), depth)
+    assert h.n_charges == 2 and h.N < 16 * h.n_ado_total
+
+
+@pytest.mark.parametrize("odd", [False, True])
+def test_two_orbital_generator(odd):
+    _, h = compare(*two_orbital(2), 3, odd_parity=odd)
+    assert h.n_charges == 1
+
+
+def test_no_charge_is_uncompressed():
+    _, h = compare(*two_orbital(1, pairing=0.3), 2)
+    assert h.n_charges == 0 and h.N == 16 * h.n_ado_total
+
+
+@pytest.mark.parametrize("model,nk,depth", [("anderson", 2, 3), ("two_orbital", 2, 3),
+                                            ("pairing", 1, 2), ("anderson", 1, 1)])
+def test_steady_state_matches_qutip(model, nk, depth):
+    H, baths = {"anderson": lambda: anderson(nk), "two_orbital": lambda: two_orbital(nk),
+                "pairing": lambda: two_orbital(nk, pairing=0.3)}[model]()
+    solver = HEOMSolver(H, baths, max_depth=depth, options={"progress_bar": ""})
+    rho_q, ados_q = solver.steady_state()
+    rho, info = steady_state_compressed(H.full(), exponents_from_qutip(baths), depth)
+    assert info["converged"]
+    assert np.allclose(rho, rho_q.full(), atol=1e-10)
+    h, y = info["hierarchy"], info["y"]
+    for lab in [(0,), (1,), (0, 2)][:depth]:                  # a few higher ADOs as well
+        occ = [0] * h.K
+        for k in lab:
+            occ[k] = 1
+        assert np.allclose(h.ado(y, lab), ados_q.extract(tuple(occ)).full(), atol=1e-10)
