@@ -35,7 +35,8 @@ if method == "compressed":
     # QuTiP-free: Hamiltonian in the Fock basis |n_up n_dn> (Jordan-Wigner, as bench.build),
     # Padé exponents from baths.py (identical to QuTiP's LorentzianPadeBath)
     from nonmarkovian_neural_dynamics.compressed_heom import (
-        CompressedHierarchy, CompressedReducedSystem, CompressedTwoLevel)
+        CompressedHierarchy, CompressedReducedSystem, CompressedTwoLevel,
+        ConjugateReducedSystem, ConjugateTwoLevel, _gmres_right)
     from nonmarkovian_neural_dynamics.baths import lorentzian_pade_baths
     t0 = time.perf_counter()
     a = np.array([[0, 1], [0, 0]], complex); I2 = np.eye(2); sz = np.diag([1.0, -1.0])
@@ -46,18 +47,24 @@ if method == "compressed":
                                 for op in (up, dn)])
     h = CompressedHierarchy(H, ex, depth)
     t1 = time.perf_counter()
-    R = CompressedReducedSystem(h); P = CompressedTwoLevel(R); A = R.op(); b = R.rhs()
+    if h.folded:     # conjugate pairs folded (default when the symmetry holds)
+        R = ConjugateReducedSystem(h); P = ConjugateTwoLevel(R)
+    else:
+        R = CompressedReducedSystem(h); P = CompressedTwoLevel(R)
+    A = R.op(); b = R.rhs()
     t2 = time.perf_counter()
-    x, its, info = gmres_right(A, b, P.apply, rtol=rtol, atol=1e-14, restart=30, maxiter=50)
+    x, its, info = _gmres_right(A, b, P.apply, rtol, 1e-14, 30, 50)
     y = R.reconstruct(x)
     t3 = time.perf_counter()
     peak = vm("VmHWM:")
     rho = h.rho(y)
-    met = rc.metrics(h.generator(), y, d)          # on the compressed generator
+    Lc = (CompressedHierarchy(H, ex, depth, conjugation=False) if h.folded else h).generator()
+    met = rc.metrics(Lc, y, d)                      # on the compressed generator; after the peak
     met["trace_err"] = float(abs(np.trace(rho) - 1.0))
     rec = dict(case=f"anderson:{nk}:{depth}", method=method, rtol=rtol, G=G, kT=T, U=U, assembly_s=t1 - t0,
                setup_s=t2 - t1, solve_s=t3 - t2, solver_total_s=t3 - t1, end_to_end_s=t3 - t0, iterations=its,
-               converged=info == 0, unknowns_full=h.N, unknowns_solved=R.size, peak_rss_MiB=peak,
+               converged=info == 0, unknowns_full=h.N, unknowns_solved=R.size, folded=h.folded,
+               peak_rss_MiB=peak,
                baseline_rss_MiB=rss0, solver_res_rel=float(np.linalg.norm(b - A @ x) / np.linalg.norm(b)),
                n_up=float(np.real(np.trace(nup @ rho))), **met)
     print(json.dumps(rec), flush=True)

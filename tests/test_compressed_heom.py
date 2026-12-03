@@ -38,7 +38,7 @@ def compare(H, baths, depth, odd_parity=False):
                         options={"progress_bar": ""})
     Lq = solver.rhs(0.0).data.as_scipy().tocsr()
     h = CompressedHierarchy(H.full(), exponents_from_qutip(baths), depth,
-                            odd_parity=odd_parity)
+                            odd_parity=odd_parity, conjugation=False)
     d2 = h.d ** 2
     qidx = np.array([solver.ados.idx(lab) for lab in h.labels()])
     full = np.concatenate([qidx[i] * d2 + h.class_idx[h.cls[i]] for i in range(len(qidx))])
@@ -119,3 +119,50 @@ def test_steady_state_without_qutip_exponents():
                                 for o in ops])
     rho, info = steady_state_compressed(H.full(), ex, 3)
     assert info["converged"] and np.allclose(rho, rho_q.full(), atol=1e-10)
+
+
+# --- conjugate-pair folding ---------------------------------------------------------------
+@pytest.mark.parametrize("model,nk,depth", [("anderson", 2, 3), ("anderson", 3, 2),
+                                            ("two_orbital", 2, 3)])
+def test_folded_matches_qutip_all_ados(model, nk, depth):
+    H, baths = anderson(nk) if model == "anderson" else two_orbital(nk)
+    solver = HEOMSolver(H, baths, max_depth=depth, options={"progress_bar": ""})
+    rho_q, ados_q = solver.steady_state()
+    ex = exponents_from_qutip(baths)
+    rho, info = steady_state_compressed(H.full(), ex, depth, conjugation=True)
+    assert info["folded"] and info["converged"]
+    assert np.allclose(rho, rho_q.full(), atol=1e-10)
+    h, y = info["hierarchy"], info["y"]
+    for lab in solver.ados.labels:                          # every ADO, dropped ones too
+        mem = [k for k, v in enumerate(lab) if v]
+        assert np.allclose(h.ado(y, mem), ados_q.extract(lab).full(), atol=1e-10)
+
+
+def test_folded_equals_unfolded_and_halves_unknowns():
+    H, baths = anderson(3)
+    ex = exponents_from_qutip(baths)
+    r0, i0 = steady_state_compressed(H.full(), ex, 3, conjugation=False)
+    r1, i1 = steady_state_compressed(H.full(), ex, 3, conjugation=True)
+    assert np.abs(i0["y"] - i1["y"]).max() < 1e-12
+    assert i1["unknowns_solved"] < 0.6 * i0["unknowns_solved"]
+    assert abs(i1["iterations"] - i0["iterations"]) <= 1
+
+
+@pytest.mark.parametrize("case", ["pairing", "odd_parity", "depth1"])
+def test_folding_falls_back_when_symmetry_absent(case):
+    from nonmarkovian_neural_dynamics.compressed_heom import conjugation_applies
+    if case == "pairing":
+        H, baths = two_orbital(1, pairing=0.3); depth, odd = 2, False
+    else:
+        H, baths = anderson(1); depth, odd = (1, False) if case == "depth1" else (2, True)
+    ex = exponents_from_qutip(baths)
+    applies = conjugation_applies(H.full(), ex, depth, odd)
+    if case == "pairing":
+        assert applies                                     # parity-only models still fold
+    else:
+        assert not applies
+    solver = HEOMSolver(H, baths, max_depth=depth, odd_parity=odd, options={"progress_bar": ""})
+    rho_q, _ = solver.steady_state()
+    rho, info = steady_state_compressed(H.full(), ex, depth, odd_parity=odd)
+    assert info["folded"] == applies and info["converged"]
+    assert np.allclose(rho, rho_q.full(), atol=1e-10)

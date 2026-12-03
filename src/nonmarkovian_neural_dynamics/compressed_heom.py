@@ -43,6 +43,7 @@ from scipy.linalg import null_space
 
 __all__ = ["FermionicExponent", "exponents_from_qutip", "charge_gradings",
            "CompressedHierarchy", "CompressedReducedSystem", "CompressedTwoLevel",
+           "ConjugateReducedSystem", "ConjugateTwoLevel", "conjugation_applies",
            "steady_state_compressed"]
 
 _TOL = 1e-12          # structural zero threshold for H and Q elements
@@ -130,6 +131,53 @@ def _batched_block_inverse(M, starts, sizes):
     return out
 
 
+def conjugation_applies(H, exponents, max_depth, odd_parity=False, tol=1e-12):
+    """True if rho_nbar = c(n) rho_n^dagger is a symmetry of the hierarchy generator: H
+    Hermitian, every exponent's partner has the opposite type, the same coupling operator
+    and the conjugate rate, and odd_parity is off.  The coefficients c_k need not be
+    related.  Folding needs at least two tiers (max_depth >= 2)."""
+    if odd_parity or max_depth < 2:
+        return False
+    H = np.asarray(H)
+    if not np.allclose(H, H.conj().T, atol=tol * max(1.0, np.abs(H).max())):
+        return False
+    K = len(exponents)
+    for k, e in enumerate(exponents):
+        p = e.partner
+        if not 0 <= p < K or exponents[p].partner != k or exponents[p].type == e.type:
+            return False
+        if not np.array_equal(np.asarray(exponents[p].Q), np.asarray(e.Q)):
+            return False
+        if abs(exponents[p].vk - np.conj(e.vk)) > tol * max(1.0, abs(e.vk)):
+            return False
+    return True
+
+
+def _real_to_pq(R):
+    """(P, Q) with P x + Q conj(x) equal to the real map R on interleaved (Re, Im)."""
+    R11, R12, R21, R22 = R[0::2, 0::2], R[0::2, 1::2], R[1::2, 0::2], R[1::2, 1::2]
+    return 0.5 * (R11 + R22 + 1j * (R21 - R12)), 0.5 * (R11 - R22 + 1j * (R21 + R12))
+
+
+def _pq_to_real(P, Q):
+    """Real sparse matrix, interleaved (Re, Im), of the real-linear map x -> P x + Q conj(x)."""
+    P = sp.coo_matrix(P); Q = sp.coo_matrix(Q)
+    rows, cols, vals = [], [], []
+    for M, sq in ((P, 1.0), (Q, -1.0)):          # Q x^*: [[Re q, Im q], [Im q, -Re q]]
+        r, c, a, b = M.row, M.col, M.data.real, M.data.imag
+        rows += [2 * r, 2 * r, 2 * r + 1, 2 * r + 1]
+        cols += [2 * c, 2 * c + 1, 2 * c, 2 * c + 1]
+        vals += [a, -sq * b, b, sq * a]
+    shape = (2 * P.shape[0], 2 * P.shape[1])
+    M = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))),
+                      shape=shape)
+    M.sum_duplicates(); M.eliminate_zeros(); return M
+
+
+def _rl(P, Q, x):
+    return P @ x + Q @ np.conj(x)
+
+
 class CompressedHierarchy:
     """Fermionic HEOM hierarchy restricted to its charge-allowed entries.
 
@@ -144,7 +192,11 @@ class CompressedHierarchy:
     (allowed column-stacked indices i = b*d + a of a d x d ADO), class_L[c] (the system
     Liouvillian on those entries), vsum (sum of v_k over each ADO's exponents)."""
 
-    def __init__(self, H, exponents, max_depth, *, odd_parity=False, gradings=None):
+    def __init__(self, H, exponents, max_depth, *, odd_parity=False, gradings=None,
+                 conjugation=None):
+        """conjugation: use the Hermitian-conjugate symmetry rho_nbar = c(n) rho_n^dagger to
+        store one ADO of each conjugate pair (None: whenever it holds, see
+        conjugation_applies; True: require it; False: never)."""
         t0 = time.perf_counter()
         H = np.asarray(H, complex); d = H.shape[0]; self.d = d
         self.exponents = exponents; K = len(exponents); self.K = K
@@ -173,12 +225,14 @@ class CompressedHierarchy:
         if C.shape[1]:
             keys = np.round(shift[members].sum(1) / _KEY_TOL).astype(np.int64)
             ukeys, cls = np.unique(keys, axis=0, return_inverse=True); del keys
+            self._class_keys = ukeys
             cls = cls.reshape(-1)
             cd = C[a] - C[b]
             class_idx = [np.flatnonzero(np.all(np.abs(cd - k * _KEY_TOL) < 10 * _KEY_TOL, 1))
                          for k in ukeys]
         else:
             cls = np.zeros(len(members), np.int64); class_idx = [np.arange(d * d)]
+            self._class_keys = None
         csize = np.array([len(i) for i in class_idx])
         keep = csize[cls] > 0                                       # drop identically zero ADOs
         self.n_ado_total = len(members)
@@ -193,6 +247,12 @@ class CompressedHierarchy:
         self.vsum = vk[self.members].sum(1)
         self.class_L = [-1j * (self._pre(H, c, c) - self._post(H, c, c))
                         for c in range(len(class_idx))]
+        ok = conjugation_applies(H, exponents, n, odd_parity)
+        if conjugation and not ok:
+            raise ValueError("the conjugate-pair symmetry does not hold for this model")
+        self.folded = bool(ok if conjugation is None else conjugation)
+        if self.folded:
+            self._build_conjugation()
         self._assemble()
         self.assembly_s = time.perf_counter() - t0
 
@@ -217,19 +277,42 @@ class CompressedHierarchy:
     def _assemble(self):
         K, odd, n, Nk = self.K, self.odd_parity, self.max_depth, self.Nk
         ex = self.exponents; ck = np.array([e.ck for e in ex])
-        quad = {"A": ([], [], []), "B": ([], [], []), "C": ([], [], [])}
-        shifts = {"A": (0, 0), "B": (0, Nk), "C": (Nk, 0)}
+        fold = self.folded
+        names = [q + t for q in "ABC" for t in ("PQ" if fold else ("",))]
+        quad = {q: ([], [], []) for q in names}
+        Nkc = self.Nk_c if fold else Nk
+        shifts = {"A": (0, 0), "B": (0, Nkc), "C": (Nkc, 0)}
 
         def emit(q, rows_ado, cols_ado, blocks):
-            """blocks: (n_pairs, sr, sc) dense; emit the union pattern of non-zeros."""
+            """blocks: (n_pairs, sr, sc) dense; emit the union pattern of non-zeros.
+            Folded: only rows of canonical entries; columns of the other member of a
+            conjugate pair go to the Q block (conjugated unknown) with the factor c(n)."""
+            if fold:
+                keep = self.canon_ado[rows_ado]
+                if not keep.all():
+                    rows_ado = rows_ado[keep]; cols_ado = cols_ado[keep]; blocks = blocks[keep]
+                if rows_ado.size == 0:
+                    return
             pat = np.any(blocks != 0, axis=0)
             lr, lc = np.nonzero(pat)
             if lr.size == 0:
                 return
-            r0, c0 = shifts[q]; R, Cc, V = quad[q]
-            R.append(((self.offset[rows_ado] - r0)[:, None] + lr[None, :]).astype(np.int32).reshape(-1))
-            Cc.append(((self.offset[cols_ado] - c0)[:, None] + lc[None, :]).astype(np.int32).reshape(-1))
-            V.append(blocks[:, lr, lc].reshape(-1))
+            r0, c0 = shifts[q]
+            R = (self.offset[rows_ado][:, None] + lr[None, :]).reshape(-1)
+            C = (self.offset[cols_ado][:, None] + lc[None, :]).reshape(-1)
+            V = blocks[:, lr, lc].reshape(-1)
+            if not fold:
+                quad[q][0].append((R - r0).astype(np.int32)); quad[q][1].append((C - c0).astype(np.int32))
+                quad[q][2].append(V); return
+            rm = self.rowmap[R]; k = rm >= 0
+            rm = rm[k]; C = C[k]; V = V[k]
+            cm = self.colmap[C]; cj = self.cconj[C]
+            for t, sel in (("P", ~cj), ("Q", cj)):
+                if sel.any():
+                    v = V[sel] if t == "P" else V[sel] * self.cfac[C[sel]]
+                    quad[q + t][0].append((rm[sel] - r0).astype(np.int32))
+                    quad[q + t][1].append((cm[sel] - c0).astype(np.int32))
+                    quad[q + t][2].append(v)
 
         # diagonal blocks of tiers < n: L_sys - sum_k v_k (tier n is kept implicit)
         for c in range(len(self.class_idx)):
@@ -273,17 +356,140 @@ class CompressedHierarchy:
                     blk = (-1j * sign2) * (self._pre(Y, cp, cj) + sign1_p * self._post(Y, cp, cj))
                     emit(qn, p[g], j[g], np.broadcast_to(blk, (g.size,) + blk.shape))
         del keys, skeys, order
-        shapes = {"A": (Nk, Nk), "B": (Nk, self.N - Nk), "C": (self.N - Nk, Nk)}
-        for q in ("C", "B", "A"):
+        Ntot = self.Nc if fold else self.N
+        shapes = {"A": (Nkc, Nkc), "B": (Nkc, Ntot - Nkc), "C": (Ntot - Nkc, Nkc)}
+        for q in names[::-1]:
             R, Cc, V = quad.pop(q)
             if R:
                 r = np.concatenate(R); R.clear(); c = np.concatenate(Cc); Cc.clear()
                 v = np.concatenate(V); V.clear()
             else:
                 r = c = np.zeros(0, np.int32); v = np.zeros(0, complex)
-            M = sp.csr_matrix((v, (r, c)), shape=shapes[q]); del r, c, v
+            M = sp.csr_matrix((v, (r, c)), shape=shapes[q[0]]); del r, c, v
             M.sum_duplicates(); M.eliminate_zeros(); M.sort_indices()
             setattr(self, q, M)
+
+    def _build_conjugation(self):
+        """Partner of every ADO and entry under rho_nbar = c(n) rho_n^dagger, with
+        c(n) = (-1)^(n(n-1)/2 + inv(n)), and the canonical numbering of the entries (one of
+        each conjugate pair, in global order, so that tiers stay contiguous)."""
+        K, d, n = self.K, self.d, self.max_depth
+        part = np.r_[[e.partner for e in self.exponents], K].astype(np.int64)
+        m = self.members.astype(np.int64); pm = part[m]
+        keys = self._keys(); order = np.argsort(keys); skeys = keys[order]; del keys
+        pkeys = np.where(pm < K, np.left_shift(np.int64(1), np.minimum(pm, 62)), 0).sum(1)
+        pos = np.minimum(np.searchsorted(skeys, pkeys), len(skeys) - 1)
+        if not np.all(skeys[pos] == pkeys):
+            raise RuntimeError("conjugate partner of a stored ADO is missing")
+        pado = order[pos]; del order, skeys, pkeys, pos
+        inv = np.zeros(len(m), np.int64)
+        for i in range(n):
+            for j in range(i + 1, n):
+                inv += pm[:, i] > pm[:, j]
+        t = self.tier.astype(np.int64)
+        fac = np.where((t * (t - 1) // 2 + inv) % 2 == 0, 1, -1).astype(np.int8)
+        del m, pm, inv
+        ncls = len(self.class_idx)
+        if self._class_keys is None:
+            pcls = np.zeros(1, np.int64)
+        else:
+            look = {tuple(k): i for i, k in enumerate(self._class_keys.tolist())}
+            pcls = np.array([look[tuple((-k).tolist())] for k in self._class_keys])
+        if not np.array_equal(pcls[self.cls], self.cls[pado]):
+            raise RuntimeError("inconsistent charge classes of conjugate partners")
+        emap = []
+        for c in range(ncls):
+            v = self.class_idx[c]; w = v // d + d * (v % d)
+            q = np.searchsorted(self.class_idx[pcls[c]], w); emap.append(q)
+        emoff = np.r_[0, np.cumsum([len(e) for e in emap])]; emflat = np.concatenate(emap)
+        nado = len(self.members)
+        ado_of = np.repeat(np.arange(nado), self.size)
+        loc = np.arange(self.N) - self.offset[ado_of]
+        ploc = emflat[emoff[self.cls[ado_of]] + loc]
+        gp = self.offset[pado[ado_of]] + ploc
+        canon = (ado_of < pado[ado_of]) | ((ado_of == pado[ado_of]) & (loc <= ploc))
+        cidx = np.cumsum(canon) - 1
+        self.canon_ado = np.arange(nado) <= pado
+        self.rowmap = np.where(canon, cidx, -1).astype(np.int32)
+        self.colmap = np.where(canon, cidx, cidx[gp]).astype(np.int32)
+        self.cconj = ~canon
+        self.cfac = fac[ado_of]
+        selfe = canon & (gp == np.arange(self.N))
+        self.self_idx = cidx[selfe].astype(np.int64); self.self_sign = fac[ado_of[selfe]]
+        self.Nc = int(canon.sum()); self.Nk_c = int(canon[:self.Nk].sum())
+        self._ccount = np.r_[0, np.cumsum(canon)].astype(np.int64)
+        self.pado = pado; self.adofac = fac; self.emap = emap
+        # canonical entries of each canonical ADO (contiguous in the canonical numbering)
+        ca = np.flatnonzero(self.canon_ado)
+        self.cado = ca
+        self.cstart = self._ccount[self.offset[ca]]
+        self.csize = self._ccount[self.offset[ca] + self.size[ca]] - self.cstart
+
+    def _self_block_pq(self, i, M):
+        """(P, Q) on the canonical entries of the self-conjugate ADO i for the real-linear
+        map y -> M^{-1} y restricted to symmetric ADOs (redundant components -> 0)."""
+        c = int(self.adofac[i]); em = self.emap[self.cls[i]]; s = len(em)
+        T = [u for u in range(s) if u <= em[u]]; mi = len(T)
+        params = []                                     # (canonical position, component)
+        for a, u in enumerate(T):
+            if u < em[u]:
+                params += [(a, 0), (a, 1)]
+            else:
+                params.append((a, 0 if c == 1 else 1))
+        r = len(params)
+        E = np.zeros((s, r), complex)
+        for col, (a, comp) in enumerate(params):
+            u = T[a]; z = 1.0 if comp == 0 else 1j
+            E[u, col] += z
+            if em[u] != u:
+                E[em[u], col] += c * np.conj(z)
+        W = M @ E
+        Rr = np.array([[W[T[a], col].real if comp == 0 else W[T[a], col].imag
+                        for col in range(r)] for (a, comp) in params])
+        Ri = np.linalg.inv(Rr)
+        Rf = np.zeros((2 * mi, 2 * mi))
+        pidx = [2 * a + comp for (a, comp) in params]
+        Rf[np.ix_(pidx, pidx)] = Ri
+        return _real_to_pq(Rf)
+
+    def deepest_inverse_folded(self):
+        """D^{-1} on the canonical deepest-tier entries as a real-linear pair (DP, DQ)."""
+        n, Nkc = self.max_depth, self.Nk_c
+        Nd = self.Nc - Nkc
+        Pr, Pc, Pv, Qr, Qc, Qv = [], [], [], [], [], []
+        deep = self.cado[self.tier[self.cado] == n]
+        selfa = deep[self.pado[deep] == deep]
+        pair = deep[self.pado[deep] != deep]
+        cpos = {a: k for k, a in enumerate(self.cado.tolist())}
+        for c in range(len(self.class_idx)):
+            ados = pair[self.cls[pair] == c]
+            if ados.size == 0:
+                continue
+            Ls = self.class_L[c]; s = Ls.shape[0]
+            inv = np.linalg.inv(Ls[None] - self.vsum[ados][:, None, None] * np.eye(s)[None])
+            st = (self._ccount[self.offset[ados]] - Nkc)[:, None, None]; loc = np.arange(s)
+            Pr.append((st + loc[None, :, None] + 0 * loc[None, None, :]).reshape(-1))
+            Pc.append((st + loc[None, None, :] + 0 * loc[None, :, None]).reshape(-1))
+            Pv.append(inv.reshape(-1))
+        for i in selfa.tolist():
+            Ls = self.class_L[self.cls[i]]
+            P, Q = self._self_block_pq(i, Ls - self.vsum[i] * np.eye(Ls.shape[0]))
+            st = self._ccount[self.offset[i]] - Nkc; mi = P.shape[0]
+            rr, cc = np.meshgrid(np.arange(mi), np.arange(mi), indexing="ij")
+            Pr.append(st + rr.ravel()); Pc.append(st + cc.ravel()); Pv.append(P.ravel())
+            Qr.append(st + rr.ravel()); Qc.append(st + cc.ravel()); Qv.append(Q.ravel())
+
+        def mk(r, c, v):
+            if not r:
+                return sp.csr_matrix((Nd, Nd), dtype=complex)
+            r = np.concatenate(r); c = np.concatenate(c); v = np.concatenate(v); nz = v != 0
+            M = sp.csr_matrix((v[nz], (r[nz], c[nz])), shape=(Nd, Nd)); M.sort_indices(); return M
+        return mk(Pr, Pc, Pv), mk(Qr, Qc, Qv)
+
+    def expand(self, X):
+        """Full compressed vector y (all entries) from the canonical vector X (folded)."""
+        v = X[self.colmap]
+        return np.where(self.cconj, self.cfac * np.conj(v), v)
 
     def deepest_inverse(self):
         """D^{-1} (csr, deepest-tier indices), batched per charge class."""
@@ -305,6 +511,8 @@ class CompressedHierarchy:
 
     def generator(self):
         """Full compressed generator (for checks; not needed by the solver)."""
+        if self.folded:
+            raise RuntimeError("generator() needs conjugation=False")
         n, Nk = self.max_depth, self.Nk
         blocks = []
         for i in np.flatnonzero(self.tier == n):
@@ -442,9 +650,127 @@ class _DenseLU:
         return lu_solve(self.f, b, check_finite=False)
 
 
+class ConjugateReducedSystem:
+    """Reduced system on the canonical entries of a folded CompressedHierarchy.
+
+    The operator x -> A x - B D^{-1} C x is real-linear (each block is a pair P, Q acting as
+    P x + Q conj(x)); it is solved in real arithmetic on interleaved (Re, Im) components.
+    For a self-conjugate entry (rho_n = c rho_n^dagger with the entry on the diagonal), the
+    redundant component (Im for c = 1, Re for c = -1) gets the equation 'component = 0';
+    row 0 carries the trace condition and Im x_0 = 0."""
+
+    def __init__(self, h: CompressedHierarchy):
+        t0 = time.perf_counter()
+        if not h.folded:
+            raise ValueError("needs a folded hierarchy")
+        self.h = h; self.size = h.Nk_c
+        self.AP, self.AQ, self.BP, self.BQ, self.CP, self.CQ = h.AP, h.AQ, h.BP, h.BQ, h.CP, h.CQ
+        self.DP, self.DQ = h.deepest_inverse_folded()
+        Nk = h.Nk_c
+        keep = h.self_idx < Nk
+        self.s1 = h.self_idx[keep & (h.self_sign == 1)]
+        self.sm = h.self_idx[keep & (h.self_sign == -1)]
+        i0 = h.class_idx[h.cls[0]]; diag = np.flatnonzero(i0 % h.d == i0 // h.d)
+        self.tr = h._ccount[h.offset[0] + diag]           # rho_0 diagonal (self-conjugate)
+        red = np.r_[2 * self.s1 + 1, 2 * self.sm]
+        self.redundant = np.sort(red)                     # real indices of 'component = 0' rows
+        self.setup_s = time.perf_counter() - t0
+
+    def cmatvec(self, x):
+        w = _rl(self.DP, self.DQ, _rl(self.CP, self.CQ, x))
+        z = _rl(self.AP, self.AQ, x) - _rl(self.BP, self.BQ, w)
+        z[self.s1] = z[self.s1].real + 1j * x[self.s1].imag
+        z[self.sm] = x[self.sm].real + 1j * z[self.sm].imag
+        z[0] = x[self.tr].real.sum() + 1j * x[0].imag
+        return z
+
+    def matvec(self, v):
+        return self.cmatvec(np.ascontiguousarray(v).view(complex)).view(float)
+
+    def op(self):
+        n = 2 * self.size
+        return spla.LinearOperator((n, n), matvec=self.matvec, dtype=float)
+
+    def rhs(self):
+        b = np.zeros(2 * self.size); b[0] = 1.0; return b
+
+    def reconstruct(self, v):
+        """Full compressed vector y (all ADOs, all entries) from the real solution."""
+        x = np.ascontiguousarray(v).view(complex)
+        u = -_rl(self.DP, self.DQ, _rl(self.CP, self.CQ, x))
+        return self.h.expand(np.concatenate([x, u]))
+
+
+class ConjugateTwoLevel:
+    """Two-level (0, 0) preconditioner for ConjugateReducedSystem, in real arithmetic:
+    T_d block diagonal over the canonical ADOs of tier n-1 (real 2m x 2m blocks), dense real
+    LU of the coarse operator on tiers 0..n-2."""
+
+    def __init__(self, R: ConjugateReducedSystem, chunk=1000, dense_coarse_max=5000):
+        t0 = time.perf_counter()
+        h = R.h; n = h.max_depth; self.R = R
+        Nz = int(h._ccount[int(h.size[h.tier < n - 1].sum())]); self.Nz = Nz
+        Nk = h.Nk_c; Nu = Nk - Nz
+        keep = np.ones(2 * Nk); keep[R.redundant] = 0.0; keep[0] = 0.0
+        Ar = _pq_to_real(R.AP, R.AQ)
+        z2, k2 = 2 * Nz, 2 * Nk
+        fix_z = R.redundant[R.redundant < z2]; fix_u = R.redundant[R.redundant >= z2] - z2
+        Szz = sp.diags(keep[:z2]) @ Ar[:z2, :z2]
+        Szz = Szz + sp.csr_matrix((np.ones(fix_z.size), (fix_z, fix_z)), shape=(z2, z2)) + \
+            sp.csr_matrix((np.ones(R.tr.size), (np.zeros(R.tr.size, int), 2 * R.tr)), shape=(z2, z2))
+        self.Szu = (sp.diags(keep[:z2]) @ Ar[:z2, z2:]).tocsr()
+        self.Suz = (sp.diags(keep[z2:]) @ Ar[z2:, :z2]).tocsr()
+        # block diagonal of T = A_uu - B_u D^{-1} C_u (real-linear), with 'component = 0' rows
+        u_ado = h.cado[h.tier[h.cado] == n - 1]
+        st = h._ccount[h.offset[u_ado]] - Nz
+        sz = h._ccount[h.offset[u_ado] + h.size[u_ado]] - h._ccount[h.offset[u_ado]]
+        gid = np.repeat(np.arange(u_ado.size), sz)
+        parts = []
+        Auu = Ar[z2:, z2:].tocoo(); g2 = np.repeat(gid, 2)
+        m = g2[Auu.row] == g2[Auu.col]
+        parts.append(sp.csr_matrix((Auu.data[m], (Auu.row[m], Auu.col[m])), shape=(2 * Nu,) * 2))
+        del Auu
+        Pr, Pc, Pv, Qr, Qc, Qv = [], [], [], [], [], []
+        # conj(X) @ Y = conj(X_c @ conj(Y)) is evaluated as conj(conj(X) @ Y) on the small
+        # chunk factor, so no conjugated copy of D or C is formed
+        cj = lambda M: M.conjugate()
+        for r0 in range(0, Nu, chunk):
+            BP = R.BP[Nz + r0:Nz + r0 + chunk]; BQ = R.BQ[Nz + r0:Nz + r0 + chunk]
+            MP = BP @ R.DP + cj(cj(BQ) @ R.DQ); MQ = BP @ R.DQ + cj(cj(BQ) @ R.DP)
+            del BP, BQ
+            for TT, (rr, cc, vv) in (((MP @ R.CP + cj(cj(MQ) @ R.CQ)).tocoo(), (Pr, Pc, Pv)),
+                                    ((MP @ R.CQ + cj(cj(MQ) @ R.CP)).tocoo(), (Qr, Qc, Qv))):
+                k = TT.col >= Nz
+                a = TT.row[k] + r0; b = TT.col[k] - Nz; v = TT.data[k]
+                k = gid[a] == gid[b]
+                rr.append(a[k]); cc.append(b[k]); vv.append(-v[k])
+            del MP, MQ
+        mk = lambda r, c, v: sp.csr_matrix((np.concatenate(v), (np.concatenate(r), np.concatenate(c))),
+                                           shape=(Nu, Nu))
+        parts.append(_pq_to_real(mk(Pr, Pc, Pv), mk(Qr, Qc, Qv)))
+        Td = (sp.diags(keep[z2:]) @ (parts[0] + parts[1])) + \
+            sp.csr_matrix((np.ones(fix_u.size), (fix_u, fix_u)), shape=(2 * Nu,) * 2)
+        del parts
+        self.Tdinv = _batched_block_inverse(Td, 2 * st, 2 * sz); del Td
+        S2 = Szz.tocsr() - self.Szu @ (self.Tdinv @ self.Suz); del Szz
+        self.coarse_size = S2.shape[0]
+        if self.coarse_size <= dense_coarse_max:
+            S2 = S2.toarray(order="F"); self.lu = _DenseLU(S2)
+        else:
+            self.lu = spla.splu(S2.tocsc(), permc_spec="MMD_AT_PLUS_A")
+        del S2
+        self.setup_s = time.perf_counter() - t0
+
+    def apply(self, r):
+        z2 = 2 * self.Nz; rz, ru = r[:z2], r[z2:]
+        u1 = self.Tdinv @ ru
+        z = self.lu.solve(rz - self.Szu @ u1)
+        return np.concatenate([z, u1 - self.Tdinv @ (self.Suz @ z)])
+
+
 def _gmres_right(A, b, P, rtol, atol, restart, maxiter):
     n = b.size; its = [0]
-    op = spla.LinearOperator((n, n), matvec=lambda v: A @ P(v), dtype=complex)
+    op = spla.LinearOperator((n, n), matvec=lambda v: A @ P(v), dtype=b.dtype)
     y, info = spla.gmres(op, b, rtol=rtol, atol=atol, restart=restart, maxiter=maxiter,
                          callback=lambda _: its.__setitem__(0, its[0] + 1),
                          callback_type="pr_norm")
@@ -452,7 +778,7 @@ def _gmres_right(A, b, P, rtol, atol, restart, maxiter):
 
 
 def steady_state_compressed(H, exponents, max_depth, *, odd_parity=False, rtol=1e-12,
-                            atol=1e-14, restart=30, maxiter=50):
+                            atol=1e-14, restart=30, maxiter=50, conjugation=None):
     """Stationary state of a fermionic HEOM on its charge-allowed entries.
 
     H: system Hamiltonian (d x d array, in a basis where the conserved charges are
@@ -461,17 +787,23 @@ def steady_state_compressed(H, exponents, max_depth, *, odd_parity=False, rtol=1
     Returns (rho, info); info["hierarchy"] and info["y"] give access to all ADOs via
     info["hierarchy"].ado(info["y"], label)."""
     t0 = time.perf_counter()
-    h = CompressedHierarchy(H, exponents, max_depth, odd_parity=odd_parity)
+    h = CompressedHierarchy(H, exponents, max_depth, odd_parity=odd_parity,
+                            conjugation=conjugation)
     t1 = time.perf_counter()
-    R = CompressedReducedSystem(h); P = CompressedTwoLevel(R)
+    if h.folded:
+        R = ConjugateReducedSystem(h); P = ConjugateTwoLevel(R)
+    else:
+        R = CompressedReducedSystem(h); P = CompressedTwoLevel(R)
     t2 = time.perf_counter()
     A = R.op(); b = R.rhs()
     x, its, flag = _gmres_right(A, b, P.apply, rtol, atol, restart, maxiter)
     y = R.reconstruct(x)
     t3 = time.perf_counter()
     res = float(np.linalg.norm(b - A @ x) / np.linalg.norm(b))
-    info = dict(iterations=its, converged=flag == 0, residual=res,
-                unknowns_full=h.N, nnz=h.A.nnz + h.B.nnz + h.C.nnz, unknowns_solved=R.size, coarse_size=P.coarse_size,
+    nnz = (h.AP.nnz + h.AQ.nnz + h.BP.nnz + h.BQ.nnz + h.CP.nnz + h.CQ.nnz) if h.folded \
+        else h.A.nnz + h.B.nnz + h.C.nnz
+    info = dict(iterations=its, converged=flag == 0, residual=res, folded=h.folded,
+                unknowns_full=h.N, nnz=nnz, unknowns_solved=R.size, coarse_size=P.coarse_size,
                 n_ado=len(h.members), n_ado_total=h.n_ado_total, n_charges=h.n_charges,
                 assembly_s=t1 - t0, setup_s=t2 - t1, solve_s=t3 - t2, y=y, hierarchy=h)
     return h.rho(y), info
