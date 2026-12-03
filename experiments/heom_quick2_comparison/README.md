@@ -20,3 +20,22 @@ HEOM-QUICK2 settings:
   compressed real system, with ‖b‖=1.
 - `ltrun_der=T` (`tfqmr_der` in the scripts) is the exact deepest-tier elimination.
   It is the same Schur complement as ours, but slower in their code.
+
+## Heat bath (bosonic environment): HEOM-QUICK2 gives no stationary reference
+
+`heat_bath.py` reproduces HEOM-QUICK2's Drude heat bath (`$heat_bath`, itype_hb=1, coupling
+to n_up + n_dn) as exponents for our solver; the coefficients and rates agree with the table
+that HEOM-QUICK2 prints to all printed digits. Its equations keep one bosonic excitation on
+top of the full fermionic hierarchy (its changelog: "complete second-order perturbative
+level"), which is our `max_depth_f = N`, `max_depth_b = 1`. `run_hb.py` runs both sides.
+
+Findings with commit 45f92ac (cloud, gfortran + MKL, 1 thread; `results_cloud/heat_bath_hq2_vs_ours.jsonl`):
+- The heat bath requires `lsparse=F` and TFQMR (`solve_jacobi` stops when `lhb=T`).
+- TFQMR does not reduce the residual: at Nk=2, depth 3 it stays at 2.86 for 40,000
+  iterations (195 s); at depth 2 likewise (2.69). Ours: 8 iterations, 0.03 s.
+- Time propagation (`init=4`) does not call the heat-bath terms (`lhb` appears in `td/`
+  only in `resumejob.f90`): it relaxes to the steady state without the bath (n_up equal to
+  ours without the bath in all six digits it prints).
+- Unrelated to the heat bath: with `lsparse=F` at depth 2 (Nk=2) HEOM-QUICK2 gives
+  n_up = 0.478541 against 0.493338 from its own sparse mode and from ours (and QuTiP);
+  at depth 3 the dense and sparse modes agree. The paper's comparison uses `lsparse=T`.

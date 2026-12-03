@@ -2128,6 +2128,18 @@ fermionic part, as for strong vibronic coupling, and they also reproduce
 truncations used elsewhere, such as the single bosonic tier of the heat-bath
 option of HEOM-QUICK2.
 
+That option couples a bosonic bath to the orbital occupations and keeps one
+bosonic excitation on top of the full fermionic hierarchy, which corresponds to
+$N_{\mathrm f} = N$ and $N_{\mathrm b} = 1$. We reproduce its bath exponents to
+all printed digits. In the version compared in Sec.~\ref{sec:hq2}, the option
+requires dense storage and TFQMR without preconditioning. For the Anderson
+model of that section with a Drude heat bath on the dot occupation, TFQMR did
+not reduce the residual within $4\times10^{4}$ iterations at $N = 2$ and $3$,
+and the time propagation does not include the heat-bath terms, so we could not
+obtain a stationary reference from HEOM-QUICK2 for a timing comparison. Our
+solver converges for the same truncation at $N = 3$ in 8 iterations and
+0.03\,s \pending{(cloud virtual machine)}.
+
 \paragraph{Bath exponents.} The coefficients and decay rates of the Lorentzian
 Padé baths are computed by our own implementation of the Padé decomposition of
 Ref.~\cite{HuXuYan2010}, in the order and with the pairing of QuTiP. They agree
