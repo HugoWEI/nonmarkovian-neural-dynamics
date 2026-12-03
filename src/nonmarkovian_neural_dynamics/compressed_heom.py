@@ -36,6 +36,7 @@ import time
 from dataclasses import dataclass
 from math import comb
 
+import warnings
 import numpy as np
 import scipy.sparse as sp
 import scipy.sparse.linalg as spla
@@ -279,6 +280,10 @@ class CompressedHierarchy:
         Qs = [e.Q for e in exponents]
         C, delta, op_of = charge_gradings(H, Qs, zero_shift=bos) if gradings is None else gradings
         self.n_charges = C.shape[1]
+        if bos and self.n_charges:
+            warnings.warn("a bosonic hierarchy with a conserved charge has no unique stationary "
+                          "state; the solution returned is the one in the sector of the "
+                          "reference state", RuntimeWarning, stacklevel=2)
         sgn = np.ones(K) if bos else np.array([-1.0 if e.type == "+" else 1.0 for e in exponents])
         shift = np.vstack([sgn[:, None] * delta[op_of], np.zeros((1, C.shape[1]))])  # row K: pad
 

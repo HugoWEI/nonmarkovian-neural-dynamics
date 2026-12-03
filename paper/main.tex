@@ -1978,7 +1978,7 @@ Sec.~\ref{sec:hq2}, where both are compared.
 
 \subsection{Conjugate pairs of ADOs}\label{sec:conjugate}
 
-The fermionic hierarchy has a second exact symmetry, which relates each ADO to
+The hierarchy has a second exact symmetry, which relates each ADO to
 the Hermitian conjugate of another. It halves the number of independent
 unknowns again and is used by HEOM-QUICK2. In the convention of QuTiP's
 \texttt{HEOMSolver}~\cite{Lambert2023}, each fermionic exponent $k$ has a
@@ -2055,6 +2055,35 @@ $2{,}932$, $6{,}724$ and $12{,}884$ complex unknowns to $1{,}492$, $3{,}396$
 and $6{,}484$. Between 79 and 211 ADOs are self-conjugate. The folded full
 hierarchy at $N_{\mathrm P} = 9$ contains $52{,}964$ complex unknowns, against
 $93{,}444$ in HEOM-QUICK2's representation of the same hierarchy.
+
+\paragraph{Bosonic baths.} The bosonic hierarchy has the analogous symmetry
+$\rho_{\bar{\mathbf n}} = \rho_{\mathbf n}^\dagger$, without sign factors. Here
+$\bar{\mathbf n}$ assigns the occupation $n_k$ of each exponent to its partner
+$\bar k$, which has the same type (real, imaginary or combined part of the
+correlation function in QuTiP's convention), the same coupling operator, and
+conjugate coefficients and decay rate. A bosonic exponent couples tier
+$\mathbf n$ to $\mathbf n+\mathbf e_k$ through $-i[Q_k,\cdot\,]$ and to
+$\mathbf n-\mathbf e_k$ through $n_k$ times a commutator or anticommutator with
+$Q_k$ weighted by its coefficients. If $Q_k$ is Hermitian, each of these terms
+maps $\rho^\dagger$ to the conjugate of its image with the partner's
+coefficients, so the argument of Appendix~\ref{app:conjugate} applies with
+$c(\mathbf n) = 1$. Real exponents, such as those of a Drude--Lorentz bath
+with Matsubara terms, are their own partners and every ADO is self-conjugate.
+For the four-spin chain of Sec.~\ref{sec:twolevel-numerics} at $N = 5$, all
+126 ADOs are self-conjugate, and the reduced system of $17{,}920$ complex
+unknowns becomes a real system of the same size, with $9{,}520$ kept entries.
+The number of GMRES iterations is unchanged (9 at $\lambda = 0.1$, 18 at
+$\lambda = 0.5$), and the solve takes 1.9\,s instead of 2.6\,s at
+$\lambda = 0.1$ and 2.1\,s instead of 3.1\,s at $\lambda = 0.5$
+\pending{(cloud virtual machine; to be repeated with the final runs)}. The
+folded and unfolded solutions agree to within $1.3\times10^{-14}$.
+
+The restriction of Sec.~\ref{sec:compression} does not extend usefully to bosonic
+baths. A charge $F$ with $[F, Q_k] = q_k Q_k$ and Hermitian $Q_k$ requires
+$q_k = -q_k^*$, and real charges then give $q_k = 0$. Such an $F$ commutes with
+$H_S$ and with every coupling operator, so it is conserved by the full dynamics
+and the stationary state is not unique unless $F$ is a multiple of the
+identity. The solver issues a warning in this case.
 
 \paragraph{Bath exponents.} The coefficients and decay rates of the Lorentzian
 Padé baths are computed by our own implementation of the Padé decomposition of
@@ -3768,9 +3797,11 @@ number of GMRES iterations. Neumann orders chosen level by level, as the bound
 suggests, are a natural refinement.
 
 The restriction uses only $U(1)$ charges that are diagonal in the
-computational basis, and the folding requires conjugate partner rates and an
-even-parity hierarchy. Both are implemented for fermionic baths only, although
-the bosonic hierarchy has analogous symmetries. Conserved quantities that are
+computational basis, and applies to fermionic baths only, since a charge of a
+bosonic hierarchy with Hermitian coupling operators makes the stationary state
+non-unique. The folding requires conjugate partner rates and, for fermionic
+baths, an even-parity hierarchy. It is implemented for both kinds of bath,
+but the solver does not yet support hierarchies that mix them. Conserved quantities that are
 not diagonal in the occupation basis, such as total spin, would require a
 symmetry-adapted basis. Systems that conserve only fermionic parity, such as
 the parity-only double dot of Sec.~\ref{sec:leak-numerics}, are folded but not

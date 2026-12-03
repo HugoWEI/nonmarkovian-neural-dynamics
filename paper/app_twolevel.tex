@@ -269,6 +269,26 @@ $\rho_{\mathbf 0}$, for which $c(\mathbf 0) = 1$, and is real. If $\rho$ is the
 unique stationary solution, $\mathcal J\rho$ solves the same equations and has
 the same trace, so $\mathcal J\rho = \rho$.
 
+\paragraph{Bosonic baths.} In QuTiP's bosonic hierarchy, the equation for
+$\rho_{\mathbf n}$ contains $-(i\mathcal L_S + g_{\mathbf n})\rho_{\mathbf n}$,
+the term $-i[Q_k, \rho_{\mathbf n+\mathbf e_k}]$ for every exponent $k$, and,
+for $n_k > 0$, the term $n_k\big(-i\eta_k[Q_k, \rho''] \big)$ for an exponent of
+the real part, $n_k\eta_k\{Q_k, \rho''\}$ for one of the imaginary part, and
+$n_k\big(-i\eta_k[Q_k, \rho''] + \eta'_k\{Q_k, \rho''\}\big)$ for a combined
+exponent with second coefficient $\eta'_k$, where
+$\rho'' = \rho_{\mathbf n-\mathbf e_k}$. For Hermitian $Q_k$,
+$(-i[Q_k, \rho])^\dagger = -i[Q_k, \rho^\dagger]$ and
+$\{Q_k, \rho\}^\dagger = \{Q_k, \rho^\dagger\}$, so taking the Hermitian
+conjugate of the equation for $\rho_{\mathbf n}$ replaces each coefficient by
+its conjugate. With $\eta_{\bar k} = \eta_k^*$, $\eta'_{\bar k} = \eta'^*_k$,
+$\gamma_{\bar k} = \gamma_k^*$, partners of the same type and coupling
+operator, and $n_{\bar k}$ of $\bar{\mathbf n}$ equal to $n_k$ of $\mathbf n$,
+the result is the equation for $\rho_{\bar{\mathbf n}}$ with
+$\rho_{\bar{\mathbf m}} = \rho_{\mathbf m}^\dagger$ for every ADO. The map
+$\mathcal J$ with $c(\mathbf n) = 1$ therefore commutes with $\mathcal L$, and
+the stationary argument above applies unchanged. For a Drude--Lorentz bath with
+real coefficients and rates, every exponent is its own partner.
+
 \paragraph{Numerical check.} For the Anderson impurity model and for two
 spinless orbitals with interorbital hopping, $\|\mathcal L\mathcal J y -
 \mathcal J\mathcal L y\|$ relative to $\|\mathcal L y\|$ is about $10^{-16}$
