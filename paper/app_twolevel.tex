@@ -88,3 +88,97 @@ replacing the first row of $S$ (Python) or by adding the trace functional to it
 and, in every case tested, the same $\rho(I - \mathcal{P}_mS_E)$ and iteration
 counts. The script and raw results of these checks are in
 \path{experiments/second_elimination/}.
+
+\section{Proof of the multilevel error bound}\label{app:multilevel}
+
+We use the notation of Sec.~\ref{sec:multilevel} and drop the level index on the
+blocks of $S^{(\ell)}$ where no confusion arises, writing $P = P^{(\ell)}$,
+$J = J^{(\ell)}$, $m = m_\ell$, $\mathcal P' = \mathcal P^{(\ell+1)}$,
+$M = S^{(\ell+1)}$ and $E' = E^{(\ell+1)} = I - \mathcal P'M$.
+
+\paragraph{Algebraic form.} The steps of Eq.~\eqref{eq:ml-steps} give
+\begin{equation*}
+\mathcal P^{(\ell)} =
+\begin{pmatrix} I & 0 \\ -PS_{vz} & I \end{pmatrix}
+\begin{pmatrix} \mathcal P' & 0 \\ 0 & P \end{pmatrix}
+\begin{pmatrix} I & -S_{zv}P \\ 0 & I \end{pmatrix}.
+\end{equation*}
+If $\mathcal P'$ and $P$ are invertible, $\mathcal P^{(\ell)}$ is therefore the
+inverse of
+\begin{equation*}
+\widehat S^{(\ell)} =
+\begin{pmatrix} (\mathcal P')^{-1} + S_{zv}PS_{vz} & S_{zv} \\ S_{vz} & P^{-1}
+\end{pmatrix},
+\end{equation*}
+which differs from $\widetilde S_m$ of Sec.~\ref{sec:twolevel-construction}
+only by $(\mathcal P')^{-1} - M$ in its $zz$ block.
+
+\paragraph{Recursion.} Let $\mathcal P_\star$ denote the operator obtained with
+the exact coarse inverse $M^{-1}$ in place of $\mathcal P'$; it is the
+two-level preconditioner of Sec.~\ref{sec:twolevel-construction} at level
+$\ell$, and $I - \mathcal P_\star S^{(\ell)}$ is given by
+Eq.~\eqref{eq:rc-iteration}. Then
+\begin{equation*}
+I - \mathcal P^{(\ell)}S^{(\ell)} = \big(I - \mathcal P_\star S^{(\ell)}\big)
++ \big(\mathcal P_\star - \mathcal P^{(\ell)}\big)S^{(\ell)} .
+\end{equation*}
+From the factorisation above,
+\begin{equation*}
+\mathcal P_\star - \mathcal P^{(\ell)} =
+\begin{pmatrix} I & 0 \\ -PS_{vz} & I \end{pmatrix}
+\begin{pmatrix} M^{-1} - \mathcal P' & 0 \\ 0 & 0 \end{pmatrix}
+\begin{pmatrix} I & -S_{zv}P \\ 0 & I \end{pmatrix},
+\end{equation*}
+and, using $I - PT = J^{m+1}$,
+\begin{equation*}
+\begin{pmatrix} I & -S_{zv}P \\ 0 & I \end{pmatrix} S^{(\ell)} =
+\begin{pmatrix} M & S_{zv}J^{m+1} \\ S_{vz} & T \end{pmatrix}.
+\end{equation*}
+With $M^{-1} - \mathcal P' = E'M^{-1}$, the correction equals
+\begin{equation*}
+\begin{pmatrix} E' & E'M^{-1}S_{zv}J^{m+1} \\
+-PS_{vz}E' & -PS_{vz}E'M^{-1}S_{zv}J^{m+1} \end{pmatrix}.
+\end{equation*}
+Adding Eq.~\eqref{eq:rc-iteration}, in which $K_m = PS_{vz}M^{-1}S_{zv}$, and
+using $(I - E')M^{-1} = \mathcal P'$, gives
+\begin{equation*}
+E^{(\ell)} =
+\begin{pmatrix} E' & -\mathcal P'S_{zv}J^{m+1} \\
+-PS_{vz}E' & \big(I + PS_{vz}\mathcal P'S_{zv}\big)J^{m+1} \end{pmatrix},
+\end{equation*}
+which is the product in Eq.~\eqref{eq:ml-recursion}. At the last level,
+$\mathcal P^{(L)} = (S^{(L)})^{-1}$ and $E^{(L)} = 0$.
+
+\paragraph{Bound.} Write $E^{(\ell)} = \Lambda R$ with $\Lambda$ and $R$ the
+two factors of Eq.~\eqref{eq:ml-recursion}. For $(z, v)$ in the norm
+$\|\cdot\|_{(\ell)}$,
+\begin{equation*}
+\|\Lambda(z, v)\|_{(\ell)} = \max\big(\|z\|_{(\ell+1)},
+\|v - PS_{vz}z\|_{w_\ell}\big) \le (1 + \beta_\ell)\|(z, v)\|_{(\ell)} ,
+\end{equation*}
+and, with $\|J^{m+1}\|_{w_\ell} \le q_\ell^{m+1}$ from
+Theorem~\ref{thm:neumann},
+\begin{equation*}
+\|R(z, v)\|_{(\ell)} \le
+\max\big(\varepsilon_{\ell+1}\|z\|_{(\ell+1)} + \gamma_\ell q_\ell^{m+1}\|v\|_{w_\ell},\;
+q_\ell^{m+1}\|v\|_{w_\ell}\big)
+\le \big(\varepsilon_{\ell+1} + \max(1, \gamma_\ell)\,q_\ell^{m+1}\big)\|(z, v)\|_{(\ell)} ,
+\end{equation*}
+where $\varepsilon_\ell = \|E^{(\ell)}\|_{(\ell)}$. Hence
+\begin{equation*}
+\varepsilon_\ell \le (1 + \beta_\ell)\big(\varepsilon_{\ell+1}
++ \max(1, \gamma_\ell)\,q_\ell^{m_\ell+1}\big), \qquad \varepsilon_L = 0 ,
+\end{equation*}
+and unrolling this recursion from $\ell = L-1$ to $\ell = 1$ gives
+Eq.~\eqref{eq:ml-bound}.
+
+\paragraph{Consequences.} If $\varepsilon_{\mathrm{ML}} < 1$, the spectral
+radius of $E^{(1)}$, which is bounded by any induced norm, is smaller than one,
+and the residual correction converges for every initial approximation. Its
+residuals are $r_k = (I - S_E\mathcal P^{(1)})^k e_x = S_E (E^{(1)})^k S_E^{-1} e_x$
+for $x_0 = 0$. The $k$-th iterate of the residual correction lies in
+$\mathcal P^{(1)}\mathcal K_k(S_E\mathcal P^{(1)}, e_x)$, over which
+right-preconditioned GMRES minimises the Euclidean residual. Therefore
+$\|e_x - S_Ex_k^{\mathrm{GMRES}}\|_2 \le \|r_k\|_2 \le C\varepsilon_{\mathrm{ML}}^k$,
+where $C$ collects $\|S_E\|$, $\|S_E^{-1}e_x\|$ and the constants of
+equivalence between $\|\cdot\|_{(1)}$ and the Euclidean norm.

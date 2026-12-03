@@ -176,10 +176,10 @@ def test_multilevel_coarse_matches_dense(conj):
     ex = exponents_from_qutip(baths)
     h = ch.CompressedHierarchy(H.full(), ex, 4, conjugation=conj)
     if conj:
-        R = ch.ConjugateReducedSystem(h); P1 = ch.ConjugateTwoLevel(R)
+        R = ch.ConjugateReducedSystem(h); P1 = ch.ConjugateTwoLevel(R, dense_bytes=2 ** 30)
         P3 = ch.ConjugateTwoLevel(R, dense_bytes=1)            # recurse down to tier 0
     else:
-        R = ch.CompressedReducedSystem(h); P1 = ch.CompressedTwoLevel(R)
+        R = ch.CompressedReducedSystem(h); P1 = ch.CompressedTwoLevel(R, dense_bytes=2 ** 30)
         P3 = ch.CompressedTwoLevel(R, dense_bytes=1)
     assert P1.levels == 2 and P3.levels == 4
     xs = []

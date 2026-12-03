@@ -587,7 +587,7 @@ class CompressedTwoLevel:
     factors fill in almost completely).  With n = 1 there is
     no coarse level and the (small) reduced system is factorised directly."""
 
-    def __init__(self, R: CompressedReducedSystem, chunk=2000, dense_bytes=32 * 2 ** 20):
+    def __init__(self, R: CompressedReducedSystem, chunk=2000, dense_bytes=4 * 2 ** 20):
         t0 = time.perf_counter()
         h = R.h; n = h.max_depth; self.R = R
         Nz = int(h.size[h.tier < n - 1].sum()); self.Nz = Nz
@@ -651,7 +651,7 @@ class MultilevelCoarse:
     V-cycle), so the outer GMRES needs no flexible variant.  With one level it is the exact
     coarse solve of the two-level preconditioner."""
 
-    def __init__(self, M, starts, sizes, tiers, dense_bytes=32 * 2 ** 20, level=0):
+    def __init__(self, M, starts, sizes, tiers, dense_bytes=4 * 2 ** 20, level=0):
         M = sp.csr_matrix(M); n = M.shape[0]; self.level = level; self.size = n
         item = 16 if np.iscomplexobj(M.data) else 8
         top = int(tiers.max()) if tiers.size else 0
@@ -752,7 +752,7 @@ class ConjugateTwoLevel:
     T_d block diagonal over the canonical ADOs of tier n-1 (real 2m x 2m blocks), dense real
     LU of the coarse operator on tiers 0..n-2."""
 
-    def __init__(self, R: ConjugateReducedSystem, chunk=1000, dense_bytes=32 * 2 ** 20):
+    def __init__(self, R: ConjugateReducedSystem, chunk=1000, dense_bytes=4 * 2 ** 20):
         t0 = time.perf_counter()
         h = R.h; n = h.max_depth; self.R = R
         Nz = int(h._ccount[int(h.size[h.tier < n - 1].sum())]); self.Nz = Nz

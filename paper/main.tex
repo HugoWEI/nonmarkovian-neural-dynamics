@@ -1952,7 +1952,9 @@ the deepest tier, $D_{\mathbf n} = -iL_S - g_{\mathbf n}I$ in
 Eq.~\eqref{eq:ado-block}, and their inverses are formed class by class from the
 restriction of $L_S$, and $D$ itself is not stored. The trace condition is imposed within the matrix--vector
 product. On the restricted representation, the LU factors of the coarse operator
-fill in almost completely, and we factorise it as a dense matrix.
+fill in almost completely. We factorise it as a dense matrix when its factor fits
+in a prescribed memory budget, and otherwise apply the recursive construction of
+Sec.~\ref{sec:multilevel}.
 
 The implementation follows the conventions of QuTiP's \texttt{HEOMSolver} for
 fermionic baths, including the fermionic signs and the \texttt{odd\_parity}
@@ -2576,6 +2578,115 @@ avoids the need to invert its local block independently. As we show in the
 following subsection, this modification alone can substantially improve
 convergence, even without including higher-order terms in the Neumann
 approximation.
+
+\subsection{Recursive multilevel extension}\label{sec:multilevel}
+
+The coarse operator $M_m$ acts on tiers $0, \ldots, N-2$ and is factorised
+directly. Its LU factors fill in almost completely, because the ADOs of tier
+$N-2$ are coupled through the induced intra-tier couplings, so that the cost of
+this factorisation grows with the square of the number of coarse unknowns. For
+deeper hierarchies it dominates the construction of the preconditioner. We
+therefore apply the two-level construction recursively to the coarse operator.
+
+\paragraph{Construction.} Let $S^{(1)} = S_E$, acting on tiers
+$0, \ldots, p_1$ with $p_1 = N-1$. At level $\ell$, the operator $S^{(\ell)}$
+acts on tiers $0, \ldots, p_\ell$ with $p_\ell = N - \ell$, and we partition it
+into its top tier $v$ (tier $p_\ell$) and the remaining tiers $z$,
+\begin{equation}
+S^{(\ell)} = \begin{pmatrix} S^{(\ell)}_{zz} & S^{(\ell)}_{zv} \\
+S^{(\ell)}_{vz} & T^{(\ell)} \end{pmatrix}.
+\end{equation}
+As in Sec.~\ref{sec:neumann}, we split $T^{(\ell)}$ into its ADO-block
+diagonal and off-diagonal parts, define the block-Jacobi matrix $J^{(\ell)}$ and
+the Neumann approximation $P^{(\ell)}$ of order $m_\ell$, and form the next
+coarse operator
+\begin{equation}
+S^{(\ell+1)} = S^{(\ell)}_{zz} - S^{(\ell)}_{zv} P^{(\ell)} S^{(\ell)}_{vz} .
+\label{eq:ml-coarse}
+\end{equation}
+At level one, $S^{(2)} = M_m$. The recursion stops at a level $L$ at which
+$S^{(L)}$ is small enough to be factorised directly, and we set
+$\mathcal P^{(L)} = (S^{(L)})^{-1}$. For $\ell < L$, $\mathcal P^{(\ell)}$ is
+defined by the three steps of Eq.~\eqref{eq:twolevel-steps}, with $P_m$ replaced
+by $P^{(\ell)}$ and $M_m^{-1}$ replaced by $\mathcal P^{(\ell+1)}$,
+\begin{equation}
+v' = P^{(\ell)} r_v , \qquad
+y_z = \mathcal P^{(\ell+1)}\big(r_z - S^{(\ell)}_{zv} v'\big) , \qquad
+y_v = P^{(\ell)}\big(r_v - S^{(\ell)}_{vz} y_z\big) .
+\label{eq:ml-steps}
+\end{equation}
+The multilevel preconditioner is $\mathcal P^{(1)}$. It is a fixed linear
+operator, applied once per GMRES iteration, so the outer solver needs no
+flexible variant. With $L = 2$ it reduces to the two-level preconditioner
+$\mathcal P_m$.
+
+\paragraph{Preservation of the tier structure.} The blocks
+$S^{(\ell)}_{zv}$ and $S^{(\ell)}_{vz}$ couple only tier $p_\ell - 1$ to tier
+$p_\ell$. The correction in Eq.~\eqref{eq:ml-coarse} is therefore confined to
+the diagonal block of tier $p_\ell - 1$, and $S^{(\ell+1)}$ has the same
+structure as $S^{(\ell)}$, namely nearest-neighbour couplings between tiers and
+intra-tier couplings in its top tier only. For $m_\ell = 0$, these couplings
+connect ADOs that share a neighbour in the eliminated tier. No fill-in appears
+below the top tier, and the construction can be repeated without changing its
+form. Each level stores the block-diagonal inverse of its top tier and its two
+inter-tier coupling blocks, and only the last level is factorised.
+
+\paragraph{Algebraic interpretation and error propagation.} The multilevel
+preconditioner admits the same interpretation as the two-level one. It is the
+exact inverse of an operator that differs from $\widetilde S_m$ only in its
+coarse block, in which $S^{(\ell+1)}$ is replaced by
+$(\mathcal P^{(\ell+1)})^{-1}$. The residual-correction iteration matrices
+$E^{(\ell)} = I - \mathcal P^{(\ell)}S^{(\ell)}$ satisfy the recursion
+\begin{equation}
+E^{(\ell)} =
+\begin{pmatrix} I & 0 \\ -P^{(\ell)}S^{(\ell)}_{vz} & I \end{pmatrix}
+\begin{pmatrix} E^{(\ell+1)} & -\mathcal P^{(\ell+1)}S^{(\ell)}_{zv}\big(J^{(\ell)}\big)^{m_\ell+1} \\
+0 & \big(J^{(\ell)}\big)^{m_\ell+1} \end{pmatrix},
+\qquad E^{(L)} = 0 ,
+\label{eq:ml-recursion}
+\end{equation}
+which for $L = 2$ reproduces Eq.~\eqref{eq:rc-iteration}. The truncation error
+of each level therefore enters through the power $(J^{(\ell)})^{m_\ell+1}$, as
+in the two-level case, and the errors of the levels accumulate as follows.
+
+\begin{theorem}[Multilevel error bound]\label{thm:multilevel}
+For each level $\ell < L$, let $q_\ell$ be the bound $q_w$ of
+Theorem~\ref{thm:neumann} for $J^{(\ell)}$ with weights $w_\ell$, and define the
+norm $\|(z, v)\|_{(\ell)} = \max(\|z\|_{(\ell+1)}, \|v\|_{w_\ell})$, with any
+norm at level $L$. Let
+\begin{equation}
+\beta_\ell = \big\|P^{(\ell)}S^{(\ell)}_{vz}\big\| , \qquad
+\gamma_\ell = \big\|\mathcal P^{(\ell+1)}S^{(\ell)}_{zv}\big\| ,
+\end{equation}
+in the norms induced between tiers $z$ and $v$ of level $\ell$. Then
+\begin{equation}
+\big\|I - \mathcal P^{(1)}S_E\big\|_{(1)} \le \varepsilon_{\mathrm{ML}} \equiv
+\sum_{\ell=1}^{L-1} \Bigg[\prod_{i=1}^{\ell} (1 + \beta_i)\Bigg]
+\max(1, \gamma_\ell)\, q_\ell^{m_\ell+1} .
+\label{eq:ml-bound}
+\end{equation}
+If $\varepsilon_{\mathrm{ML}} < 1$, the residual correction with
+$\mathcal P^{(1)}$ converges for every initial approximation, and the residuals
+of right-preconditioned GMRES satisfy
+$\|e_x - S_Ex_k\|_2 \le C\,\varepsilon_{\mathrm{ML}}^k$, with a constant $C$
+that depends on $S_E$ and on the equivalence between $\|\cdot\|_{(1)}$ and the
+Euclidean norm, but not on $k$.
+\end{theorem}
+
+The proof is given in Appendix~\ref{app:multilevel}. Each level contributes a
+term proportional to its own Neumann truncation error $q_\ell^{m_\ell+1}$,
+amplified by the transfer norms of the levels above it. The orders $m_\ell$ can
+therefore be chosen level by level so that each term remains below a prescribed
+fraction of the total. As for Theorem~\ref{thm:neumann}, the bound is
+sufficient but not necessary. GMRES can converge when $\varepsilon_{\mathrm{ML}}
+\ge 1$, and its iteration count depends on the whole spectrum of
+$S_E\mathcal P^{(1)}$.
+
+\paragraph{Implementation.} We use $m_\ell = 0$ at every level and stop the
+recursion at the first level whose operator can be factorised densely within a
+prescribed memory budget (4\,MiB in the computations reported here). The
+recursion is applied to the restricted representation of
+Sec.~\ref{sec:compression}, with ADO blocks of variable size.
 
 \subsection{Numerical performance and robustness}\label{sec:twolevel-numerics}
 
