@@ -2779,6 +2779,54 @@ recursion is applied to the restricted representation of
 Sec.~\ref{sec:compression}, with ADO blocks of variable size, and in the real
 arithmetic of the conjugate-pair representation of Sec.~\ref{sec:conjugate}.
 
+\subsection{Sequences of stationary problems}\label{sec:sweeps}
+
+Transport curves, temperature or interaction scans and convergence studies
+require stationary states at many nearby parameter values. Because GMRES
+always solves the exact reduced equations of the current parameter value,
+everything that only accelerates the solution can be carried over from one
+value to the next without affecting the result. We reuse three such components,
+using standard warm-start and preconditioner-reuse techniques.
+
+\paragraph{Hierarchy structure.} When only the bath parameters or the entries
+of $H_S$ change, and the off-diagonal sparsity pattern of $H_S$, the coupling
+operators and the pairing of the exponents stay the same, the ADOs, charge
+classes, conjugate pairs and sparsity patterns of
+Secs.~\ref{sec:compression} and~\ref{sec:conjugate} are unchanged. Every stored
+entry of the generator is then either constant (the couplings to the next
+tier, which depend only on the coupling operators), of the form
+$u_1\eta_k + u_2\eta_{\bar k}^*$ with fixed $u_1$, $u_2$ (the couplings to the
+previous tier), or an entry of the restricted system Liouvillian shifted by
+$g_{\mathbf n}$ (the diagonal blocks). We record this form for each entry during
+the first assembly and refresh all values in a single vectorised pass at the
+following points. The structure is rebuilt automatically when it changes.
+
+\paragraph{Preconditioner.} The two-level or multilevel preconditioner of the
+previous point remains a valid right preconditioner for the next one. Its
+quality decreases as the parameters move away from the point at which it was
+built, which increases the number of iterations but not the error of the
+converged solution. We therefore keep it as long as this is cheaper than
+rebuilding it. A solve with an older preconditioner is given an iteration
+budget equal to the iteration count of the last solve with a freshly built
+preconditioner, plus the number of iterations whose measured cost equals that
+of a rebuild. If GMRES has not converged within this budget, the preconditioner
+is rebuilt and GMRES continues from the current iterate.
+
+\paragraph{Initial guess.} GMRES starts from the stationary solution of the
+previous parameter value, that is, the reduced vector of all retained ADOs,
+instead of from zero. Linear extrapolation from the two previous points is also
+available, but it reduced the iteration count without reducing the total
+computation time in our tests.
+
+The stopping criterion of each solve is the same as for an independent
+calculation, so the reuse of these components changes neither the convergence
+test nor the accuracy of the results. In a sweep of the chemical potential of
+the Anderson impurity model ($N_{\mathrm P} = 7$, $N = 4$, 13 to 49 points), the
+total computation time was reduced by a factor of 3.0 to 3.6 relative to
+independent calculations, and the occupations of the two approaches agreed to
+within $10^{-10}$ \pending{(cloud virtual machine; to be repeated with the final
+runs)}.
+
 \subsection{Numerical performance and robustness}\label{sec:twolevel-numerics}
 
 Table~\ref{tab:twolevel-main} collects all results of this subsection. We
@@ -3462,6 +3510,15 @@ depths computationally accessible, the reduction facilitates these convergence
 studies without introducing an additional approximation into the stationary
 equations.
 
+\paragraph{Bias sweeps.} A current--voltage characteristic requires one
+stationary solution per bias point, which is the situation addressed in
+Sec.~\ref{sec:sweeps}. With the restricted and folded representation and the
+multilevel preconditioner, the bias sweep reuses the hierarchy structure, the
+preconditioner and the previous solution from point to point.
+\pending{Timing of the bias sweep at $N = 4$ and $N = 5$ against independent
+solves and against the block-Jacobi solver of Table~\ref{tab:transport}, from
+the final runs (\path{experiments/heom_quick2_comparison/bench_transport_sweep.py}).}
+
 \subsection{Initialisation of correlated quantum dynamics}\label{sec:quench}
 
 Stationary HEOM calculations are also required to initialise time-dependent
@@ -3799,9 +3856,11 @@ takes full responsibility for the content of this paper.
 repository listed above. This includes the Python implementation of the
 reduction (\path{src/nonmarkovian_neural_dynamics/tier_elimination.py}), of
 the two-level preconditioner (\path{src/nonmarkovian_neural_dynamics/two_level.py})
-and of the restricted representation with automatic charge identification
-(\path{src/nonmarkovian_neural_dynamics/compressed_heom.py}), with their unit
-tests against QuTiP; the Julia package HEOMTierElimination.jl
+of the restricted and conjugate-pair representations with automatic charge
+identification and the multilevel preconditioner
+(\path{src/nonmarkovian_neural_dynamics/compressed_heom.py}), of the Padé bath
+exponents (\path{baths.py}) and of parameter sweeps (\path{sweep.py}), with
+their unit tests against QuTiP; the Julia package HEOMTierElimination.jl
 (\path{julia/HEOMTierElimination/}) with its tests; the benchmark scripts of
 Secs.~\ref{sec:solvers} and~\ref{sec:applications}
 (\path{benchmarks/heom_steady_state/}, including \path{revision_checks.py} and
