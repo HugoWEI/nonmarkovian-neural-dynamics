@@ -44,6 +44,7 @@ from scipy.linalg import null_space
 __all__ = ["FermionicExponent", "exponents_from_qutip", "charge_gradings",
            "CompressedHierarchy", "CompressedReducedSystem", "CompressedTwoLevel",
            "ConjugateReducedSystem", "ConjugateTwoLevel", "conjugation_applies",
+           "MultilevelCoarse",
            "steady_state_compressed"]
 
 _TOL = 1e-12          # structural zero threshold for H and Q elements
@@ -586,7 +587,7 @@ class CompressedTwoLevel:
     factors fill in almost completely).  With n = 1 there is
     no coarse level and the (small) reduced system is factorised directly."""
 
-    def __init__(self, R: CompressedReducedSystem, chunk=2000, dense_coarse_max=2500):
+    def __init__(self, R: CompressedReducedSystem, chunk=2000, dense_bytes=32 * 2 ** 20):
         t0 = time.perf_counter()
         h = R.h; n = h.max_depth; self.R = R
         Nz = int(h.size[h.tier < n - 1].sum()); self.Nz = Nz
@@ -623,11 +624,10 @@ class CompressedTwoLevel:
         self.Tdinv = _batched_block_inverse(Td, st, sz); del Td
         S2 = Szz.tocsr() - self.Szu @ (self.Tdinv @ self.Suz)
         self.coarse_size = S2.shape[0]
-        if self.coarse_size <= dense_coarse_max:     # the coarse LU fills in almost completely
-            S2 = S2.toarray(order="F")             # lu_factor overwrites it in place
-            self.lu = _DenseLU(S2)
-        else:
-            self.lu = spla.splu(S2.tocsc(), permc_spec="MMD_AT_PLUS_A")
+        zado = np.flatnonzero(h.tier < n - 1)
+        # the coarse LU fills in almost completely: dense when small, recursive otherwise
+        self.lu = MultilevelCoarse(S2, h.offset[zado], h.size[zado], h.tier[zado], dense_bytes)
+        self.levels = self.lu.levels + 1
         del S2
         self.setup_s = time.perf_counter() - t0
 
@@ -638,6 +638,52 @@ class CompressedTwoLevel:
         u1 = self.Tdinv @ ru
         z = self.lu.solve(rz - self.Szu @ u1)
         return np.concatenate([z, u1 - self.Tdinv @ (self.Suz @ z)])
+
+
+class MultilevelCoarse:
+    """Approximate inverse of a tier-structured coarse operator by recursive two-level steps.
+
+    M acts on tiers 0..m, ordered by tier, with one contiguous block per ADO (starts, sizes,
+    tiers).  If M is small enough (dense factor <= dense_bytes) it is factorised densely.
+    Otherwise its top tier u is approximated by its ADO-block diagonal T_d, the remaining
+    tiers z get the operator M' = M_zz - M_zu T_d^{-1} M_uz, which has the same structure one
+    tier lower, and M' is treated recursively.  The result is a fixed linear operator (one
+    V-cycle), so the outer GMRES needs no flexible variant.  With one level it is the exact
+    coarse solve of the two-level preconditioner."""
+
+    def __init__(self, M, starts, sizes, tiers, dense_bytes=32 * 2 ** 20, level=0):
+        M = sp.csr_matrix(M); n = M.shape[0]; self.level = level; self.size = n
+        item = 16 if np.iscomplexobj(M.data) else 8
+        top = int(tiers.max()) if tiers.size else 0
+        if n * n * item <= dense_bytes or top == 0:
+            self.child = None
+            self.lu = _DenseLU(M.toarray(order="F")) if n * n * item <= 4 * dense_bytes \
+                else spla.splu(M.tocsc(), permc_spec="MMD_AT_PLUS_A")
+            self.levels = level + 1
+            return
+        u_blk = tiers == top
+        nz = int(starts[u_blk].min())                       # tiers are contiguous, u is a suffix
+        self.nz = nz
+        Muz = M[nz:, :nz].tocsr(); Mzu = M[:nz, nz:].tocsr(); Mzz = M[:nz, :nz].tocsr()
+        Muu = M[nz:, nz:].tocoo()
+        ust = starts[u_blk] - nz; usz = sizes[u_blk]
+        gid = np.repeat(np.arange(usz.size), usz)
+        k = gid[Muu.row] == gid[Muu.col]
+        Td = sp.csr_matrix((Muu.data[k], (Muu.row[k], Muu.col[k])), shape=Muu.shape); del Muu
+        self.Tdinv = _batched_block_inverse(Td, ust, usz); del Td
+        self.Mzu, self.Muz = Mzu, Muz
+        M2 = (Mzz - Mzu @ (self.Tdinv @ Muz)).tocsr(); del M, Mzz
+        zb = ~u_blk
+        self.child = MultilevelCoarse(M2, starts[zb], sizes[zb], tiers[zb], dense_bytes, level + 1)
+        self.levels = self.child.levels
+
+    def solve(self, r):
+        if self.child is None:
+            return self.lu.solve(r)
+        nz = self.nz; rz, ru = r[:nz], r[nz:]
+        u1 = self.Tdinv @ ru
+        z = self.child.solve(rz - self.Mzu @ u1)
+        return np.concatenate([z, u1 - self.Tdinv @ (self.Muz @ z)])
 
 
 class _DenseLU:
@@ -706,7 +752,7 @@ class ConjugateTwoLevel:
     T_d block diagonal over the canonical ADOs of tier n-1 (real 2m x 2m blocks), dense real
     LU of the coarse operator on tiers 0..n-2."""
 
-    def __init__(self, R: ConjugateReducedSystem, chunk=1000, dense_coarse_max=5000):
+    def __init__(self, R: ConjugateReducedSystem, chunk=1000, dense_bytes=32 * 2 ** 20):
         t0 = time.perf_counter()
         h = R.h; n = h.max_depth; self.R = R
         Nz = int(h._ccount[int(h.size[h.tier < n - 1].sum())]); self.Nz = Nz
@@ -754,10 +800,10 @@ class ConjugateTwoLevel:
         self.Tdinv = _batched_block_inverse(Td, 2 * st, 2 * sz); del Td
         S2 = Szz.tocsr() - self.Szu @ (self.Tdinv @ self.Suz); del Szz
         self.coarse_size = S2.shape[0]
-        if self.coarse_size <= dense_coarse_max:
-            S2 = S2.toarray(order="F"); self.lu = _DenseLU(S2)
-        else:
-            self.lu = spla.splu(S2.tocsc(), permc_spec="MMD_AT_PLUS_A")
+        za = h.cado[h.tier[h.cado] < n - 1]
+        zst = 2 * (h._ccount[h.offset[za]]); zsz = 2 * (h._ccount[h.offset[za] + h.size[za]] - h._ccount[h.offset[za]])
+        self.lu = MultilevelCoarse(S2, zst, zsz, h.tier[za], dense_bytes)
+        self.levels = self.lu.levels + 1
         del S2
         self.setup_s = time.perf_counter() - t0
 
@@ -803,6 +849,7 @@ def steady_state_compressed(H, exponents, max_depth, *, odd_parity=False, rtol=1
     nnz = (h.AP.nnz + h.AQ.nnz + h.BP.nnz + h.BQ.nnz + h.CP.nnz + h.CQ.nnz) if h.folded \
         else h.A.nnz + h.B.nnz + h.C.nnz
     info = dict(iterations=its, converged=flag == 0, residual=res, folded=h.folded,
+                levels=getattr(P, "levels", 1),
                 unknowns_full=h.N, nnz=nnz, unknowns_solved=R.size, coarse_size=P.coarse_size,
                 n_ado=len(h.members), n_ado_total=h.n_ado_total, n_charges=h.n_charges,
                 assembly_s=t1 - t0, setup_s=t2 - t1, solve_s=t3 - t2, y=y, hierarchy=h)

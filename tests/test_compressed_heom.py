@@ -166,3 +166,28 @@ def test_folding_falls_back_when_symmetry_absent(case):
     rho, info = steady_state_compressed(H.full(), ex, depth, odd_parity=odd)
     assert info["folded"] == applies and info["converged"]
     assert np.allclose(rho, rho_q.full(), atol=1e-10)
+
+
+# --- recursive multilevel coarse solve ---------------------------------------------------
+@pytest.mark.parametrize("conj", [True, False])
+def test_multilevel_coarse_matches_dense(conj):
+    from nonmarkovian_neural_dynamics import compressed_heom as ch
+    H, baths = anderson(2)
+    ex = exponents_from_qutip(baths)
+    h = ch.CompressedHierarchy(H.full(), ex, 4, conjugation=conj)
+    if conj:
+        R = ch.ConjugateReducedSystem(h); P1 = ch.ConjugateTwoLevel(R)
+        P3 = ch.ConjugateTwoLevel(R, dense_bytes=1)            # recurse down to tier 0
+    else:
+        R = ch.CompressedReducedSystem(h); P1 = ch.CompressedTwoLevel(R)
+        P3 = ch.CompressedTwoLevel(R, dense_bytes=1)
+    assert P1.levels == 2 and P3.levels == 4
+    xs = []
+    for P in (P1, P3):
+        x, its, flag = ch._gmres_right(R.op(), R.rhs(), P.apply, 1e-13, 1e-15, 30, 100)
+        assert flag == 0
+        xs.append(R.reconstruct(x))
+    assert np.abs(xs[0] - xs[1]).max() < 1e-11
+    solver = HEOMSolver(H, baths, max_depth=4, options={"progress_bar": ""})
+    rho_q, _ = solver.steady_state()
+    assert np.allclose(h.rho(xs[1]), rho_q.full(), atol=1e-10)
