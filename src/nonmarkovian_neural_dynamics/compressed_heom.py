@@ -82,7 +82,7 @@ class BosonicExponent:
 
 
 def exponents_from_qutip(baths):
-    """Exponents of QuTiP baths (all fermionic or all bosonic), in HEOMSolver's order."""
+    """Exponents of QuTiP baths (fermionic, bosonic or both), in HEOMSolver's order."""
     from qutip.solver.heom import BathExponent
     T = BathExponent.types
     if not isinstance(baths, (list, tuple)):
@@ -106,23 +106,28 @@ def exponents_from_qutip(baths):
     return out
 
 
+def _bosonic_mask(exponents):
+    """True for the bosonic exponents (fermionic and bosonic exponents may be mixed)."""
+    return np.array([isinstance(e, BosonicExponent) for e in exponents], bool)
+
+
 def _is_bosonic(exponents):
-    kinds = {isinstance(e, BosonicExponent) for e in exponents}
-    if len(kinds) > 1:
-        raise NotImplementedError("mixed fermionic and bosonic baths")
-    return kinds == {True}
+    """True if every exponent is bosonic."""
+    return bool(len(exponents)) and bool(_bosonic_mask(exponents).all())
 
 
 def bosonic_partners(exponents, tol=1e-12):
-    """Partner of each bosonic exponent (same type and Q, conjugate rate and
-    coefficients), or None if some exponent has none.  Self-partners are preferred."""
+    """Partner of each exponent, or None if some bosonic exponent has none.  Fermionic
+    exponents keep their given partner; a bosonic exponent is paired with a bosonic one of
+    the same type and Q, conjugate rate and coefficients (self-partners preferred)."""
     K = len(exponents); out = []
     close = lambda a, b: abs(a - b) <= tol * max(1.0, abs(a), abs(b))
     for k, e in enumerate(exponents):
         if e.partner is not None:
             out.append(e.partner); continue
         cands = [j for j, f in enumerate(exponents)
-                 if f.type == e.type and np.array_equal(f.Q, e.Q) and close(f.vk, np.conj(e.vk))
+                 if isinstance(f, BosonicExponent) and f.type == e.type
+                 and np.array_equal(f.Q, e.Q) and close(f.vk, np.conj(e.vk))
                  and close(f.ck, np.conj(e.ck)) and close(f.ck2, np.conj(e.ck2))]
         if not cands:
             return None
@@ -137,10 +142,12 @@ def charge_gradings(H, Qs, tol=_TOL, zero_shift=False):
 
     Returns (C, delta, op_of): C is (d, g), the charges of the basis states; delta is
     (n_ops, g), the shift of each distinct coupling operator; op_of[k] indexes Qs[k] into
-    the distinct operators.  g = 0 means no conserved charge was found.  zero_shift:
-    the coupling operators must conserve the charges (bosonic baths, whose couplings
-    act through commutators and anticommutators with the same Q in both directions)."""
+    the distinct operators.  g = 0 means no conserved charge was found.  zero_shift (bool,
+    or one bool per entry of Qs): those coupling operators must conserve the charges
+    (bosonic exponents, whose couplings act through commutators and anticommutators with
+    the same Q in both directions)."""
     H = np.asarray(H); d = H.shape[0]
+    zs = np.broadcast_to(np.asarray(zero_shift, bool), (len(Qs),))
     uniq, op_of = [], []
     for Q in Qs:
         for i, U in enumerate(uniq):
@@ -156,7 +163,7 @@ def charge_gradings(H, Qs, tol=_TOL, zero_shift=False):
     for q, Q in enumerate(uniq):
         for a, b in zip(*np.nonzero(np.abs(Q) > tol)):
             r = np.zeros(m); r[a] += 1; r[b] -= 1; r[d + q] -= 1; rows.append(r)
-        if zero_shift:
+        if any(z for z, o in zip(zs, op_of) if o == q):
             r = np.zeros(m); r[d + q] = 1.0; rows.append(r)
     M = np.unique(np.array(rows), axis=0) if rows else np.zeros((1, m))
     N = null_space(M)
@@ -191,23 +198,31 @@ def _batched_block_inverse(M, starts, sizes):
 def conjugation_applies(H, exponents, max_depth, odd_parity=False, tol=1e-12):
     """True if rho_nbar = c(n) rho_n^dagger is a symmetry of the hierarchy generator.
 
-    Fermionic: H Hermitian, every exponent's partner has the opposite type, the same
-    coupling operator and the conjugate rate, and odd_parity is off; the coefficients
-    need not be related.  Bosonic (c(n) = 1): H and every Q Hermitian, and every exponent
-    has a partner of the same type and Q with conjugate rate and coefficients
-    (bosonic_partners).  Folding needs at least two tiers (max_depth >= 2)."""
+    H Hermitian and odd_parity off; every fermionic exponent's partner is fermionic, of
+    the opposite type, with the same coupling operator and the conjugate rate (the
+    coefficients need not be related); every bosonic exponent has a Hermitian Q and a
+    partner of the same type and Q with conjugate rate and coefficients
+    (bosonic_partners).  c(n) depends on the fermionic members only (1 for purely bosonic
+    hierarchies).  Folding needs at least two tiers (max_depth >= 2)."""
     if odd_parity or max_depth < 2:
         return False
     H = np.asarray(H)
     herm = lambda X: np.allclose(X, np.conj(X).T, atol=tol * max(1.0, np.abs(X).max()))
     if not herm(H):
         return False
-    if _is_bosonic(exponents):
-        return all(herm(np.asarray(e.Q)) for e in exponents) and \
-            bosonic_partners(exponents) is not None
+    isb = _bosonic_mask(exponents)
+    if isb.any():
+        if not all(herm(np.asarray(e.Q)) for e, b in zip(exponents, isb) if b):
+            return False
+        if bosonic_partners(exponents) is None:
+            return False
     K = len(exponents)
     for k, e in enumerate(exponents):
+        if isb[k]:
+            continue
         p = e.partner
+        if not 0 <= p < K or isb[p]:
+            return False
         if not 0 <= p < K or exponents[p].partner != k or exponents[p].type == e.type:
             return False
         if not np.array_equal(np.asarray(exponents[p].Q), np.asarray(e.Q)):
@@ -243,7 +258,8 @@ def _rl(P, Q, x):
 
 
 class CompressedHierarchy:
-    """Fermionic HEOM hierarchy restricted to its charge-allowed entries.
+    """HEOM hierarchy (fermionic, bosonic or mixed baths) restricted to its
+    charge-allowed entries.
 
     Unknowns are ordered by tier; ``Nk`` of them belong to tiers 0..n-1 and the rest to the
     deepest tier n.  The generator is stored as the blocks
@@ -269,43 +285,73 @@ class CompressedHierarchy:
             raise ValueError("max_depth must be >= 1")
         if K > 62:
             raise NotImplementedError("more than 62 exponents")
-        self.bosonic = bos = _is_bosonic(exponents); self._bos = int(bos)
-        if bos:
-            part = bosonic_partners(exponents)
-            self._part_ok = part is not None
-            part = list(range(K)) if part is None else part
-        else:
-            part = [e.partner for e in exponents]; self._part_ok = True
+        isb = _bosonic_mask(exponents); self._isb = np.r_[isb, False]; self._anyb = bool(isb.any())
+        self.bosonic = bool(isb.all()); self.mixed = bool(isb.any() and not isb.all())
+        part = bosonic_partners(exponents) if isb.any() else [e.partner for e in exponents]
+        self._part_ok = part is not None
+        part = [e.partner if e.partner is not None else k for k, e in enumerate(exponents)] \
+            if part is None else part
         self._part = np.r_[part, K].astype(np.int64)
         Qs = [e.Q for e in exponents]
-        C, delta, op_of = charge_gradings(H, Qs, zero_shift=bos) if gradings is None else gradings
+        C, delta, op_of = charge_gradings(H, Qs, zero_shift=isb) if gradings is None else gradings
         self.n_charges = C.shape[1]
-        if bos and self.n_charges:
+        if self.bosonic and self.n_charges:
             warnings.warn("a bosonic hierarchy with a conserved charge has no unique stationary "
                           "state; the solution returned is the one in the sector of the "
                           "reference state", RuntimeWarning, stacklevel=2)
-        sgn = np.ones(K) if bos else np.array([-1.0 if e.type == "+" else 1.0 for e in exponents])
+        sgn = np.array([1.0 if b else (-1.0 if e.type == "+" else 1.0)
+                        for e, b in zip(exponents, isb)])
         shift = np.vstack([sgn[:, None] * delta[op_of], np.zeros((1, C.shape[1]))])  # row K: pad
 
-        # ADOs, tier by tier, members sorted ascending (repeated for bosonic occupations),
-        # tiers in colexicographic order so that the position of any ADO follows from its
-        # members (combinatorial number system): with c_i = m_i + i for multisets (stars
-        # and bars) and c_i = m_i for sets, index = tier_off[t] + sum_i C(c_i, i + 1)
-        M = K + self._bos * (n - 1)
-        Bn = np.array([[comb(m_, j_) for j_ in range(n + 2)] for m_ in range(M + 1)], np.int64)
+        # ADOs, tier by tier.  An ADO is a set of fermionic exponents and a multiset of
+        # bosonic ones; members are its exponent indices sorted ascending (bosonic ones
+        # repeated by occupation) and padded with K.  Within tier t, ADOs with tb bosonic
+        # members form a block, ordered by the colexicographic rank of the fermionic set
+        # (major) and of the bosonic multiset (minor), both in the local numbering of their
+        # kind (combinatorial number system): rank_f = sum_i C(f_i, i + 1) and
+        # rank_b = sum_i C(b_i + i, i + 1).  index = off[t, tb] + rank_f * Cb[tb] + rank_b,
+        # so the position of any ADO follows from its members.
+        fidx = np.flatnonzero(~isb); bidx = np.flatnonzero(isb); Kf, Kb = fidx.size, bidx.size
+        loc = np.zeros(K + 1, np.int64); loc[fidx] = np.arange(Kf); loc[bidx] = np.arange(Kb)
+        self._loc = loc
+        Mb = Kb + n - 1 if Kb else 0
+        Mx = max(Kf, Mb, 1)
+        Bn = np.array([[comb(m_, j_) for j_ in range(n + 2)] for m_ in range(Mx + 1)], np.int64)
         self._binom = Bn
-        mem = [np.full((1, n), K, np.int8)]; prev = np.zeros((1, 0), np.int16)
-        for t in range(1, n + 1):
-            parts = [np.hstack([prev[:comb(m_, t - 1)], np.full((comb(m_, t - 1), 1), m_, np.int16)])
-                     for m_ in range(t - 1, M)]
-            prev = np.vstack(parts) if parts else np.zeros((0, t), np.int16)
-            c = prev[:comb(K + self._bos * (t - 1), t)] - self._bos * np.arange(t, dtype=np.int16)
-            mem.append(np.hstack([c.astype(np.int8), np.full((c.shape[0], n - t), K, np.int8)]))
-        del prev
+
+        def colex_sets(M, tmax):
+            """All t-subsets of range(M) in colexicographic order, t = 0..tmax."""
+            out = [np.zeros((1, 0), np.int16)]; prev = out[0]
+            for t in range(1, tmax + 1):
+                parts = [np.hstack([prev[:comb(m_, t - 1)],
+                                    np.full((comb(m_, t - 1), 1), m_, np.int16)])
+                         for m_ in range(t - 1, M)]
+                prev = np.vstack(parts) if parts else np.zeros((0, t), np.int16)
+                out.append(prev)
+            return out
+        SF = colex_sets(Kf, min(n, Kf))
+        SB = colex_sets(Mb, n) if Kb else [np.zeros((1, 0), np.int16)]
+        Cf = np.array([comb(Kf, t) for t in range(n + 1)], np.int64)
+        Cb = np.array([1] + [comb(Kb + t - 1, t) if Kb else 0 for t in range(1, n + 1)], np.int64)
+        self._Cb = Cb
+        off = np.zeros((n + 1, n + 1), np.int64); pos = 0; mem = []
+        for t in range(n + 1):
+            for tb in range(t + 1):
+                off[t, tb] = pos; tf = t - tb
+                nf, nb = int(Cf[tf]), int(Cb[tb])
+                if nf == 0 or nb == 0:
+                    continue
+                F = fidx[SF[tf]] if tf else np.zeros((1, 0), np.int64)
+                B = bidx[SB[tb][:nb] - np.arange(tb)] if tb else np.zeros((1, 0), np.int64)
+                rows = np.hstack([np.repeat(F, nb, 0), np.tile(B, (nf, 1))])
+                if tf and tb:
+                    rows.sort(axis=1)
+                mem.append(np.hstack([rows.astype(np.int8), np.full((nf * nb, n - t), K, np.int8)]))
+                pos += nf * nb
+        del SF, SB
+        self._off = off
         members = np.vstack(mem); del mem
         tier = (members < K).sum(1).astype(np.int8)
-        self._tier_off = np.r_[0, np.cumsum([comb(K + self._bos * (t - 1), t) if t else 1
-                                             for t in range(n + 1)])].astype(np.int64)
 
         # charge classes and allowed entries
         a = np.tile(np.arange(d), d); b = np.repeat(np.arange(d), d)  # i = b*d + a
@@ -356,11 +402,19 @@ class CompressedHierarchy:
     def _index_sorted(self, m, t):
         """Stored index (-1 if identically zero) of the ADOs with sorted members m (rows,
         padded with K) and tiers t."""
-        i = np.arange(m.shape[1])
+        m = np.asarray(m, np.int64)
         valid = m < self.K
-        c = np.where(valid, m + self._bos * i[None, :], 0)
-        rank = (self._binom[c, (i + 1)[None, :]] * valid).sum(1)
-        return self._full2kept[self._tier_off[t] + rank]
+        if not self._anyb:                                  # fermionic exponents only
+            i = np.arange(1, m.shape[1] + 1)
+            rank = (self._binom[np.where(valid, m, 0), i[None, :]] * valid).sum(1)
+            return self._full2kept[self._off[t, 0] + rank]
+        bm = self._isb[m] & valid; fm = valid & ~bm
+        lm = self._loc[m]; Bn = self._binom
+        i_f = np.cumsum(fm, 1); i_b = np.cumsum(bm, 1)          # position + 1 within kind
+        rf = (Bn[np.where(fm, lm, 0), np.where(fm, i_f, 0)] * fm).sum(1)
+        rb = (Bn[np.where(bm, lm + i_b - 1, 0), np.where(bm, i_b, 0)] * bm).sum(1)
+        tb = bm.sum(1)
+        return self._full2kept[self._off[t, tb] + rf * self._Cb[tb] + rb]
 
     def _ab(self, c):
         i = self.class_idx[c]; return i % self.d, i // self.d
@@ -490,40 +544,63 @@ class CompressedHierarchy:
         # (exponent, parent class); signs depend on the pair through its tier and position
         Qd = [np.asarray(e.Q, complex) for e in ex]; Qdag = [q.conj().T for q in Qd]
         ncls = len(self.class_idx)
-        Bn = self._binom; Js, Ps, Ks, Ss, Ts = [], [], [], [], []
+        isbK = self._isb; Js, Ps, Ks, Ss, Ts, Fs = [], [], [], [], [], []
+        Bn = self._binom; loc = self._loc; Cb = self._Cb; off = self._off
         for t in range(1, n + 1):
             child = np.flatnonzero(self.tier == t)
             if child.size == 0:
                 continue
-            m = self.members[child].astype(np.int64); bo = self._bos
-            # C(c_i, i+1) at position i, and C(c'_{i-1}, i) once the element before it is removed
-            A_ = np.stack([Bn[m[:, i] + bo * i, i + 1] for i in range(t)], 1)
-            B_ = np.stack([Bn[m[:, i] + bo * max(i - 1, 0), i] if i else np.zeros(len(m), np.int64)
-                           for i in range(t)], 1)
+            m = self.members[child].astype(np.int64)[:, :t]
+            bm = isbK[m]; fm = ~bm; lm = loc[m]; anyb = bool(bm.any())
+            pf = np.cumsum(fm, 1) - fm; pb = np.cumsum(bm, 1) - bm   # position within kind
+            nf_before = pf
+            tf = fm.sum(1); tb = bm.sum(1)
+            # rank contributions of each member in place (A) and moved one position down (B)
+            if anyb:
+                lf_ = np.where(fm, lm, 0); lb_ = np.where(bm, lm + pb, 0)
+                A = np.where(fm, Bn[lf_, pf + 1], Bn[lb_, np.where(bm, pb + 1, 0)])
+                Bsh = np.where(fm, Bn[lf_, pf], Bn[np.maximum(lb_ - 1, 0), np.where(bm, pb, 0)])
+                Af = A * fm; Ab = A * bm; Bf = Bsh * fm; Bb = Bsh * bm
+                rb_all = Ab.sum(1); cAb = np.cumsum(Ab, 1) - Ab
+                sBb = np.cumsum(Bb[:, ::-1], 1)[:, ::-1] - Bb
+            else:                                              # fermionic members only
+                Af = Bn[lm, pf + 1]; Bf = Bn[lm, pf]
+            rf_all = Af.sum(1)
+            cAf = np.cumsum(Af, 1) - Af                                  # sums before s
+            sBf = np.cumsum(Bf[:, ::-1], 1)[:, ::-1] - Bf                # sums after s
             for s_ in range(t):
-                if bo and s_ + 1 < t:                 # one removal per distinct exponent
-                    last = m[:, s_] != m[:, s_ + 1]
+                kcol = m[:, s_]; isb_s = bm[:, s_]
+                # one removal per distinct bosonic exponent (its last occurrence)
+                last = ~isb_s | (kcol != m[:, s_ + 1]) if anyb and s_ + 1 < t \
+                    else np.ones(len(m), bool)
+                if anyb:
+                    rf = np.where(isb_s, rf_all, cAf[:, s_] + sBf[:, s_])
+                    rb = np.where(isb_s, cAb[:, s_] + sBb[:, s_], rb_all)
+                    tbp = tb - isb_s
+                    p = self._full2kept[off[t - 1, tbp] + rf * Cb[tbp] + rb]
                 else:
-                    last = np.ones(len(m), bool)
-                prank = A_[:, :s_].sum(1) + B_[:, s_ + 1:].sum(1)
-                p = self._full2kept[self._tier_off[t - 1] + prank]
+                    p = self._full2kept[off[t - 1, 0] + cAf[:, s_] + sBf[:, s_]]
                 ok = (p >= 0) & last                                      # parent not zero
-                # fermionic: position s (sign); bosonic: occupation n_k of the exponent
-                tag = (m[ok, :t] == m[ok, s_][:, None]).sum(1) if bo else np.full(int(ok.sum()), s_)
+                # fermionic: fermionic members before k (sign); bosonic: occupation n_k
+                tag = nf_before[ok, s_]
+                if anyb:
+                    occ = (m[ok] == kcol[ok][:, None]).sum(1)
+                    tag = np.where(isb_s[ok], occ, tag)
                 Js.append(child[ok].astype(np.int32)); Ps.append(p[ok].astype(np.int32))
-                Ks.append(m[ok, s_].astype(np.int16))
+                Ks.append(kcol[ok].astype(np.int16))
                 Ss.append(tag.astype(np.int8)); Ts.append(np.full(int(ok.sum()), t, np.int8))
+                Fs.append(tf[ok].astype(np.int8))
         J = np.concatenate(Js); Pp = np.concatenate(Ps); Kk = np.concatenate(Ks)
-        S_ = np.concatenate(Ss); T_ = np.concatenate(Ts)
-        del Js, Ps, Ks, Ss, Ts
+        S_ = np.concatenate(Ss); T_ = np.concatenate(Ts); TF = np.concatenate(Fs)
+        del Js, Ps, Ks, Ss, Ts, Fs
         grp = Kk.astype(np.int64) * ncls + self.cls[Pp]
         o = np.argsort(grp, kind="stable"); cuts = np.flatnonzero(np.diff(grp[o])) + 1; del grp
         sgn = lambda v: 1.0 - 2.0 * (v % 2)
         coef2 = self._coef2(ex)
         for g in np.split(o, cuts):
             kk = int(Kk[g[0]]); cp = int(self.cls[Pp[g[0]]]); cj = int(self.cls[J[g[0]]])
-            e = ex[kk]
-            if self.bosonic:
+            e = ex[kk]; eb = bool(isbK[kk])
+            if eb:
                 X = Y = Qd[kk]
             else:
                 X = Qdag[kk] if e.type == "+" else Qd[kk]     # prev: rho_j <- rho_p
@@ -531,7 +608,8 @@ class CompressedHierarchy:
             preX, postX = self._pre(X, cj, cp), self._post(X, cj, cp)
             preY, postY = self._pre(Y, cp, cj), self._post(Y, cp, cj)
             Sg = S_[g].astype(np.int64); Tg = T_[g].astype(np.int64); z = np.zeros(g.size)
-            if self.bosonic:
+            Fg = TF[g].astype(np.int64)                  # fermionic tier of the child
+            if eb:
                 # prev: n_k [ -i c_k (Q. - .Q) (R, RI) or c_k (Q. + .Q) (I) + c2_k (Q. + .Q) (RI) ]
                 nk = Sg.astype(float)
                 a1, b1 = ((nk + 0j, nk + 0j) if e.type == "I" else (-1j * nk, 1j * nk))
@@ -540,8 +618,8 @@ class CompressedHierarchy:
             else:
                 s2 = sgn(Sg + odd)
                 a1, b1 = -1j * s2, z + 0j
-                a2, b2 = z + 0j, 1j * s2 * sgn(Tg + 1 - odd)
-                n1 = -1j * s2; n2 = -1j * s2 * sgn(Tg - odd)            # row ADO p (next)
+                a2, b2 = z + 0j, 1j * s2 * sgn(Fg + 1 - odd)
+                n1 = -1j * s2; n2 = -1j * s2 * sgn(Fg - odd)            # row ADO p (next)
             c1 = a1 * ck[kk] + a2 * coef2[kk]; c2 = b1 * ck[kk] + b2 * coef2[kk]
             deep = Tg == n
             for sel, qp, qn in ((~deep, "A", "A"), (deep, "C", "B")):
@@ -551,7 +629,7 @@ class CompressedHierarchy:
                 emit_pair(qp, jj, pp, preX, postX, c1[sel], c2[sel],
                           (kk, a1[sel], b1[sel], a2[sel], b2[sel]))
                 emit_pair(qn, pp, jj, preY, postY, n1[sel], n2[sel])
-        del J, Pp, Kk, S_, T_, o
+        del J, Pp, Kk, S_, T_, TF, o
         Ntot = self.Nc if fold else self.N
         shapes = {"A": (Nkc, Nkc), "B": (Nkc, Ntot - Nkc), "C": (Ntot - Nkc, Nkc)}
         self._plan = {}
@@ -588,10 +666,9 @@ class CompressedHierarchy:
 
     def _coef2(self, ex):
         """Second coefficient of each exponent in the previous-tier coupling: conj(c of the
-        partner) for fermionic baths, ck2 for bosonic ones."""
-        if self.bosonic:
-            return np.array([e.ck2 for e in ex], complex)
-        return np.array([np.conj(ex[e.partner].ck) for e in ex], complex)
+        partner) for fermionic exponents, ck2 for bosonic ones."""
+        return np.array([e.ck2 if isinstance(e, BosonicExponent) else np.conj(ex[e.partner].ck)
+                         for e in ex], complex)
 
     def compatible(self, H, exponents):
         """True if (H, exponents) has the structure of this hierarchy: same exponent types,
@@ -603,7 +680,7 @@ class CompressedHierarchy:
             if type(a) is not type(b) or a.type != b.type or a.partner != b.partner \
                     or not np.array_equal(a.Q, b.Q):
                 return False
-        if self.bosonic and self.folded:
+        if self._isb[:-1].any() and self.folded:
             part = bosonic_partners(exponents)
             if part is None or not np.array_equal(np.r_[part, self.K], self._part):
                 return False
@@ -649,15 +726,18 @@ class CompressedHierarchy:
         pado = self._index_sorted(np.sort(pm, axis=1), self.tier.astype(np.int64))
         if np.any(pado < 0):
             raise RuntimeError("conjugate partner of a stored ADO is missing")
+        # c(n) from the fermionic members only (bosonic ones: rho_nbar = rho_n^dagger)
+        fm = (m < K) & ~self._isb[m]
         inv = np.zeros(len(m), np.int64)
         for i in range(n):
             for j in range(i + 1, n):
-                inv += pm[:, i] > pm[:, j]
-        t = self.tier.astype(np.int64)
+                if self._anyb:
+                    inv += (pm[:, i] > pm[:, j]) & fm[:, i] & fm[:, j]
+                else:
+                    inv += pm[:, i] > pm[:, j]
+        t = fm.sum(1).astype(np.int64)
         fac = np.where((t * (t - 1) // 2 + inv) % 2 == 0, 1, -1).astype(np.int8)
-        if self.bosonic:                                  # rho_nbar = rho_n^dagger
-            fac = np.ones(len(m), np.int8)
-        del m, pm, inv
+        del m, pm, inv, fm
         ncls = len(self.class_idx)
         if self._class_keys is None:
             pcls = np.zeros(1, np.int64)

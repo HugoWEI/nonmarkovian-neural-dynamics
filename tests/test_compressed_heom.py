@@ -1,5 +1,6 @@
 """The charge-compressed fermionic HEOM equals QuTiP's generator on the allowed entries,
 never couples to the dropped ones, and gives the same stationary state."""
+import warnings
 import numpy as np
 import pytest
 
@@ -290,3 +291,76 @@ def test_bosonic_sweep_update_equals_fresh():
         ref = CompressedHierarchy(H.full() * 1.3, b1, depth, conjugation=conj)
         for q in ([x + t for x in "ABC" for t in "PQ"] if conj else ["A", "B", "C"]):
             assert abs(getattr(h, q) - getattr(ref, q)).max() < 1e-13
+
+
+# --- mixed fermionic and bosonic baths ---------------------------------------------------------
+from qutip import destroy                                                    # noqa: E402
+from qutip.solver.heom import LorentzianPadeBath                             # noqa: E402
+
+
+def _mixed_models():
+    d_up = tensor(destroy(2), qeye(2)); d_dn = tensor(sigmaz(), destroy(2))
+    n_up = d_up.dag() * d_up; n_dn = d_dn.dag() * d_dn; ntot = n_up + n_dn
+    H = -0.4 * ntot + 0.8 * n_up * n_dn
+    fl = lambda Q, mu: LorentzianPadeBath(Q, gamma=0.1, w=5.0, mu=mu, T=0.3, Nk=2)
+    leads = [fl(d_up, 0.1), fl(d_dn, -0.1)]
+    Hx = H + 0.2 * (d_up * d_dn + d_dn.dag() * d_up.dag()) + 0.15 * (d_up.dag() * d_dn + d_dn.dag() * d_up)
+    return {
+        # Anderson-Holstein type: leads + a bath on the dot occupation
+        "drude": (H, leads + [DrudeLorentzBath(ntot, lam=0.1, gamma=0.5, T=0.3, Nk=1)], 3, 2),
+        "underdamped": (H, leads + [UnderDampedBath(ntot, lam=0.1, gamma=0.2, w0=0.6, T=0.3, Nk=0)], 3, 2),
+        # bosonic exponents first in the list, depth 4
+        "bosons_first": (H, [DrudeLorentzBath(n_up, lam=0.05, gamma=0.5, T=0.3, Nk=0),
+                             DrudeLorentzBath(n_dn, lam=0.05, gamma=0.5, T=0.3, Nk=0)]
+                         + [LorentzianPadeBath(Q, gamma=0.1, w=5.0, mu=0.0, T=0.3, Nk=1)
+                            for Q in (d_up, d_dn)], 4, 2),
+        # pairing and spin flip: no conserved charge, only parity
+        "no_charge": (Hx, leads + [DrudeLorentzBath(ntot, lam=0.1, gamma=0.5, T=0.3, Nk=1)], 3, 0),
+    }
+
+
+@pytest.mark.parametrize("name", ["drude", "underdamped", "bosons_first", "no_charge"])
+def test_mixed_generator_and_all_ados(name):
+    H, baths, depth, ncharges = _mixed_models()[name]
+    solver = HEOMSolver(H, baths, max_depth=depth, options={"progress_bar": ""})
+    Lq = solver.rhs(0.0).data.as_scipy().tocsr()
+    ex = exponents_from_qutip(baths)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")             # no bosonic-charge warning when mixed
+        h = CompressedHierarchy(H.full(), ex, depth, conjugation=False)
+    assert h.mixed and h.n_charges == ncharges
+    d2 = h.d ** 2
+    qidx = np.array([solver.ados.idx(lab) for lab in h.labels()])
+    full = np.concatenate([qidx[i] * d2 + h.class_idx[h.cls[i]] for i in range(len(qidx))])
+    mask = np.zeros(Lq.shape[0], bool); mask[full] = True
+    assert abs(Lq[full][:, full] - h.generator()).max() <= 1e-13 * abs(Lq).max()
+    assert Lq[~mask][:, mask].nnz == 0
+    rho_q, ados_q = solver.steady_state()
+    for conj in (False, True):
+        rho, info = steady_state_compressed(H.full(), ex, depth, conjugation=conj)
+        assert info["converged"] and info["folded"] == conj
+        hh, y = info["hierarchy"], info["y"]
+        for lab in solver.ados.labels:
+            mem = [k for k, v in enumerate(lab) for _ in range(v)]
+            assert np.allclose(hh.ado(y, mem), ados_q.extract(lab).full(), atol=1e-10)
+
+
+def test_mixed_update_equals_fresh_and_fold_conditions():
+    from nonmarkovian_neural_dynamics.compressed_heom import conjugation_applies
+    H, baths, depth, _ = _mixed_models()["drude"]
+    d_up = tensor(destroy(2), qeye(2)); d_dn = tensor(sigmaz(), destroy(2))
+    ntot = d_up.dag() * d_up + d_dn.dag() * d_dn
+    b1 = [LorentzianPadeBath(d_up, gamma=0.15, w=5.0, mu=0.2, T=0.3, Nk=2),
+          LorentzianPadeBath(d_dn, gamma=0.15, w=5.0, mu=-0.2, T=0.3, Nk=2),
+          DrudeLorentzBath(ntot, lam=0.2, gamma=0.7, T=0.3, Nk=1)]
+    ex0, ex1 = exponents_from_qutip(baths), exponents_from_qutip(b1)
+    for conj in (False, True):
+        h = CompressedHierarchy(H.full(), ex0, depth, conjugation=conj, keep_plan=True)
+        h.update(H.full() * 1.2, ex1)
+        ref = CompressedHierarchy(H.full() * 1.2, ex1, depth, conjugation=conj)
+        for q in ([x + t for x in "ABC" for t in "PQ"] if conj else ["A", "B", "C"]):
+            assert abs(getattr(h, q) - getattr(ref, q)).max() < 1e-13
+    assert conjugation_applies(H.full(), ex0, depth)
+    # a non-Hermitian bosonic coupling operator disables the folding
+    nh = exponents_from_qutip([DrudeLorentzBath(d_up, lam=0.1, gamma=0.5, T=0.3, Nk=0)])
+    assert not conjugation_applies(H.full(), ex0[:12] + nh, depth)
