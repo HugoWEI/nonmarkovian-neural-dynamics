@@ -3,7 +3,7 @@
 (a) solver phase (ours: reduction + preconditioner set-up + GMRES; HEOM-QUICK2: its
     solver routine) on the Anderson model, 1 thread, isolated runs, median of 5
     (whiskers: min-max); log scale.
-(b) end-to-end time; ours split into hierarchy assembly (hatched) and solver phase.
+(b) end-to-end time, including the preparation of the hierarchy.
 (c) peak resident memory of the process.
 (d) iterations on the 16-point stress grid (Anderson N_P=5, N=4); failures on the top band.
     The restricted and unrestricted two-level solvers take identical iteration counts.
@@ -72,16 +72,11 @@ speedup(ax, "solver_s")
 ax.set_yscale("log"); ax.set_ylim(0.01, 60)
 ax.set_xticks(x, clab); style(ax, "(a) solver phase", "time (s), 1 thread")
 
-# (b) end-to-end
+# (b) end-to-end (plain bars: stacked segments are misleading on a log axis)
 ax = axes[1]
 for i, (m, lab, col) in enumerate(series):
     r = [get(c, m) for c in cases]
-    if m.startswith("ours"):
-        sol = [q["solver_s"] for q in r]; asm = [q["end_to_end_s"] - q["solver_s"] for q in r]
-        ax.bar(pos(i), sol, w - 0.03, color=col)
-        ax.bar(pos(i), asm, w - 0.03, bottom=sol, color="white", edgecolor=col, hatch="////", lw=0.8)
-    else:
-        ax.bar(pos(i), [q["end_to_end_s"] for q in r], w - 0.03, color=col)
+    ax.bar(pos(i), [q["end_to_end_s"] for q in r], w - 0.03, color=col)
     ax.errorbar(pos(i), [q["end_to_end_s"] for q in r],
                 yerr=[[q["end_to_end_s"] - q["end_to_end_min"] for q in r],
                       [q["end_to_end_max"] - q["end_to_end_s"] for q in r]],
@@ -89,8 +84,6 @@ for i, (m, lab, col) in enumerate(series):
 speedup(ax, "end_to_end_s")
 ax.set_yscale("log"); ax.set_ylim(0.01, 120)
 ax.set_xticks(x, clab); style(ax, "(b) end to end", "time (s), 1 thread")
-ax.legend(handles=[Patch(facecolor="white", edgecolor=MUTED, hatch="////", label="ours: assembly")],
-          loc="upper left", fontsize=7.5)
 
 # (c) peak memory
 ax = axes[2]

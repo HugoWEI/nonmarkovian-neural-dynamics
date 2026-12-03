@@ -2969,8 +2969,10 @@ system; these are different quantities.}
 thread per run, logarithmic scales). (a)~Solver phase for $N = 4$, with the
 speed-up of the restricted solver over the faster HEOM-QUICK2 solver, from the
 isolated timing runs (one run at a time); bars are medians of five runs and
-whiskers the range. (b)~End-to-end time from the same isolated runs; the
-hatched part is the preparation of our hierarchy. (c)~Peak resident memory of
+whiskers the range. (b)~End-to-end time from the same isolated runs, including
+the preparation of the hierarchy, with the speed-up of the restricted solver.
+The light-blue bars are the unrestricted version of our solver.
+(c)~Peak resident memory of
 the process. (d)~Iterations on the stress grid ($N_{\mathrm P} = 5$, $N = 4$; $\Gamma$,
 $T_{\mathrm{bath}}$, $U$ in meV), from separate runs with up to eight
 executing concurrently; iteration counts do not depend on concurrency. The
