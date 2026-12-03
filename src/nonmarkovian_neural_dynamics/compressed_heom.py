@@ -398,13 +398,17 @@ class CompressedTwoLevel:
         u_ado = np.flatnonzero(h.tier == n - 1)
         st = h.offset[u_ado] - Nz; sz = h.size[u_ado]
         gid = np.repeat(np.arange(u_ado.size), sz)
-        Bu = R.B[Nz:]; Cu = R.C[:, Nz:].tocsc(); Auu = A[Nz:, Nz:].tocoo()
+        # B has non-zero rows only in tier n-1 and C non-zero columns only there, so both
+        # are used in place (no copies); the product is formed row chunk by row chunk
+        Auu = A[Nz:, Nz:].tocoo()
         m = gid[Auu.row] == gid[Auu.col]
         rows, cols, vals = [Auu.row[m]], [Auu.col[m]], [Auu.data[m]]; del Auu
-        for r0 in range(0, Bu.shape[0], chunk):
-            P = (Bu[r0:r0 + chunk] @ R.Dinv @ Cu).tocoo()
-            m = gid[P.row + r0] == gid[P.col]
-            rows.append(P.row[m] + r0); cols.append(P.col[m]); vals.append(-P.data[m])
+        for r0 in range(0, R.size - Nz, chunk):
+            P = ((R.B[Nz + r0:Nz + r0 + chunk] @ R.Dinv) @ R.C).tocoo()
+            m = P.col >= Nz
+            r = P.row[m] + r0; c = P.col[m] - Nz; v = P.data[m]; del P
+            m = gid[r] == gid[c]
+            rows.append(r[m]); cols.append(c[m]); vals.append(-v[m])
         Nu = R.size - Nz
         Td = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))),
                            shape=(Nu, Nu))
@@ -452,7 +456,8 @@ def steady_state_compressed(H, exponents, max_depth, *, odd_parity=False, rtol=1
     """Stationary state of a fermionic HEOM on its charge-allowed entries.
 
     H: system Hamiltonian (d x d array, in a basis where the conserved charges are
-    diagonal, e.g. Fock); exponents: list of FermionicExponent (see exponents_from_qutip).
+    diagonal, e.g. Fock); exponents: list of FermionicExponent (see baths.py, which needs
+    no QuTiP, or exponents_from_qutip).
     Returns (rho, info); info["hierarchy"] and info["y"] give access to all ADOs via
     info["hierarchy"].ado(info["y"], label)."""
     t0 = time.perf_counter()

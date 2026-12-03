@@ -3,8 +3,8 @@ Reports: assembly time (QuTiP HEOMSolver + generator), solver setup/solve, peak 
 the whole process (VmHWM), iterations, full-hierarchy residuals, <n_up>.
 Usage: python3 run_ours.py REPO OUT.jsonl nk:depth:method[:rtol]
   method = twolevel0 | redbj | fullbj | compressed
-compressed: charge-compressed assembly and two-level solve (compressed_heom.py); QuTiP is
-used only for the bath exponents, and the full generator is never built.
+compressed: charge-compressed assembly and two-level solve (compressed_heom.py), with the
+Padé exponents from baths.py; QuTiP is not imported and the full generator is never built.
 """
 import os
 for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -32,16 +32,19 @@ bench.GAMMA, bench.U, bench.EPS, bench.RATIO = G, U, -U / 2, T / G
 d = 4
 rss0 = vm("VmRSS:")
 if method == "compressed":
-    from qutip import destroy, qeye, sigmaz, tensor
-    from qutip.solver.heom import LorentzianPadeBath
+    # QuTiP-free: Hamiltonian in the Fock basis |n_up n_dn> (Jordan-Wigner, as bench.build),
+    # Padé exponents from baths.py (identical to QuTiP's LorentzianPadeBath)
     from nonmarkovian_neural_dynamics.compressed_heom import (
-        CompressedHierarchy, CompressedReducedSystem, CompressedTwoLevel, exponents_from_qutip)
+        CompressedHierarchy, CompressedReducedSystem, CompressedTwoLevel)
+    from nonmarkovian_neural_dynamics.baths import lorentzian_pade_baths
     t0 = time.perf_counter()
-    up = tensor(destroy(2), qeye(2)); dn = tensor(sigmaz(), destroy(2)); nup = up.dag() * up
-    H = (bench.EPS / bench.HBAR) * (nup + dn.dag() * dn) + (bench.U / bench.HBAR) * nup * dn.dag() * dn
-    baths = [LorentzianPadeBath(op, G / bench.HBAR, bench.W / bench.HBAR, bench.MU / bench.HBAR,
-                                bench.RATIO * G / bench.HBAR, nk, tag=s) for s, op in (("up", up), ("down", dn))]
-    h = CompressedHierarchy(H.full(), exponents_from_qutip(baths), depth)
+    a = np.array([[0, 1], [0, 0]], complex); I2 = np.eye(2); sz = np.diag([1.0, -1.0])
+    up = np.kron(a, I2); dn = np.kron(sz, a); nup = up.conj().T @ up; ndn = dn.conj().T @ dn
+    H = (bench.EPS / bench.HBAR) * (nup + ndn) + (bench.U / bench.HBAR) * nup @ ndn
+    ex = lorentzian_pade_baths([dict(Q=op, gamma=G / bench.HBAR, W=bench.W / bench.HBAR,
+                                     mu=bench.MU / bench.HBAR, T=bench.RATIO * G / bench.HBAR, Nk=nk)
+                                for op in (up, dn)])
+    h = CompressedHierarchy(H, ex, depth)
     t1 = time.perf_counter()
     R = CompressedReducedSystem(h); P = CompressedTwoLevel(R); A = R.op(); b = R.rhs()
     t2 = time.perf_counter()
@@ -56,7 +59,7 @@ if method == "compressed":
                setup_s=t2 - t1, solve_s=t3 - t2, solver_total_s=t3 - t1, end_to_end_s=t3 - t0, iterations=its,
                converged=info == 0, unknowns_full=h.N, unknowns_solved=R.size, peak_rss_MiB=peak,
                baseline_rss_MiB=rss0, solver_res_rel=float(np.linalg.norm(b - A @ x) / np.linalg.norm(b)),
-               n_up=float(np.real(np.trace(nup.full() @ rho))), **met)
+               n_up=float(np.real(np.trace(nup @ rho))), **met)
     print(json.dumps(rec), flush=True)
     with open(outp, "a") as f:
         f.write(json.dumps(rec) + "\n")

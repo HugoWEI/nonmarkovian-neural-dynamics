@@ -92,3 +92,30 @@ def test_steady_state_matches_qutip(model, nk, depth):
         for k in lab:
             occ[k] = 1
         assert np.allclose(h.ado(y, lab), ados_q.extract(tuple(occ)).full(), atol=1e-10)
+
+
+@pytest.mark.parametrize("nk", [0, 1, 4, 9])
+@pytest.mark.parametrize("params", [(0.1, 5.0, 0.05, 0.03), (2.0, 7.0, -0.3, 0.005)])
+def test_native_pade_exponents_match_qutip(nk, params):
+    from nonmarkovian_neural_dynamics.baths import lorentzian_pade_baths
+    g, W, mu, T = params
+    H, _ = anderson(1)
+    ops = [tensor(destroy(2), qeye(2)), tensor(sigmaz(), destroy(2))]
+    ref = exponents_from_qutip([LorentzianPadeBath(o, g, W, mu, T, nk) for o in ops])
+    ours = lorentzian_pade_baths([dict(Q=o.full(), gamma=g, W=W, mu=mu, T=T, Nk=nk) for o in ops])
+    assert [(e.type, e.partner) for e in ours] == [(e.type, e.partner) for e in ref]
+    for a, b in zip(ours, ref):
+        assert np.array_equal(a.Q, b.Q)
+        assert abs(a.ck - b.ck) <= 1e-14 * max(abs(b.ck), 1e-300)
+        assert abs(a.vk - b.vk) <= 1e-14 * abs(b.vk)
+
+
+def test_steady_state_without_qutip_exponents():
+    from nonmarkovian_neural_dynamics.baths import lorentzian_pade_baths
+    H, baths = anderson(2)
+    ops = [tensor(destroy(2), qeye(2)), tensor(sigmaz(), destroy(2))]
+    rho_q, _ = HEOMSolver(H, baths, max_depth=3, options={"progress_bar": ""}).steady_state()
+    ex = lorentzian_pade_baths([dict(Q=o.full(), gamma=0.15, W=7.0, mu=0.07, T=0.3, Nk=2)
+                                for o in ops])
+    rho, info = steady_state_compressed(H.full(), ex, 3)
+    assert info["converged"] and np.allclose(rho, rho_q.full(), atol=1e-10)
