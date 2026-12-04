@@ -13,3 +13,6 @@ checkpoints/
 *.h5
 .DS_Store
 results/figures/*.png
+
+# local Julia install for the port (see julia/HEOMTierElimination/README)
+.julia_local/

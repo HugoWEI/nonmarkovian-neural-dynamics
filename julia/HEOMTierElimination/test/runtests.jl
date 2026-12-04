@@ -148,3 +148,5 @@ using HEOMTierElimination
         @test_throws ErrorException steadystate_eliminated(M1; precond = :twolevel)
     end
 end
+
+include("test_restricted.jl")

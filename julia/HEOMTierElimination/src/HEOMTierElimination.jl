@@ -14,7 +14,8 @@ using LinearAlgebra
 using SparseArrays
 using Krylov
 
-export steadystate_eliminated, SpectralInverse, TwoLevelPreconditioner
+export steadystate_eliminated, SpectralInverse, TwoLevelPreconditioner,
+       steadystate_restricted, RestrictedSweep, solve!, physical_sector
 
 # ---------------------------------------------------------------------------
 # Access to the HEOM Liouvillian and its hierarchy
@@ -484,5 +485,7 @@ function steadystate_eliminated(M::HierarchicalEOM.AbstractHEOMLSMatrix; method:
     return hasproperty(M, :dimensions) ? ADOs(y, M.dimensions.to, M.N, M.parity) :
                                          ADOs(y, M.N, M.parity)
 end
+
+include("restricted.jl")
 
 end # module
