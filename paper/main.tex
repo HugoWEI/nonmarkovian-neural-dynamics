@@ -533,7 +533,8 @@ $c = \tau^{\mathsf T} z = 0$. It follows that $z = 0$.
 
 An equivalent formulation, used in our Python implementation and in QuTiP's
 stationary solver, replaces the first equation of $L y = 0$ by the trace
-condition instead of adding the trace functional to it; HierarchicalEOM.jl and
+condition instead of adding the trace functional to it, as does the restricted
+solver of HEOMTierElimination.jl; HierarchicalEOM.jl and the other solvers of
 HEOMTierElimination.jl use the additive form $L_E$. The two formulations have
 the same unique solution. The first coordinate corresponds to the diagonal
 element $\langle 1|\rho_{\mathbf 0}|1\rangle$, so the identity
@@ -1085,8 +1086,9 @@ Intel Core i7-13650HX processor (14 physical cores, 20 logical threads) and
 Julia 1.13.4 with HierarchicalEOM.jl 2.17.0, QuantumToolbox.jl 0.52.0,
 Krylov.jl 0.10.12 and HEOMTierElimination.jl 0.1.0, and Python 3.14.3 with
 NumPy 2.5.1, SciPy 1.18.0 and QuTiP 5.3.1, all with OpenBLAS. The comparison
-with HEOM-QUICK2 (Sec.~\ref{sec:hq2}), the comparison with QuTiP on mixed
-hierarchies and the vibronic transport example ran on the same machine under
+with HEOM-QUICK2 (Sec.~\ref{sec:hq2}) and the benchmarks of the restricted
+solver in Secs.~\ref{sec:conjugate}, \ref{sec:sweeps} and~\ref{sec:transport}
+ran on the same machine under
 WSL2 (Ubuntu, 15\,GiB of memory visible), with Python 3.14.4, NumPy 2.5.3,
 SciPy 1.18.1 and QuTiP 5.3.1. The cloud virtual
 machine has a two-core Intel Xeon processor at 2.1\,GHz and 7\,GB of RAM, with
@@ -1996,9 +1998,12 @@ hold for an Anderson impurity coupled to Lorentzian leads and, through its
 occupation, to a Drude--Lorentz or underdamped bosonic bath, with two
 conserved charges and, after adding pairing and spin-flip terms, with none.
 
-The numerical results of Secs.~\ref{sec:solvers} to~\ref{sec:twolevel} use the
-unrestricted representation. The restricted representation is used in
-Sec.~\ref{sec:hq2}, where both are compared.
+The numerical results of Secs.~\ref{sec:solvers} to~\ref{sec:twolevel-numerics}
+use the unrestricted representation, except where stated. The restricted
+representation is used in Secs.~\ref{sec:conjugate} and~\ref{sec:sweeps}, in
+the comparison with HEOM-QUICK2 of Sec.~\ref{sec:hq2}, where both are
+compared, and in the bias sweeps and vibration-assisted transport of
+Sec.~\ref{sec:transport}.
 
 \subsection{Conjugate pairs of ADOs}\label{sec:conjugate}
 
@@ -2774,8 +2779,8 @@ Because the local operator associated with the physical tier is singular before
 coupling to the remaining hierarchy, independently inverting the local blocks
 cannot fully account for the mechanism determining the stationary state. By including the
 physical tier within a coupled coarse problem, the two-level preconditioner
-avoids the need to invert its local block independently. As we show in the
-following subsection, this modification alone improves
+avoids the need to invert its local block independently. As we show in
+Sec.~\ref{sec:twolevel-numerics}, this modification alone improves
 convergence, even without including higher-order terms in the Neumann
 approximation.
 
@@ -3345,9 +3350,10 @@ only.
 the process. (d)~Iterations on the stress grid ($N_{\mathrm P} = 5$, $N = 4$; $\Gamma$,
 $T_{\mathrm{bath}}$, $U$ in meV), from separate runs with up to eight
 executing concurrently; iteration counts do not depend on concurrency. The
-restricted and unrestricted versions of our solver take identical iteration
-counts at every point. Runs that did not converge with
-default settings are on the top band. Jacobi with twice the suggested damping
+restricted and unrestricted versions of our solver differ by at most one
+iteration at any point. Runs that did not converge with
+default settings are shown on the top band as crosses in the colour of the
+corresponding solver. Jacobi with twice the suggested damping
 shift is the only HEOM-QUICK2 solver that converges throughout. Two converged
 TFQMR runs, whose iteration counts are not reported by the package, and the two
 converged BiCG runs are omitted.}
@@ -3415,7 +3421,7 @@ T_{\mathrm{bath}} \in \{0.03, 0.005\}\ \mathrm{meV},
 U \in \{1, 3\}\ \mathrm{meV}, \quad \varepsilon = -U/2 .
 \end{equation}
 Each run was limited to 300\,s (180\,s for the damping sweep), with eight runs
-executing concurrently. Iteration counts are shown in Fig.~\ref{fig:hq2}(c).
+executing concurrently. Iteration counts are shown in Fig.~\ref{fig:hq2}(d).
 
 With their default settings, the three HEOM-QUICK2 solvers exhibit different
 convergence behaviours. The damped block-Jacobi iteration diverges for all four
@@ -3442,10 +3448,11 @@ problem-specific tuning, our solver converges in all sixteen
 configurations, requiring between five and seventeen GMRES iterations, to
 relative residuals of about $10^{-15}$. The end-to-end computation times of the
 unrestricted version range from 1.2 to 1.9 seconds in these concurrent runs.
-The restricted version, run separately on a cloud virtual machine with one run
-at a time, takes the same number of iterations at every point, reproduces
-$\langle n_\uparrow\rangle$ of the unrestricted version to within
-$4\times10^{-14}$ and takes between 0.09 and 0.29\,s end to end. For comparison, our conventional
+The restricted version, with the folding and the multilevel coarse solve,
+converges at every point within one iteration of the unrestricted version,
+reproduces its $\langle n_\uparrow\rangle$ to within $7\times10^{-11}$ and
+takes between 0.06 and 0.09\,s end to end (final runs on the local machine,
+four executing concurrently). For comparison, our conventional
 block-Jacobi-preconditioned GMRES solver also converges in all sixteen
 configurations, but requires between 34 and 742 iterations. The two-level
 approach therefore improves convergence across a range of interaction
