@@ -42,6 +42,8 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 from scipy.linalg import null_space
 
+from ._parallel import pmv, pmap as _pmap
+
 __all__ = ["FermionicExponent", "BosonicExponent", "bosonic_partners", "exponents_from_qutip",
            "charge_gradings",
            "CompressedHierarchy", "CompressedReducedSystem", "CompressedTwoLevel",
@@ -254,7 +256,7 @@ def _pq_to_real(P, Q):
 
 
 def _rl(P, Q, x):
-    return P @ x + Q @ np.conj(x)
+    return pmv(P, x) + pmv(Q, np.conj(x))
 
 
 class CompressedHierarchy:
@@ -742,15 +744,20 @@ class CompressedHierarchy:
         pado = self._index_sorted(np.sort(pm, axis=1), self.tier.astype(np.int64))
         if np.any(pado < 0):
             raise RuntimeError("conjugate partner of a stored ADO is missing")
-        # c(n) from the fermionic members only (bosonic ones: rho_nbar = rho_n^dagger)
+        # c(n) from the fermionic members only (bosonic ones: rho_nbar = rho_n^dagger);
+        # with bosons present, the fermionic members are moved to the first max_depth_f
+        # columns first, so that the inversion count costs max_depth_f^2 passes, not n^2
         fm = (m < K) & ~self._isb[m]
+        if self._anyb:
+            nf = self.max_depth_f
+            o = np.argsort(~fm, axis=1, kind="stable")[:, :nf]
+            pm = np.take_along_axis(pm, o, 1); fm = np.take_along_axis(fm, o, 1); del o
+        else:
+            nf = n
         inv = np.zeros(len(m), np.int64)
-        for i in range(n):
-            for j in range(i + 1, n):
-                if self._anyb:
-                    inv += (pm[:, i] > pm[:, j]) & fm[:, i] & fm[:, j]
-                else:
-                    inv += pm[:, i] > pm[:, j]
+        for i in range(nf):
+            for j in range(i + 1, nf):
+                inv += (pm[:, i] > pm[:, j]) & fm[:, i] & fm[:, j]
         t = fm.sum(1).astype(np.int64)
         fac = np.where((t * (t - 1) // 2 + inv) % 2 == 0, 1, -1).astype(np.int8)
         del m, pm, inv, fm
@@ -919,7 +926,7 @@ class CompressedReducedSystem:
         self.setup_s = time.perf_counter() - t0
 
     def matvec(self, x):
-        y = self.A @ x - self.B @ (self.Dinv @ (self.C @ x))
+        y = pmv(self.A, x) - pmv(self.B, pmv(self.Dinv, pmv(self.C, x)))
         y[0] = x[self.tr].sum()
         return y
 
@@ -930,7 +937,7 @@ class CompressedReducedSystem:
         b = np.zeros(self.size, complex); b[0] = 1.0; return b
 
     def reconstruct(self, x):
-        return np.concatenate([x, -(self.Dinv @ (self.C @ x))])
+        return np.concatenate([x, -pmv(self.Dinv, pmv(self.C, x))])
 
     def explicit(self):
         S = (self.A - self.B @ self.Dinv @ self.C).tolil()
@@ -973,12 +980,15 @@ class CompressedTwoLevel:
         Auu = A[Nz:, Nz:].tocoo()
         m = gid[Auu.row] == gid[Auu.col]
         rows, cols, vals = [Auu.row[m]], [Auu.col[m]], [Auu.data[m]]; del Auu
-        for r0 in range(0, R.size - Nz, chunk):
+        def chunk_blocks(r0):
             P = ((R.B[Nz + r0:Nz + r0 + chunk] @ R.Dinv) @ R.C).tocoo()
             m = P.col >= Nz
             r = P.row[m] + r0; c = P.col[m] - Nz; v = P.data[m]; del P
             m = gid[r] == gid[c]
-            rows.append(r[m]); cols.append(c[m]); vals.append(-v[m])
+            return r[m], c[m], -v[m]
+
+        for r, c, v in _pmap(chunk_blocks, range(0, R.size - Nz, chunk)):
+            rows.append(r); cols.append(c); vals.append(v)
         Nu = R.size - Nz
         Td = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))),
                            shape=(Nu, Nu))
@@ -996,9 +1006,9 @@ class CompressedTwoLevel:
         if self.direct is not None:
             return self.direct.solve(r)
         Nz = self.Nz; rz, ru = r[:Nz], r[Nz:]
-        u1 = self.Tdinv @ ru
-        z = self.lu.solve(rz - self.Szu @ u1)
-        return np.concatenate([z, u1 - self.Tdinv @ (self.Suz @ z)])
+        u1 = pmv(self.Tdinv, ru)
+        z = self.lu.solve(rz - pmv(self.Szu, u1))
+        return np.concatenate([z, u1 - pmv(self.Tdinv, pmv(self.Suz, z))])
 
 
 class MultilevelCoarse:
@@ -1042,9 +1052,9 @@ class MultilevelCoarse:
         if self.child is None:
             return self.lu.solve(r)
         nz = self.nz; rz, ru = r[:nz], r[nz:]
-        u1 = self.Tdinv @ ru
-        z = self.child.solve(rz - self.Mzu @ u1)
-        return np.concatenate([z, u1 - self.Tdinv @ (self.Muz @ z)])
+        u1 = pmv(self.Tdinv, ru)
+        z = self.child.solve(rz - pmv(self.Mzu, u1))
+        return np.concatenate([z, u1 - pmv(self.Tdinv, pmv(self.Muz, z))])
 
 
 class _DenseLU:
@@ -1141,17 +1151,22 @@ class ConjugateTwoLevel:
         # conj(X) @ Y = conj(X_c @ conj(Y)) is evaluated as conj(conj(X) @ Y) on the small
         # chunk factor, so no conjugated copy of D or C is formed
         cj = lambda M: M.conjugate()
-        for r0 in range(0, Nu, chunk):
+
+        def chunk_blocks(r0):
             BP = R.BP[Nz + r0:Nz + r0 + chunk]; BQ = R.BQ[Nz + r0:Nz + r0 + chunk]
             MP = BP @ R.DP + cj(cj(BQ) @ R.DQ); MQ = BP @ R.DQ + cj(cj(BQ) @ R.DP)
             del BP, BQ
-            for TT, (rr, cc, vv) in (((MP @ R.CP + cj(cj(MQ) @ R.CQ)).tocoo(), (Pr, Pc, Pv)),
-                                    ((MP @ R.CQ + cj(cj(MQ) @ R.CP)).tocoo(), (Qr, Qc, Qv))):
+            out = []
+            for TT in ((MP @ R.CP + cj(cj(MQ) @ R.CQ)).tocoo(), (MP @ R.CQ + cj(cj(MQ) @ R.CP)).tocoo()):
                 k = TT.col >= Nz
                 a = TT.row[k] + r0; b = TT.col[k] - Nz; v = TT.data[k]
                 k = gid[a] == gid[b]
-                rr.append(a[k]); cc.append(b[k]); vv.append(-v[k])
-            del MP, MQ
+                out.append((a[k], b[k], -v[k]))
+            return out
+
+        # independent row chunks; SciPy's sparse products release the GIL (threads opt-in)
+        for (pa, pb, pv), (qa, qb, qv) in _pmap(chunk_blocks, range(0, Nu, chunk)):
+            Pr.append(pa); Pc.append(pb); Pv.append(pv); Qr.append(qa); Qc.append(qb); Qv.append(qv)
         mk = lambda r, c, v: sp.csr_matrix((np.concatenate(v), (np.concatenate(r), np.concatenate(c))),
                                            shape=(Nu, Nu))
         parts.append(_pq_to_real(mk(Pr, Pc, Pv), mk(Qr, Qc, Qv)))
@@ -1170,28 +1185,75 @@ class ConjugateTwoLevel:
 
     def apply(self, r):
         z2 = 2 * self.Nz; rz, ru = r[:z2], r[z2:]
-        u1 = self.Tdinv @ ru
-        z = self.lu.solve(rz - self.Szu @ u1)
-        return np.concatenate([z, u1 - self.Tdinv @ (self.Suz @ z)])
+        u1 = pmv(self.Tdinv, ru)
+        z = self.lu.solve(rz - pmv(self.Szu, u1))
+        return np.concatenate([z, u1 - pmv(self.Tdinv, pmv(self.Suz, z))])
 
 
 def _gmres_right(A, b, P, rtol, atol, restart, maxiter, x0=None):
-    """Right-preconditioned GMRES on A x = b with x = P y; stops when
-    ||b - A x||_2 <= max(rtol ||b||_2, atol).  x0: initial guess (warm start)."""
-    n = b.size; its = [0]
-    op = spla.LinearOperator((n, n), matvec=lambda v: A @ P(v), dtype=b.dtype)
+    """Right-preconditioned restarted GMRES on A x = b with x = P y; stops when
+    ||b - A x||_2 <= max(rtol ||b||_2, atol).  x0: initial guess (warm start).
+    Returns (x, iterations, info) with info = 0 on convergence.
+
+    Arnoldi with classical Gram-Schmidt and one reorthogonalisation (two BLAS-2 products
+    per step), Givens rotations for the small least-squares problem; at each restart the
+    residual is recomputed from A, so the stopping test is on the true residual."""
+    Amul = A.matvec if hasattr(A, "matvec") else (lambda v: A @ v)
+    n = b.size; dt = np.result_type(b.dtype, np.float64)
     tol = max(rtol * np.linalg.norm(b), atol)
-    if x0 is None:
-        r, x0 = b, None
-    else:
-        r = b - A @ x0
-        if np.linalg.norm(r) <= tol:
-            return x0, 0, 0
-    y, info = spla.gmres(op, r, rtol=0.0, atol=tol, restart=restart, maxiter=maxiter,
-                         callback=lambda _: its.__setitem__(0, its[0] + 1),
-                         callback_type="pr_norm")
-    x = P(y)
-    return (x if x0 is None else x0 + x), its[0], info
+    x = np.zeros(n, dt) if x0 is None else np.array(x0, dt)
+    r = b - Amul(x) if x0 is not None else b.astype(dt, copy=True)
+    beta = np.linalg.norm(r)
+    its = 0
+    if beta <= tol:
+        return x, 0, 0
+    m = int(restart); cplx = np.iscomplexobj(np.zeros(0, dt))
+    V = np.empty((m + 1, n), dt)                         # rows: Krylov basis
+    Hm = np.zeros((m + 1, m), dt)
+    cs = np.zeros(m, dt); sn = np.zeros(m, dt)
+    for _cycle in range(int(maxiter)):
+        V[0] = r / beta
+        g = np.zeros(m + 1, dt); g[0] = beta
+        k = 0
+        for k in range(m):
+            w = Amul(P(V[k]))
+            its += 1
+            Vk = V[:k + 1]
+            if cplx:                                     # conj(V) w = conj(V conj(w)): no copy of V
+                h = (Vk @ w.conj()).conj(); w -= h @ Vk
+                h2 = (Vk @ w.conj()).conj(); w -= h2 @ Vk; h += h2
+            else:
+                h = Vk @ w; w -= h @ Vk
+                h2 = Vk @ w; w -= h2 @ Vk; h += h2
+            hn = np.linalg.norm(w)
+            col = np.zeros(m + 1, dt); col[:k + 1] = h; col[k + 1] = hn
+            for i in range(k):                           # apply the previous rotations
+                t = cs[i] * col[i] + sn[i] * col[i + 1]
+                col[i + 1] = -np.conj(sn[i]) * col[i] + cs[i] * col[i + 1]; col[i] = t
+            a_, b_ = col[k], col[k + 1]
+            den = np.hypot(abs(a_), abs(b_))
+            if den == 0:
+                cs[k], sn[k] = 1.0, 0.0
+            else:
+                cs[k] = abs(a_) / den
+                sn[k] = (a_ / abs(a_)) * np.conj(b_) / den if abs(a_) > 0 else 1.0
+            col[k] = cs[k] * a_ + sn[k] * b_; col[k + 1] = 0.0
+            g[k + 1] = -np.conj(sn[k]) * g[k]; g[k] = cs[k] * g[k]
+            Hm[:, k] = col
+            if hn > 0 and k + 1 < m + 1:
+                V[k + 1] = w / hn
+            if abs(g[k + 1]) <= tol or hn == 0:
+                k += 1
+                break
+        else:
+            k = m
+        # y from the triangular system, x += P (V^T y)
+        y = np.linalg.solve(np.triu(Hm[:k, :k]), g[:k]) if k else np.zeros(0, dt)
+        x = x + P(y @ V[:k])
+        r = b - Amul(x); beta = np.linalg.norm(r)
+        if beta <= tol:
+            return x, its, 0
+    return x, its, 1
 
 
 def steady_state_compressed(H, exponents, max_depth, *, odd_parity=False, rtol=1e-12,
