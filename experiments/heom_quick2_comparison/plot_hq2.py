@@ -36,8 +36,8 @@ OURS0 = "#9cc3f0"     # uncompressed two-level (lighter shade of ours)
 cases = ["anderson:5:4", "anderson:7:4", "anderson:9:4", "anderson:5:5", "anderson:7:5"]
 clab = ["5/4", "7/4", "9/4", "5/5", "7/5"]
 get = lambda c, m: next((r for r in D["speed"] if r["case"] == c and r["method"] == m), None)
-series = [("ours compressed", "two-level, restricted (ours)", OURS),
-          ("ours twolevel0", "two-level, unrestricted", OURS0),
+series = [("ours compressed", "ours, restricted", OURS),
+          ("ours twolevel0", "ours, unrestricted", OURS0),
           ("HEOM-QUICK2 tfqmr", "HEOM-QUICK2 TFQMR", TFQMR),
           ("HEOM-QUICK2 jacobi", "HEOM-QUICK2 Jacobi", JAC)]
 x = np.arange(len(cases)); w = 0.2
@@ -102,7 +102,7 @@ ax = axes[3]
 R = D["robustness"]
 pts = [f"{r['G']:g}/{r['kT']:g}/{r['U']:g}" for r in R]
 FAIL = 2.2e4
-rob = [("ours two-level (0,0)", "two-level GMRES (ours, both representations)", OURS, "o"),
+rob = [("ours two-level (0,0)", "ours (both representations)", OURS, "o"),
        ("HEOM-QUICK2 TFQMR", "TFQMR", TFQMR, "s"),
        ("HEOM-QUICK2 Jacobi (default)", "Jacobi (default)", JAC, "D"),
        ("HEOM-QUICK2 Jacobi x2 damping", "Jacobi, 2× damping (tuned)", JAC2, "^"),

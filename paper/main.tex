@@ -23,8 +23,8 @@
 \newtheorem{proposition}{Proposition}
 
 \title{\bfseries\Large Efficient and robust stationary solvers for hierarchical\\[2pt]
-equations of motion via Schur-complement reduction\\[2pt]
-and two-level preconditioning}
+equations of motion via Schur-complement reduction,\\[2pt]
+symmetry compression and multilevel preconditioning}
 \author{Hugo Wei\thanks{Student, Diplôme d'Ingénieur (Master of Engineering) programme, CentraleSupélec, Université Paris-Saclay.}\\[3pt]
 \small Independent researcher, Paris, France\\
 \small \href{mailto:hugo.wei.pro@gmail.com}{\texttt{hugo.wei.pro@gmail.com}}\\
@@ -65,8 +65,8 @@ contains the stationary state, which we identify automatically from the
 charges conserved by the system Hamiltonian and shifted by the system--bath
 coupling, assemble the hierarchy directly on this sector, and keep one ADO of
 each pair related by Hermitian conjugation. We extend the two-level
-preconditioner recursively to a multilevel one, which removes the quadratic
-cost of the coarse factorisation.
+preconditioner recursively to a multilevel one, which avoids the direct
+factorisation of large coarse operators and its associated memory requirements.
 
 Numerical experiments on fermionic and bosonic systems demonstrate speed-ups of
 up to two orders of magnitude relative to sparse direct solves of the full
@@ -84,7 +84,7 @@ For the Anderson impurity model, the restriction shrinks the reduced system by
 a further factor of about 13 without changing the iteration counts, and the
 conjugate-pair folding halves it again.
 Compared with the specialised stationary solvers of HEOM-QUICK2, the
-restricted two-level solver is faster by factors of 37 to 96 in the solver
+restricted solver is faster by factors of 37 to 96 in the solver
 phase and 26 to 49 end to end, while its error in the dot occupation relative
 to a fully converged reference is comparable or up to two orders of magnitude
 smaller. It converges in all 16 tested physical parameter configurations with
@@ -2776,9 +2776,10 @@ approximation.
 
 The coarse operator $M_m$ acts on tiers $0, \ldots, N-2$ and is factorised
 directly. Its LU factors fill in almost completely, because the ADOs of tier
-$N-2$ are coupled through the induced intra-tier couplings, so that the cost of
-this factorisation grows with the square of the number of coarse unknowns. For
-deeper hierarchies it dominates the construction of the preconditioner. We
+$N-2$ are coupled through the induced intra-tier couplings, so that the storage
+of the factors grows with the square of the number of coarse unknowns and the
+arithmetic cost of the factorisation with its cube. For deeper hierarchies it
+dominates the construction of the preconditioner. We
 therefore apply the two-level construction recursively to the coarse operator.
 
 \paragraph{Construction.} Let $S^{(1)} = S_E$, acting on tiers
@@ -3282,32 +3283,33 @@ within $10^{-13}$.
 \toprule
 $N_{\mathrm P}$ & $N$ & method & solver phase (s) & end to end (s) & iter. & memory & unknowns & own residual\\
 \midrule
-5 & 4 & \textbf{two-level, restricted} & \textbf{0.02 (0.02--0.02)} & \textbf{0.05 (0.05--0.06)} & 6 & 75 MiB & 1{,}492 & $1.5\times10^{-15}$\\
- &  & two-level, unrestricted & 0.39 (0.36--0.40) & 1.21 (1.17--1.28) & 6 & 400 MiB & 37{,}200 & $1.5\times10^{-15}$\\
+5 & 4 & \textbf{ours, restricted} & \textbf{0.02 (0.02--0.02)} & \textbf{0.05 (0.05--0.06)} & 6 & 75 MiB & 1{,}492 & $1.5\times10^{-15}$\\
+ &  & ours, unrestricted & 0.39 (0.36--0.40) & 1.21 (1.17--1.28) & 6 & 400 MiB & 37{,}200 & $1.5\times10^{-15}$\\
  &  & HEOM-QUICK2 TFQMR & 0.89 (0.86--0.92) & 1.47 (1.47--1.52) & 200 & 22 MiB & 13{,}492 & $2.5\times10^{-11}$\\
  &  & HEOM-QUICK2 Jacobi & 0.74 (0.73--0.75) & 1.32 (1.32--1.37) & 150 & 21 MiB & 13{,}492 & $3.0\times10^{-12}$\\
 \midrule
-7 & 4 & \textbf{two-level, restricted} & \textbf{0.04 (0.03--0.04)} & \textbf{0.10 (0.09--0.10)} & 8 & 83 MiB & 3{,}396 & $7.2\times10^{-16}$\\
- &  & two-level, unrestricted & 1.23 (1.11--1.27) & 3.83 (3.38--4.04) & 6 & 891 MiB & 87{,}824 & $2.8\times10^{-15}$\\
+7 & 4 & \textbf{ours, restricted} & \textbf{0.04 (0.03--0.04)} & \textbf{0.10 (0.09--0.10)} & 8 & 83 MiB & 3{,}396 & $7.2\times10^{-16}$\\
+ &  & ours, unrestricted & 1.23 (1.11--1.27) & 3.83 (3.38--4.04) & 6 & 891 MiB & 87{,}824 & $2.8\times10^{-15}$\\
  &  & HEOM-QUICK2 TFQMR & 3.14 (3.13--3.17) & 3.93 (3.88--3.93) & 250 & 28 MiB & 39{,}844 & $2.5\times10^{-12}$\\
  &  & HEOM-QUICK2 Jacobi & 2.81 (2.79--2.83) & 3.58 (3.57--3.62) & 200 & 25 MiB & 39{,}844 & $9.9\times10^{-13}$\\
 \midrule
-9 & 4 & \textbf{two-level, restricted} & \textbf{0.07 (0.06--0.07)} & \textbf{0.18 (0.17--0.19)} & 8 & 104 MiB & 6{,}484 & $8.2\times10^{-16}$\\
- &  & two-level, unrestricted & 3.28 (3.05--4.02) & 10.05 (8.87--10.93) & 6 & 2032 MiB & 171{,}216 & $1.5\times10^{-15}$\\
+9 & 4 & \textbf{ours, restricted} & \textbf{0.07 (0.06--0.07)} & \textbf{0.18 (0.17--0.19)} & 8 & 104 MiB & 6{,}484 & $8.2\times10^{-16}$\\
+ &  & ours, unrestricted & 3.28 (3.05--4.02) & 10.05 (8.87--10.93) & 6 & 2032 MiB & 171{,}216 & $1.5\times10^{-15}$\\
  &  & HEOM-QUICK2 TFQMR & 7.34 (7.25--7.71) & 8.49 (8.39--8.90) & 250 & 42 MiB & 93{,}444 & $1.9\times10^{-11}$\\
  &  & HEOM-QUICK2 Jacobi & 4.96 (4.94--5.10) & 6.08 (6.08--6.24) & 150 & 32 MiB & 93{,}444 & $1.1\times10^{-11}$\\
 \midrule
-5 & 5 & \textbf{two-level, restricted} & \textbf{0.05 (0.05--0.05)} & \textbf{0.12 (0.11--0.12)} & 6 & 100 MiB & 7{,}276 & $7.0\times10^{-16}$\\
+5 & 5 & \textbf{ours, restricted} & \textbf{0.05 (0.05--0.05)} & \textbf{0.12 (0.11--0.12)} & 6 & 100 MiB & 7{,}276 & $7.0\times10^{-16}$\\
  &  & HEOM-QUICK2 TFQMR & 5.04 (5.03--5.07) & 6.13 (6.08--6.18) & 250 & 34 MiB & 46{,}924 & $6.4\times10^{-12}$\\
  &  & HEOM-QUICK2 Jacobi & 3.49 (3.47--3.51) & 4.58 (4.53--4.58) & 150 & 30 MiB & 46{,}924 & $2.9\times10^{-12}$\\
 \midrule
-7 & 5 & \textbf{two-level, restricted} & \textbf{0.18 (0.17--0.20)} & \textbf{0.40 (0.39--0.43)} & 8 & 192 MiB & 22{,}132 & $7.2\times10^{-16}$\\
+7 & 5 & \textbf{ours, restricted} & \textbf{0.18 (0.17--0.20)} & \textbf{0.40 (0.39--0.43)} & 8 & 192 MiB & 22{,}132 & $7.2\times10^{-16}$\\
  &  & HEOM-QUICK2 TFQMR & 18.86 (18.67--19.16) & 21.54 (21.38--21.88) & 250 & 77 MiB & 172{,}324 & $9.1\times10^{-11}$\\
  &  & HEOM-QUICK2 Jacobi & 17.20 (17.13--17.23) & 19.88 (19.78--19.93) & 200 & 59 MiB & 172{,}324 & $6.6\times10^{-12}$\\
 \bottomrule
 \end{tabular}
-\caption{Two-level GMRES ($m = 0$), in the restricted and unrestricted
-representations, and HEOM-QUICK2 on the Anderson impurity model with $N = 4$
+\caption{Our solver (GMRES with the order-zero preconditioner) in the restricted
+representation, with folding and the multilevel coarse solve, and in the
+unrestricted representation with the two-level preconditioner, and HEOM-QUICK2 on the Anderson impurity model with $N = 4$
 and $N = 5$ (local machine, WSL2, one thread, one run at a time, median and
 range of five runs; the unrestricted version at $N = 4$ only). Solver phase: wall-clock time of the reduction, preconditioner set-up and
 GMRES for ours; CPU time of the solver routine for HEOM-QUICK2. End to end:
@@ -3327,7 +3329,7 @@ system; these are different quantities.}
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{hq2_comparison.pdf}
-\caption{Two-level GMRES against HEOM-QUICK2 on the Anderson impurity model (one
+\caption{Our solver against HEOM-QUICK2 on the Anderson impurity model (one
 thread per run, logarithmic scales). (a)~Solver phase for
 $N_{\mathrm P}/N = 5/4$, $7/4$, $9/4$, $5/5$ and $7/5$, with the
 speed-up of the restricted solver over the faster HEOM-QUICK2 solver, from the
@@ -3340,8 +3342,8 @@ only.
 the process. (d)~Iterations on the stress grid ($N_{\mathrm P} = 5$, $N = 4$; $\Gamma$,
 $T_{\mathrm{bath}}$, $U$ in meV), from separate runs with up to eight
 executing concurrently; iteration counts do not depend on concurrency. The
-restricted and unrestricted two-level solvers take identical iteration counts
-at every point. Runs that did not converge with
+restricted and unrestricted versions of our solver take identical iteration
+counts at every point. Runs that did not converge with
 default settings are on the top band. Jacobi with twice the suggested damping
 shift is the only HEOM-QUICK2 solver that converges throughout. Two converged
 TFQMR runs, whose iteration counts are not reported by the package, and the two
@@ -3349,7 +3351,7 @@ converged BiCG runs are omitted.}
 \label{fig:hq2}
 \end{figure}
 
-The restricted two-level solver is faster than both HEOM-QUICK2 solvers in all
+The restricted solver is faster than both HEOM-QUICK2 solvers in all
 five configurations, during the solver phase and end to end
 [Table~\ref{tab:hq2} and Fig.~\ref{fig:hq2}(a,b)]. Relative to the faster
 HEOM-QUICK2 solver, the solver phase is shorter by factors of 37, 77 and 73 for
@@ -3432,7 +3434,7 @@ value also converge throughout, but more slowly, in 550 to 2,300 and 1,100 to
 4,550 sweeps, respectively.
 
 Using the same order-zero preconditioner throughout the parameter grid, without
-problem-specific tuning, our two-level solver converges in all sixteen
+problem-specific tuning, our solver converges in all sixteen
 configurations, requiring between five and seventeen GMRES iterations, to
 relative residuals of about $10^{-15}$. The end-to-end computation times of the
 unrestricted version range from 1.2 to 1.9 seconds in these concurrent runs.
@@ -3939,8 +3941,9 @@ peak memory remains 3.2 to 3.6 times that of HEOM-QUICK2, of which about
 templates without storing them would reduce the remainder, but it requires
 compiled kernels to avoid slowing down each iteration.
 
-The multilevel construction of Sec.~\ref{sec:multilevel} removes the quadratic
-cost of the coarse factorisation, but it has no convergence guarantee that
+The multilevel construction of Sec.~\ref{sec:multilevel} avoids the direct
+factorisation of large coarse operators and its associated memory
+requirements, but it has no convergence guarantee that
 applies to our problems, and each added level slightly increases the number of
 GMRES iterations. In hierarchies with many bosonic tiers, the number of levels
 grows with the depth, and so does the number of iterations, from 26 at
@@ -4017,12 +4020,13 @@ Restricting the problem to the symmetry sector containing the stationary
 state, identified automatically from the conserved charges, reduces the reduced
 system of the Anderson impurity model by a further factor of about 13 with
 unchanged iteration counts. Compared with the specialised stationary solvers of
-HEOM-QUICK2, the restricted two-level solver is faster by factors of 37 to 96
+HEOM-QUICK2, the restricted solver is faster by factors of 37 to 96
 during the solver phase and 26 to 49 end to end, with a comparable or smaller
 error in the dot occupation, and converges across all 16 tested physical
 parameter configurations with its default settings. Folding conjugate pairs of ADOs halves the
-remaining unknowns, and the recursive multilevel coarse solve removes the
-quadratic cost of the coarse factorisation for deeper hierarchies.
+remaining unknowns, and the recursive multilevel coarse solve avoids the direct
+factorisation of large coarse operators and its associated memory requirements
+in deeper hierarchies.
 HEOM-QUICK2 still requires 3.2 to 3.6 times less memory, which
 generator-free operator applications could reduce. The same solver applies to
 bosonic and mixed fermionic--bosonic hierarchies, for which it is up to three
