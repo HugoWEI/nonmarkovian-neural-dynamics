@@ -3229,10 +3229,9 @@ uses the same charge conservation as HEOM-QUICK2 and stores the blocks $A$, $B$
 and $C$ of the generator on the physical sector. With the folding of
 Sec.~\ref{sec:conjugate}, it also uses the conjugate relationships between
 ADOs.
+The dimensions of both versions are listed in Table~\ref{tab:restricted-dims}.
 For $N_{\mathrm P} = 7$ and $N = 4$, HEOM-QUICK2 solves for $39{,}844$ complex
-unknowns. Our unrestricted reduced hierarchy has $87{,}824$ and our restricted
-reduced hierarchy $6{,}724$, against $663{,}184$ in the unrestricted full
-hierarchy and $43{,}716$ in its physical sector.
+unknowns, against $3{,}396$ in our restricted and folded reduced system.
 
 \subsubsection{Computational performance}\label{sec:hq2-performance}
 
@@ -3749,7 +3748,7 @@ time-dependent impurity occupation,
 \begin{equation}
 \langle n_\uparrow\rangle(t) = \operatorname{Tr}_S\!\left[n_\uparrow \rho_{\mathbf 0}(t)\right],
 \end{equation}
-over a propagation time of 6\,ps [Fig.~\ref{fig:conv}(a)]. To assess the
+over a propagation time of 6\,ps (Fig.~\ref{fig:conv}). To assess the
 convergence with respect to hierarchy depth, we define
 \begin{equation}
 \Delta_N = \max_{0 \le t \le 6\,\mathrm{ps}}
@@ -3794,7 +3793,7 @@ integrator $\mathrm{rtol} = 10^{-10}$ vs $10^{-7}$ ($N_{\mathrm P} = 7$, depth 3
 \end{table}
 
 The differences between successive hierarchy depths decrease by approximately
-one to two orders of magnitude per additional tier [Fig.~\ref{fig:conv}(b)].
+one to two orders of magnitude per additional tier (Table~\ref{tab:depth}).
 Lower temperatures require larger hierarchy depths to achieve comparable
 convergence. At $T_{\mathrm{bath}}/\Gamma = 0.3$, the differences between
 successive depths depend only weakly on the Padé order
@@ -3829,11 +3828,10 @@ trace, with a minimum eigenvalue of 0.028.
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.9\linewidth]{tier_elimination_convergence.pdf}
-\caption{(a)~Occupation $\langle n_\uparrow\rangle(t)$ after the low-temperature
-quench for increasing hierarchy depth, $N_{\mathrm P} = 7$. (b)~Maximum change
-between successive depths (Table~\ref{tab:depth}); the $4\to5$ point at
-$N_{\mathrm P} = 7$ is the $3.9\times10^{6}$-unknown calculation.}
+\includegraphics[width=0.6\linewidth]{tier_elimination_convergence.pdf}
+\caption{Occupation $\langle n_\uparrow\rangle(t)$ after the low-temperature
+quench for increasing hierarchy depth, $N_{\mathrm P} = 7$. The maximum changes
+between successive depths are given in Table~\ref{tab:depth}.}
 \label{fig:conv}
 \end{figure}
 
@@ -3930,10 +3928,11 @@ The numerical comparison with HEOM-QUICK2 also illustrates how the
 representation of the hierarchy influences the overall performance of
 stationary solvers. Restricting our solver to the physical sector, as
 HEOM-QUICK2 does through its symmetry-adapted storage, and folding conjugate
-pairs of ADOs, as HEOM-QUICK2 also does, together with the multilevel coarse
-solve, reduced its end-to-end time by factors of 24 to 56 at $N = 4$.
-Combined with the reduction and the two-level preconditioner, this makes our
-solver faster than HEOM-QUICK2 in all tested configurations. HEOM-QUICK2 still
+pairs of ADOs, as HEOM-QUICK2 also does, account together with the multilevel
+coarse solve for most of the gain of the restricted version over the
+unrestricted one (Sec.~\ref{sec:hq2-performance}). Combined with the reduction
+and the two-level preconditioner, they make our solver faster than HEOM-QUICK2
+in all tested configurations. HEOM-QUICK2 still
 requires less memory, owing to its generator-free implementation and its
 compiled runtime.
 
