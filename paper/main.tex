@@ -3256,15 +3256,12 @@ with the range in parentheses. The restricted runs, at all five configurations,
 and the HEOM-QUICK2 runs at depth five were made in a final session on the same
 machine and environment, with the folding and the multilevel coarse solve in
 place; the HEOM-QUICK2 runs at depth four and the unrestricted runs are those of
-earlier sessions. An earlier set of runs with four executing
-concurrently (three repeats each) gave solver-phase speed-ups of 1.4 to 2.5 for
-the unrestricted version and the same qualitative picture; the isolated runs reported here are the
-reference. We distinguish the solver phase, which includes the reduction and
+earlier sessions. We distinguish the solver phase, which includes the reduction and
 preconditioner construction in our implementation, from the end-to-end
 calculation, which additionally includes the preparation of the hierarchy
-(generator assembly with QuTiP for the unrestricted version, and the
-construction of the bath exponents with QuTiP followed by our own restricted
-assembly for the restricted version). Our
+(generator assembly with QuTiP for the unrestricted version, and our own
+computation of the bath exponents and restricted assembly, without QuTiP, for
+the restricted version). Our
 solver-phase times are wall-clock times, whereas HEOM-QUICK2 reports the CPU time
 of its solver routine; with a single thread the two are comparable but not
 identical. End-to-end times are wall-clock times for both codes.
@@ -3365,9 +3362,10 @@ Padé orders five, seven and nine at $N = 4$, and of 66 and 96 for Padé orders
 five and seven at $N = 5$. The end-to-end time is shorter by factors of 26, 37
 and 34 at $N = 4$ and of 39 and 49 at $N = 5$. The slowest of our runs is faster
 than the fastest HEOM-QUICK2 run by factors of 32 to 87 in the solver phase and
-23 to 46 end to end. The gain grows with the size of the hierarchy, since the
-reduced system grows more slowly than HEOM-QUICK2's compressed full hierarchy
-and our iteration count stays at six to eight. The unrestricted version is
+23 to 46 end to end. The gain grows with the size of the hierarchy. From $N_{\mathrm P} = 5$,
+$N = 4$ to $N_{\mathrm P} = 7$, $N = 5$, the solver phase of HEOM-QUICK2
+lengthens by a factor of 23 and ours by a factor of 9, while our iteration count
+stays at six to eight. The unrestricted version is
 faster than HEOM-QUICK2 in the solver phase by factors of 1.5 to 2.3, but its
 end-to-end time exceeds that of HEOM-QUICK2 at Padé orders seven and nine.
 
