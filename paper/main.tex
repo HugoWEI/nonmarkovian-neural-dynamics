@@ -84,14 +84,14 @@ For the Anderson impurity model, the restriction reduces the reduced system by
 a further factor of about 13 without changing the iteration counts, and the
 conjugate-pair folding halves it again.
 Compared with the specialised stationary solvers of HEOM-QUICK2, the
-restricted two-level solver is faster by factors of 21 to 34 in the solver
-phase and 14 to 20 end to end, while its error in the dot occupation relative
+restricted two-level solver is faster by factors of 37 to 96 in the solver
+phase and 26 to 49 end to end, while its error in the dot occupation relative
 to a fully converged reference is comparable or up to two orders of magnitude
 smaller. It converges in all 16 tested physical parameter configurations with
 its default settings, whereas with theirs the HEOM-QUICK2 solvers fail in 1
 (TFQMR), 4 (Jacobi) and 14 (BiCG) of them, and the Jacobi solver converges in
-all only after its damping is tuned. Its peak memory remains \pending{(factor from
-the final runs)} that of HEOM-QUICK2. The practical benefits of the reduction are further
+all only after its damping is tuned. Its peak memory remains 3.2 to 3.6 times
+that of HEOM-QUICK2, mostly the Python runtime. The practical benefits of the reduction are further
 demonstrated in steady-state quantum transport and correlated-quench
 simulations.
 \end{abstract}
@@ -1077,8 +1077,10 @@ Intel Core i7-13650HX processor (14 physical cores, 20 logical threads) and
 Julia 1.13.4 with HierarchicalEOM.jl 2.17.0, QuantumToolbox.jl 0.52.0,
 Krylov.jl 0.10.12 and HEOMTierElimination.jl 0.1.0, and Python 3.14.3 with
 NumPy 2.5.1, SciPy 1.18.0 and QuTiP 5.3.1, all with OpenBLAS. The comparison
-with HEOM-QUICK2 (Sec.~\ref{sec:hq2}) ran on the same machine under WSL2
-(Ubuntu), with NumPy 2.5.3, SciPy 1.18.1 and QuTiP 5.3.1. The cloud virtual
+with HEOM-QUICK2 (Sec.~\ref{sec:hq2}), the comparison with QuTiP on mixed
+hierarchies and the vibronic transport example ran on the same machine under
+WSL2 (Ubuntu, 15\,GiB of memory visible), with Python 3.14.4, NumPy 2.5.3,
+SciPy 1.18.1 and QuTiP 5.3.1. The cloud virtual
 machine has a two-core Intel Xeon processor at 2.1\,GHz and 7\,GB of RAM, with
 Python 3.13.18, NumPy 2.5.3, SciPy 1.18.1 and QuTiP 5.3.1. The environment and
 measurement procedure of each benchmark are specified alongside the
@@ -2082,10 +2084,10 @@ For the four-spin chain of Sec.~\ref{sec:twolevel-numerics} at $N = 5$, all
 126 ADOs are self-conjugate, and the reduced system of $17{,}920$ complex
 unknowns becomes a real system of the same size, with $9{,}520$ kept entries.
 The number of GMRES iterations is unchanged (9 at $\lambda = 0.1$, 18 at
-$\lambda = 0.5$), and the solve takes 1.9\,s instead of 2.6\,s at
-$\lambda = 0.1$ and 2.1\,s instead of 3.1\,s at $\lambda = 0.5$
-\pending{(cloud virtual machine; to be repeated with the final runs)}. The
-folded and unfolded solutions agree to within $1.3\times10^{-14}$.
+$\lambda = 0.5$), and the solve takes 0.98\,s instead of 1.25\,s at
+$\lambda = 0.1$ and 1.05\,s instead of 1.50\,s at $\lambda = 0.5$ (local
+machine, one thread, best of three). The folded and unfolded solutions agree to
+within $10^{-14}$.
 
 The restriction of Sec.~\ref{sec:compression} does not extend usefully to bosonic
 baths. A charge $F$ with $[F, Q_k] = q_k Q_k$ and Hermitian $Q_k$ requires
@@ -2111,11 +2113,12 @@ model, and folding reduces the unknowns of the restricted hierarchy from
 $59{,}964$ to $30{,}444$.
 Against the direct sparse solve of QuTiP's \texttt{HEOMSolver} on this model
 with one lead per spin and an underdamped bath, the stationary solution is 4 to
-1{,}900 times faster for hierarchies of 500 to $5{,}615$ ADOs, with peak memory
-of 63 to 70\,MiB against 155\,MiB to 1.9\,GiB. At $18{,}609$ ADOs the direct
-factorisation exceeds 6\,GiB, whereas our solver takes 0.13\,s and 81\,MiB
-\pending{(cloud virtual machine, one thread, SciPy's SuperLU in QuTiP; to be
-repeated with the final runs)}. The two solutions agree to within $10^{-10}$.
+1{,}100 times faster for hierarchies of 500 to $5{,}615$ ADOs, with peak memory
+of 64 to 70\,MiB against 155\,MiB to 1.9\,GiB. At $18{,}609$ ADOs the direct
+factorisation exceeds 6\,GiB, whereas our solver takes 0.08\,s and 81\,MiB,
+and at $54{,}151$ ADOs it takes 0.14\,s and 91\,MiB (local machine, one
+thread, SciPy's SuperLU in QuTiP). The two solutions agree to within
+$10^{-10}$.
 An application to vibration-assisted transport is given in
 Sec.~\ref{sec:transport}.
 
@@ -2143,7 +2146,7 @@ for which the solution without heat bath is recovered in 200 iterations,
 and the time propagation does not include the heat-bath terms, so we could not
 obtain a stationary reference from HEOM-QUICK2 for a timing comparison. Our
 solver converges for the same truncation at $N = 3$ in 8 iterations and
-0.03\,s \pending{(cloud virtual machine)}.
+0.03\,s on a cloud virtual machine.
 
 \paragraph{Bath exponents.} The coefficients and decay rates of the Lorentzian
 Padé baths are computed by our own implementation of the Padé decomposition of
@@ -2892,11 +2895,10 @@ computation time in our tests.
 The stopping criterion of each solve is the same as for an independent
 calculation, so the reuse of these components changes neither the convergence
 test nor the accuracy of the results. In a sweep of the chemical potential of
-the Anderson impurity model ($N_{\mathrm P} = 7$, $N = 4$, 13 to 49 points), the
-total computation time was reduced by a factor of 3.0 to 3.6 relative to
-independent calculations, and the occupations of the two approaches agreed to
-within $10^{-10}$ \pending{(cloud virtual machine; to be repeated with the final
-runs)}.
+the Anderson impurity model ($N_{\mathrm P} = 7$, $N = 4$, 49 points), the
+total computation time was reduced from 4.1\,s for independent calculations to
+1.3 to 1.4\,s, depending on the initial guess, and the occupations of the two
+approaches agreed to within $1.1\times10^{-10}$ (local machine, one thread).
 
 \subsection{Numerical performance and robustness}\label{sec:twolevel-numerics}
 
@@ -3097,7 +3099,7 @@ To verify that the performance and convergence properties of the two-level
 solver are not specific to a single implementation, we independently implement
 the order-zero preconditioner in the Julia package HEOMTierElimination.jl, where
 it is available through the option \texttt{precond = :twolevel} of the function
-\texttt{steadystate\_eliminated}. The package's 43 unit tests pass.
+\texttt{steadystate\_eliminated}. The package's 94 unit tests pass.
 
 We compare the Julia and Python implementations using identical convergence
 tolerances, restart lengths, iteration limits and preconditioning conventions
@@ -3161,6 +3163,24 @@ demonstrate the reproducibility of the convergence behaviour across the two
 implementations, while illustrating the importance of choosing an appropriate
 representation and factorisation strategy for the coarse problem.
 
+HEOMTierElimination.jl also contains a port of the restricted solver
+(\texttt{steadystate\_restricted}), with the deepest-tier elimination, the
+two-level and multilevel preconditioner and parameter sweeps, applied to the
+generator assembled by HierarchicalEOM.jl for fermionic, bosonic and mixed
+baths. Instead of identifying charges, it takes as the physical sector the
+entries reachable from the populations of $\rho$ in the coupling graph of the
+generator, which is the invariant subspace that contains the stationary state.
+The folding of conjugate pairs is not ported, since it would require an
+assembly of its own. On the Anderson impurity model of
+Sec.~\ref{sec:hq2-performance} at $N_{\mathrm P} = 5$ and $N = 4$, the
+restricted solve takes 0.08\,s against 5.5\,s for the direct solver of
+HierarchicalEOM.jl, and 0.11, 0.17 and 0.30\,s at $N_{\mathrm P}/N = 7/4$,
+$9/4$ and $5/5$, after the generator has been built (local machine, Windows,
+one thread). In this implementation, one Neumann step on the coarse levels
+($m_\ell = 1$ for $\ell \ge 2$) reduces the iteration count by 20 to 25\%
+at equal or lower cost and is the default; in the Python implementation the
+same step costs 10 to 40\% more time, and its default remains $m_\ell = 0$.
+
 \subsection{Comparison with HEOM-QUICK2}\label{sec:hq2}
 
 The preceding comparisons establish the computational benefits of the
@@ -3197,9 +3217,7 @@ zeros as coordinates. The restricted version of Sec.~\ref{sec:compression}
 uses the same charge conservation as HEOM-QUICK2 and stores the blocks $A$, $B$
 and $C$ of the generator on the physical sector. With the folding of
 Sec.~\ref{sec:conjugate}, it also uses the conjugate relationships between
-ADOs. \pending{The timings below were obtained before the folding and the
-multilevel coarse solve were introduced, and will be replaced by the final
-runs.}
+ADOs.
 For $N_{\mathrm P} = 7$ and $N = 4$, HEOM-QUICK2 solves for $39{,}844$ complex
 unknowns. Our unrestricted reduced hierarchy has $87{,}824$ and our restricted
 reduced hierarchy $6{,}724$, against $663{,}184$ in the unrestricted full
@@ -3220,10 +3238,11 @@ and $\langle n_\uparrow\rangle$ to $2\times10^{-12}$.
 Both implementations are executed in the same Linux environment (WSL2) on the
 local machine, using one computational thread and a fresh process for each run,
 with one run executing at a time. The reported times are medians of five runs,
-with the range in parentheses. Our runs, in both representations, were repeated
-in a later session on the same machine and environment after the restricted
-version had been implemented; the HEOM-QUICK2 runs are those of the earlier
-session. An earlier set of runs with four executing
+with the range in parentheses. The restricted runs, at all five configurations,
+and the HEOM-QUICK2 runs at depth five were made in a final session on the same
+machine and environment, with the folding and the multilevel coarse solve in
+place; the HEOM-QUICK2 runs at depth four and the unrestricted runs are those of
+earlier sessions. An earlier set of runs with four executing
 concurrently (three repeats each) gave solver-phase speed-ups of 1.4 to 2.5 for
 the unrestricted version and the same qualitative picture; the isolated runs reported here are the
 reference. We distinguish the solver phase, which includes the reduction and
@@ -3252,39 +3271,47 @@ within $10^{-13}$.
 \begin{table}[!htbp]
 \centering\footnotesize
 \setlength{\tabcolsep}{2.5pt}
-\begin{tabular}{llrrrrrc}
+\begin{tabular}{lllrrrrrc}
 \toprule
-$N_{\mathrm P}$ & method & solver phase (s) & end to end (s) & iter. & memory & unknowns & own residual\\
+$N_{\mathrm P}$ & $N$ & method & solver phase (s) & end to end (s) & iter. & memory & unknowns & own residual\\
 \midrule
-5 & \textbf{two-level, restricted} & \textbf{0.03 (0.03--0.03)} & \textbf{0.08 (0.07--0.08)} & 6 & 122 MiB & 2{,}932 & $1.5\times10^{-15}$\\
-  & two-level, unrestricted & 0.39 (0.36--0.40) & 1.21 (1.17--1.28) & 6 & 400 MiB & 37{,}200 & $1.5\times10^{-15}$\\
-  & HEOM-QUICK2 TFQMR & 0.89 (0.86--0.92) & 1.47 (1.47--1.52) & 200 & 22 MiB & 13{,}492 & $2.5\times10^{-11}$\\
-  & HEOM-QUICK2 Jacobi & 0.74 (0.73--0.75) & 1.32 (1.32--1.37) & 150 & 21 MiB & 13{,}492 & $3.0\times10^{-12}$\\
+5 & 4 & \textbf{two-level{,} restricted} & \textbf{0.02 (0.02--0.02)} & \textbf{0.05 (0.05--0.06)} & 6 & 75 MiB & 1{,}492 & $1.5\times10^{-15}$\\
+ &  & two-level{,} unrestricted & 0.39 (0.36--0.40) & 1.21 (1.17--1.28) & 6 & 400 MiB & 37{,}200 & $1.5\times10^{-15}$\\
+ &  & HEOM-QUICK2 TFQMR & 0.89 (0.86--0.92) & 1.47 (1.47--1.52) & 200 & 22 MiB & 13{,}492 & $2.5\times10^{-11}$\\
+ &  & HEOM-QUICK2 Jacobi & 0.74 (0.73--0.75) & 1.32 (1.32--1.37) & 150 & 21 MiB & 13{,}492 & $3.0\times10^{-12}$\\
 \midrule
-7 & \textbf{two-level, restricted} & \textbf{0.08 (0.08--0.09)} & \textbf{0.18 (0.17--0.19)} & 6 & 157 MiB & 6{,}724 & $2.9\times10^{-15}$\\
-  & two-level, unrestricted & 1.23 (1.11--1.27) & 3.83 (3.38--4.04) & 6 & 891 MiB & 87{,}824 & $2.8\times10^{-15}$\\
-  & HEOM-QUICK2 TFQMR & 3.14 (3.13--3.17) & 3.93 (3.88--3.93) & 250 & 28 MiB & 39{,}844 & $2.5\times10^{-12}$\\
-  & HEOM-QUICK2 Jacobi & 2.81 (2.79--2.83) & 3.58 (3.57--3.62) & 200 & 25 MiB & 39{,}844 & $9.9\times10^{-13}$\\
+7 & 4 & \textbf{two-level{,} restricted} & \textbf{0.04 (0.03--0.04)} & \textbf{0.10 (0.09--0.10)} & 8 & 83 MiB & 3{,}396 & $7.2\times10^{-16}$\\
+ &  & two-level{,} unrestricted & 1.23 (1.11--1.27) & 3.83 (3.38--4.04) & 6 & 891 MiB & 87{,}824 & $2.8\times10^{-15}$\\
+ &  & HEOM-QUICK2 TFQMR & 3.14 (3.13--3.17) & 3.93 (3.88--3.93) & 250 & 28 MiB & 39{,}844 & $2.5\times10^{-12}$\\
+ &  & HEOM-QUICK2 Jacobi & 2.81 (2.79--2.83) & 3.58 (3.57--3.62) & 200 & 25 MiB & 39{,}844 & $9.9\times10^{-13}$\\
 \midrule
-9 & \textbf{two-level, restricted} & \textbf{0.24 (0.21--0.26)} & \textbf{0.44 (0.37--0.44)} & 6 & 226 MiB & 12{,}884 & $1.5\times10^{-15}$\\
-  & two-level, unrestricted & 3.28 (3.05--4.02) & 10.05 (8.87--10.93) & 6 & 2032 MiB & 171{,}216 & $1.5\times10^{-15}$\\
-  & HEOM-QUICK2 TFQMR & 7.34 (7.25--7.71) & 8.49 (8.39--8.90) & 250 & 42 MiB & 93{,}444 & $1.9\times10^{-11}$\\
-  & HEOM-QUICK2 Jacobi & 4.96 (4.94--5.10) & 6.08 (6.08--6.24) & 150 & 32 MiB & 93{,}444 & $1.1\times10^{-11}$\\
+9 & 4 & \textbf{two-level{,} restricted} & \textbf{0.07 (0.06--0.07)} & \textbf{0.18 (0.17--0.19)} & 8 & 104 MiB & 6{,}484 & $8.2\times10^{-16}$\\
+ &  & two-level{,} unrestricted & 3.28 (3.05--4.02) & 10.05 (8.87--10.93) & 6 & 2032 MiB & 171{,}216 & $1.5\times10^{-15}$\\
+ &  & HEOM-QUICK2 TFQMR & 7.34 (7.25--7.71) & 8.49 (8.39--8.90) & 250 & 42 MiB & 93{,}444 & $1.9\times10^{-11}$\\
+ &  & HEOM-QUICK2 Jacobi & 4.96 (4.94--5.10) & 6.08 (6.08--6.24) & 150 & 32 MiB & 93{,}444 & $1.1\times10^{-11}$\\
+\midrule
+5 & 5 & \textbf{two-level{,} restricted} & \textbf{0.05 (0.05--0.05)} & \textbf{0.12 (0.11--0.12)} & 6 & 100 MiB & 7{,}276 & $7.0\times10^{-16}$\\
+ &  & HEOM-QUICK2 TFQMR & 5.04 (5.03--5.07) & 6.13 (6.08--6.18) & 250 & 34 MiB & 46{,}924 & $6.4\times10^{-12}$\\
+ &  & HEOM-QUICK2 Jacobi & 3.49 (3.47--3.51) & 4.58 (4.53--4.58) & 150 & 30 MiB & 46{,}924 & $2.9\times10^{-12}$\\
+\midrule
+7 & 5 & \textbf{two-level{,} restricted} & \textbf{0.18 (0.17--0.20)} & \textbf{0.40 (0.39--0.43)} & 8 & 192 MiB & 22{,}132 & $7.2\times10^{-16}$\\
+ &  & HEOM-QUICK2 TFQMR & 18.86 (18.67--19.16) & 21.54 (21.38--21.88) & 250 & 77 MiB & 172{,}324 & $9.1\times10^{-11}$\\
+ &  & HEOM-QUICK2 Jacobi & 17.20 (17.13--17.23) & 19.88 (19.78--19.93) & 200 & 59 MiB & 172{,}324 & $6.6\times10^{-12}$\\
 \bottomrule
 \end{tabular}
 \caption{Two-level GMRES ($m = 0$), in the restricted and unrestricted
 representations, and HEOM-QUICK2 on the Anderson impurity model with $N = 4$
-(local machine, WSL2, one thread, one run at a time, median and range of five
-runs). Solver phase: wall-clock time of the reduction, preconditioner set-up and
+and $N = 5$ (local machine, WSL2, one thread, one run at a time, median and
+range of five runs; the unrestricted version at $N = 4$ only). Solver phase: wall-clock time of the reduction, preconditioner set-up and
 GMRES for ours; CPU time of the solver routine for HEOM-QUICK2. End to end:
 wall-clock time of the process, including the preparation of our hierarchy
-(restricted: 0.05, 0.09 and 0.19\,s; unrestricted QuTiP generator assembly:
-0.82, 2.56 and 6.59\,s).
+(restricted: 0.03, 0.06, 0.11, 0.07 and 0.22\,s; unrestricted QuTiP
+generator assembly: 0.82, 2.56 and 6.59\,s).
 Iterations: GMRES iterations for ours; matrix--vector products (TFQMR) or sweeps
 (Jacobi) for HEOM-QUICK2, in multiples of 50. Peak memory: peak resident set of
 the process. Unknowns: complex unknowns solved for (our reduced hierarchy, on
-the physical sector or unrestricted; HEOM-QUICK2's symmetry-compressed full
-hierarchy). Own residual: relative residual
+the physical sector with conjugate pairs folded, or unrestricted;
+HEOM-QUICK2's symmetry-compressed full hierarchy). Own residual: relative residual
 $\|e_x - S_Ex\|_2$ for ours and HEOM-QUICK2's own residual norm for its compressed
 system; these are different quantities.}
 \label{tab:hq2}
@@ -3294,12 +3321,14 @@ system; these are different quantities.}
 \centering
 \includegraphics[width=\linewidth]{hq2_comparison.pdf}
 \caption{Two-level GMRES against HEOM-QUICK2 on the Anderson impurity model (one
-thread per run, logarithmic scales). (a)~Solver phase for $N = 4$, with the
+thread per run, logarithmic scales). (a)~Solver phase for
+$N_{\mathrm P}/N = 5/4$, $7/4$, $9/4$, $5/5$ and $7/5$, with the
 speed-up of the restricted solver over the faster HEOM-QUICK2 solver, from the
 isolated timing runs (one run at a time); bars are medians of five runs and
 whiskers the range. (b)~End-to-end time from the same isolated runs, including
 the preparation of the hierarchy, with the speed-up of the restricted solver.
-The light-blue bars are the unrestricted version of our solver.
+The light-blue bars are the unrestricted version of our solver, run at $N = 4$
+only.
 (c)~Peak resident memory of
 the process. (d)~Iterations on the stress grid ($N_{\mathrm P} = 5$, $N = 4$; $\Gamma$,
 $T_{\mathrm{bath}}$, $U$ in meV), from separate runs with up to eight
@@ -3314,45 +3343,58 @@ converged BiCG runs are omitted.}
 \end{figure}
 
 The restricted two-level solver is faster than both HEOM-QUICK2 solvers in all
-three configurations, during the solver phase and end to end
-[Table~\ref{tab:hq2} and Fig.~\ref{fig:hq2}(a,b)]. Relative to the fastest
-HEOM-QUICK2 solver, the solver phase is shorter by factors of 25, 34 and 21 for
-Padé orders five, seven and nine, and the end-to-end time by factors of 17, 20
-and 14. The slowest of our runs is faster than the fastest HEOM-QUICK2 run by
-factors of 19 to 31 in the solver phase and 14 to 19 end to end. The
-unrestricted version is faster in the solver phase by factors of 1.5 to 2.3,
-but its end-to-end time exceeds that of HEOM-QUICK2 at Padé orders seven and
-nine. These
-timings refer to each code run to
-its own default stopping criterion. Relative to the converged reference, the
-error of our $\langle n_\uparrow\rangle$ lies between $10^{-14}$ and
-$1.3\times10^{-12}$, and that of the more accurate HEOM-QUICK2 solver between
-$3\times10^{-13}$ and $4\times10^{-12}$. The two are comparable at $N_p = 5$
-and depth four, and ours is smaller by factors of 3.5 to 240 in the other
-configurations, so the speed-up is not obtained at the cost of accuracy
-\pending{(laptop runs of 4 Dec 2026, depths four and five; Table~\ref{tab:hq2}
-to be updated with the same runs)}. Our solver requires six GMRES iterations in
-each configuration. HEOM-QUICK2 requires between 150 and 250 matrix--vector
-products or self-consistent sweeps, depending on the algorithm. These counts are
-not directly comparable, since the individual iterations involve different
-operations.
+five configurations, during the solver phase and end to end
+[Table~\ref{tab:hq2} and Fig.~\ref{fig:hq2}(a,b)]. Relative to the faster
+HEOM-QUICK2 solver, the solver phase is shorter by factors of 37, 77 and 73 for
+Padé orders five, seven and nine at $N = 4$, and of 66 and 96 for Padé orders
+five and seven at $N = 5$. The end-to-end time is shorter by factors of 26, 37
+and 34 at $N = 4$ and of 39 and 49 at $N = 5$. The slowest of our runs is faster
+than the fastest HEOM-QUICK2 run by factors of 32 to 87 in the solver phase and
+23 to 46 end to end. The gain grows with the size of the hierarchy, since the
+reduced system grows more slowly than HEOM-QUICK2's compressed full hierarchy
+and our iteration count stays at six to eight. The unrestricted version is
+faster than HEOM-QUICK2 in the solver phase by factors of 1.5 to 2.3, but its
+end-to-end time exceeds that of HEOM-QUICK2 at Padé orders seven and nine.
 
-Two effects account for the gain of the restricted version over the
-unrestricted one, by factors of 13 to 15 in the solver phase and 15 to 23 end
-to end. The reduced system is about 13 times smaller
-(Table~\ref{tab:restricted-dims}), with the same number of GMRES iterations,
-and the assembly of the unrestricted generator, which accounted for about two
-thirds of the unrestricted end-to-end time, is replaced by a restricted assembly
-that takes 0.05 to 0.19\,s.
+These timings refer to each code run to its own default stopping criterion.
+Relative to the converged reference, the error of our
+$\langle n_\uparrow\rangle$ lies between $10^{-14}$ and $1.3\times10^{-12}$, and
+that of the more accurate HEOM-QUICK2 solver between $3\times10^{-13}$ and
+$4\times10^{-12}$. The two are comparable at $N_{\mathrm P} = 5$ and $N = 4$,
+and ours is smaller by factors of 3.5 to 240 in the other configurations, so
+the speed-up is not obtained at the cost of accuracy. Our solver requires six to
+eight GMRES iterations in each configuration. HEOM-QUICK2 requires between 150
+and 250 matrix--vector products or self-consistent sweeps, depending on the
+algorithm. These counts are not directly comparable, since the individual
+iterations involve different operations.
 
-Peak memory remains higher than that of HEOM-QUICK2, by factors of 5.9, 6.3 and
-7.0 for the restricted version [Fig.~\ref{fig:hq2}(c)], against 19 to 63 for the
+Three effects account for the gain of the restricted version over the
+unrestricted one, by factors of 19 to 49 in the solver phase and 24 to 56 end
+to end at $N = 4$. The reduced system is about 13 times smaller on the physical
+sector (Table~\ref{tab:restricted-dims}) and is halved again by the folding,
+with the same or a slightly larger number of GMRES iterations; the multilevel
+coarse solve avoids the dense factorisation of the full coarse operator; and
+the assembly of the unrestricted generator, which accounted for about two
+thirds of the unrestricted end-to-end time, is replaced by a restricted
+assembly that takes 0.03 to 0.11\,s.
+
+Peak memory remains higher than that of HEOM-QUICK2, by factors of 3.2 to 3.6
+for the restricted version [Fig.~\ref{fig:hq2}(c)], against 19 to 63 for the
 unrestricted one. About 58\,MiB of each restricted run is the Python runtime
-with NumPy and SciPy, measured at the start of the process, and a further
-70\,MiB or so is the import of QuTiP, which we use only to construct the bath
-exponents. The remainder consists mainly of the stored coupling blocks $B$ and
-$C$ and of the dense LU factors of the coarse operator, 26\,MiB at Padé order
-nine.
+with NumPy and SciPy, measured at the start of the process; without it, our
+runs use 17 to 46\,MiB at $N = 4$ and 42 and 134\,MiB at $N = 5$, against 21 to
+32 and 30 and 59\,MiB for HEOM-QUICK2. The remainder consists mainly of the
+stored coupling blocks $B$ and $C$ and of the transient arrays of the assembly.
+
+All timings use one thread. Our sparse products can be split into row blocks
+over a thread pool, and the dense factorisations can use multithreaded BLAS,
+but neither helps on the local machine. With 2, 4 or 8 threads, the end-to-end
+time at $N_{\mathrm P} = 7$ and $N = 5$ stays between 0.37 and 0.49\,s, against
+0.36 to 0.40\,s with one, and that of the vibronic model of
+Sec.~\ref{sec:transport} with $N_{\mathrm f} = 2$ and $N_{\mathrm b} = 20$
+stays between 2.4 and 3.0\,s, against 2.5\,s with one. The products are limited by memory bandwidth rather than by arithmetic,
+and most of the remaining time is spent in the assembly, which is not
+parallelised.
 
 \subsubsection{Robustness across physical parameters}\label{sec:hq2-robustness}
 
@@ -3592,9 +3634,13 @@ stationary solution per bias point, which is the situation addressed in
 Sec.~\ref{sec:sweeps}. With the restricted and folded representation and the
 multilevel preconditioner, the bias sweep reuses the hierarchy structure, the
 preconditioner and the previous solution from point to point.
-\pending{Timing of the bias sweep at $N = 4$ and $N = 5$ against independent
-solves and against the block-Jacobi solver of Table~\ref{tab:transport}, from
-the final runs (\path{experiments/heom_quick2_comparison/bench_transport_sweep.py}).}
+For the interacting model of Table~\ref{tab:transport} with 41 bias points
+between 0 and 0.4\,meV, the sweep takes 1.3\,s at $N = 4$ and 5.8\,s at
+$N = 5$, against 3.7 and 16.1\,s for independent restricted solves, and the
+currents of the two approaches agree to within $2\times10^{-8}$ relative. At
+$V = 0.4$\,meV and $N = 4$ the current reproduces the entry of
+Table~\ref{tab:transport}. The script is
+\path{experiments/heom_quick2_comparison/bench_transport_sweep.py}.
 
 \paragraph{Vibration-assisted transport.} Mixed hierarchies
 (Sec.~\ref{sec:conjugate}) allow a vibrational mode to be included as a bosonic
@@ -3626,8 +3672,8 @@ $N = 6$, a hierarchy of $462{,}440$ ADOs, of which the restricted and folded
 representation keeps $172{,}284$ unknowns. Increasing $N$ to 7, $N_{\mathrm P}$
 to 7 or the number of Matsubara terms to 2 changes the current at
 $V = 1.0$ and $1.6$\,meV by at most $0.12\%$. Each sweep of 61 bias points
-converges at every point and takes 33\,s with a peak memory of 0.5\,GiB
-\pending{(cloud virtual machine; to be repeated with the final runs)}.
+converges at every point and takes 16 to 17\,s (6\,s without the mode) with a
+peak memory of 0.43\,GiB (local machine, one thread).
 
 With a single depth limit, stronger vibronic coupling is costly: at
 $g/\omega_0 = 1$ the current still changes by about $1\%$ between $N = 8$ and
@@ -3638,8 +3684,8 @@ excitation, $N_{\mathrm f} = 2$ and $N_{\mathrm b} = 16$
 (Sec.~\ref{sec:conjugate}). Increasing $N_{\mathrm f}$ to 3 or $N_{\mathrm b}$
 to 24 changes the current by at most $6\times10^{-5}$ relative, and the
 remaining error, from the Padé and Matsubara truncations, is at most $0.3\%$.
-The hierarchy contains $291{,}669$ ADOs, and the 61-point sweep takes 74\,s
-with a peak memory of 0.55\,GiB \pending{(cloud virtual machine)}. A single
+The hierarchy contains $291{,}669$ ADOs, and the 61-point sweep takes 38\,s
+with a peak memory of 0.45\,GiB. A single
 depth limit with the same bosonic depth would require $N = 18$.
 
 \begin{figure}[t]
@@ -3891,9 +3937,8 @@ compiled runtime.
 
 \paragraph{Limitations and future directions.} The restricted implementation
 stores the inter-tier coupling blocks $B$ and $C$ on the kept entries, and its
-peak memory remains above that of HEOM-QUICK2 \pending{by a factor to be
-updated with the final runs}, of which about 57\,MiB is the Python runtime
-with NumPy and SciPy. Applying the coupling blocks from their per-class
+peak memory remains 3.2 to 3.6 times that of HEOM-QUICK2, of which about
+58\,MiB is the Python runtime with NumPy and SciPy. Applying the coupling blocks from their per-class
 templates without storing them would reduce the remainder, but it requires
 compiled kernels to avoid slowing down each iteration.
 
@@ -3975,14 +4020,14 @@ Restricting the problem to the symmetry sector containing the stationary
 state, identified automatically from the conserved charges, reduces the reduced
 system of the Anderson impurity model by a further factor of about 13 with
 unchanged iteration counts. Compared with the specialised stationary solvers of
-HEOM-QUICK2, the restricted two-level solver is faster by factors of 21 to 34
-during the solver phase and 14 to 20 end to end, with an equal or smaller error
-in the dot occupation, and converges across all 16 tested physical parameter configurations
-without problem-specific tuning. Folding conjugate pairs of ADOs halves the
+HEOM-QUICK2, the restricted two-level solver is faster by factors of 37 to 96
+during the solver phase and 26 to 49 end to end, with a comparable or smaller
+error in the dot occupation, and converges across all 16 tested physical
+parameter configurations with its default settings. Folding conjugate pairs of ADOs halves the
 remaining unknowns, and the recursive multilevel coarse solve removes the
 quadratic cost of the coarse factorisation for deeper hierarchies.
-HEOM-QUICK2 still requires less memory \pending{(factor from the final
-runs)}, which generator-free operator applications could reduce.
+HEOM-QUICK2 still requires 3.2 to 3.6 times less memory, which
+generator-free operator applications could reduce.
 
 The applications to stationary quantum transport and correlated quantum
 dynamics demonstrate how the proposed reduction can facilitate physical

@@ -1,7 +1,8 @@
 """Figure for the HEOM-QUICK2 comparison (paper Sec. "Comparison with HEOM-QUICK2").
 
 (a) solver phase (ours: reduction + preconditioner set-up + GMRES; HEOM-QUICK2: its
-    solver routine) on the Anderson model, 1 thread, isolated runs, median of 5
+    solver routine) on the Anderson model, N_P/N = 5/4, 7/4, 9/4, 5/5, 7/5 (the unrestricted
+    version at depth 4 only), 1 thread, isolated runs, median of 5
     (whiskers: min-max); log scale.
 (b) end-to-end time, including the preparation of the hierarchy.
 (c) peak resident memory of the process.
@@ -32,14 +33,14 @@ gs = fig.add_gridspec(2, 3, height_ratios=[1, 1.15])
 axes = [fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1]), fig.add_subplot(gs[0, 2]),
         fig.add_subplot(gs[1, :])]
 OURS0 = "#9cc3f0"     # uncompressed two-level (lighter shade of ours)
-cases = ["anderson:5:4", "anderson:7:4", "anderson:9:4"]
-clab = [r"$N_{\mathrm{P}}=5$", r"$N_{\mathrm{P}}=7$", r"$N_{\mathrm{P}}=9$"]
-get = lambda c, m: next(r for r in D["speed"] if r["case"] == c and r["method"] == m)
+cases = ["anderson:5:4", "anderson:7:4", "anderson:9:4", "anderson:5:5", "anderson:7:5"]
+clab = ["5/4", "7/4", "9/4", "5/5", "7/5"]
+get = lambda c, m: next((r for r in D["speed"] if r["case"] == c and r["method"] == m), None)
 series = [("ours compressed", "two-level, restricted (ours)", OURS),
           ("ours twolevel0", "two-level, unrestricted", OURS0),
           ("HEOM-QUICK2 tfqmr", "HEOM-QUICK2 TFQMR", TFQMR),
           ("HEOM-QUICK2 jacobi", "HEOM-QUICK2 Jacobi", JAC)]
-x = np.arange(3); w = 0.2
+x = np.arange(len(cases)); w = 0.2
 pos = lambda i: x + (i - 1.5) * w
 
 
@@ -54,9 +55,10 @@ def style(ax, title, ylabel):
 # (a) solver phase
 ax = axes[0]
 for i, (m, lab, col) in enumerate(series):
-    q = [get(c, m) for c in cases]; v = [r["solver_s"] for r in q]
-    ax.bar(pos(i), v, w - 0.03, color=col, label=lab)
-    ax.errorbar(pos(i), v, yerr=[[r["solver_s"] - r["solver_min"] for r in q],
+    k = [j for j, c in enumerate(cases) if get(c, m)]; q = [get(cases[j], m) for j in k]
+    v = [r["solver_s"] for r in q]
+    ax.bar(pos(i)[k], v, w - 0.03, color=col, label=lab)
+    ax.errorbar(pos(i)[k], v, yerr=[[r["solver_s"] - r["solver_min"] for r in q],
                 [r["solver_max"] - r["solver_s"] for r in q]], fmt="none", ecolor=INK, elinewidth=0.7, capsize=1.5)
 
 
@@ -64,33 +66,36 @@ def speedup(ax, key):
     for j, c in enumerate(cases):
         o = get(c, "ours compressed")[key]
         best = min(get(c, "HEOM-QUICK2 tfqmr")[key], get(c, "HEOM-QUICK2 jacobi")[key])
-        top = max(get(c, m)[key.replace("_s", "_max")] for m, _, _ in series)
-        ax.text(x[j], top * 1.6, f"{best / o:.0f}×", ha="center", va="bottom", fontsize=8.5, color=INK)
+        top = max(get(c, m)[key.replace("_s", "_max")] for m, _, _ in series if get(c, m))
+        ax.text(x[j], top * 1.6, f"{best / o:.0f}×", ha="center", va="bottom", fontsize=7, color=INK)
 
 
 speedup(ax, "solver_s")
-ax.set_yscale("log"); ax.set_ylim(0.01, 60)
-ax.set_xticks(x, clab); style(ax, "(a) solver phase", "time (s), 1 thread")
+ax.set_yscale("log"); ax.set_ylim(0.01, 200)
+ax.set_xticks(x, clab, fontsize=7); style(ax, "(a) solver phase", "time (s), 1 thread")
 
 # (b) end-to-end (plain bars: stacked segments are misleading on a log axis)
 ax = axes[1]
 for i, (m, lab, col) in enumerate(series):
-    r = [get(c, m) for c in cases]
-    ax.bar(pos(i), [q["end_to_end_s"] for q in r], w - 0.03, color=col)
-    ax.errorbar(pos(i), [q["end_to_end_s"] for q in r],
+    k = [j for j, c in enumerate(cases) if get(c, m)]; r = [get(cases[j], m) for j in k]
+    ax.bar(pos(i)[k], [q["end_to_end_s"] for q in r], w - 0.03, color=col)
+    ax.errorbar(pos(i)[k], [q["end_to_end_s"] for q in r],
                 yerr=[[q["end_to_end_s"] - q["end_to_end_min"] for q in r],
                       [q["end_to_end_max"] - q["end_to_end_s"] for q in r]],
                 fmt="none", ecolor=INK, elinewidth=0.7, capsize=1.5)
 speedup(ax, "end_to_end_s")
-ax.set_yscale("log"); ax.set_ylim(0.01, 120)
-ax.set_xticks(x, clab); style(ax, "(b) end to end", "time (s), 1 thread")
+ax.set_yscale("log"); ax.set_ylim(0.01, 300)
+ax.set_xticks(x, clab, fontsize=7); style(ax, "(b) end to end", "time (s), 1 thread")
 
 # (c) peak memory
 ax = axes[2]
 for i, (m, lab, col) in enumerate(series):
-    ax.bar(pos(i), [get(c, m)["peak_MiB"] for c in cases], w - 0.03, color=col)
+    k = [j for j, c in enumerate(cases) if get(c, m)]
+    ax.bar(pos(i)[k], [get(cases[j], m)["peak_MiB"] for j in k], w - 0.03, color=col)
 ax.set_yscale("log"); ax.set_ylim(10, 2e4)
-ax.set_xticks(x, clab); style(ax, "(c) peak memory", "resident set (MiB)")
+ax.set_xticks(x, clab, fontsize=7); style(ax, "(c) peak memory", "resident set (MiB)")
+for a in axes[:3]:
+    a.set_xlabel(r"$N_{\mathrm{P}}$ / $N$", fontsize=7.5, color=MUTED)
 
 # (d) robustness grid
 ax = axes[3]
