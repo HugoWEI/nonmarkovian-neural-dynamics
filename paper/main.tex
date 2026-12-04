@@ -1299,7 +1299,8 @@ identical settings on the reduced system, single-threaded, local machine,
 medians over three to five measurements (Table~\ref{tab:gmres-unprec}).
 (c) Iterative solvers on the cloud virtual machine (Table~\ref{tab:conv-precond}):
 GMRES without (solid) and with (dashed) block-Jacobi preconditioning, and
-our CGLS reimplementation of the preconditioned normal-equation iteration of Kaspar and Thoss (dotted), each on
+our reimplementation of the preconditioned normal-equation iteration of Kaspar
+and Thoss (CGLS, Sec.~\ref{sec:conv-precond}; dotted), each on
 the full (orange) and reduced (blue) system, not the original code; times include all setup. The
 rightmost point is reduced preconditioned GMRES at $663{,}184$ unknowns.
 (d) Speed-up of the reduced over the full sparse direct solve for the four
@@ -1387,7 +1388,8 @@ hierarchies, with and without block-Jacobi preconditioning. We additionally
 consider a reimplementation of the algorithm proposed by Kaspar and
 Thoss~\cite{KasparThoss2021}, who solve the stationary equations with a
 preconditioned conjugate-gradient method applied to the normal equations. We
-implement this approach in the CGLS formulation. For a general linear system
+implement this approach in the CGLS formulation (conjugate gradients for least
+squares)~\cite{HestenesStiefel1952}. For a general linear system
 $Mx = b$, the conjugate gradient method is applied to
 \begin{equation}
 M^\dagger M x = M^\dagger b ,
@@ -1414,7 +1416,8 @@ Reduced CGLS + BJ & 1.51 s (538) & 2.29 s (567) & 18.5 s (974) \\
 \bottomrule
 \end{tabular}
 \caption{Stationary-solution times and iteration counts (in parentheses) for the
-different iterative solvers (SciPy, cloud virtual machine, one BLAS thread;
+different iterative solvers, without and with block-Jacobi preconditioning
+(BJ) (SciPy, cloud virtual machine, one BLAS thread;
 GMRES restarted every 100 iterations). All timings include the construction of
 the reduced representation and the preconditioner, where applicable. All GMRES
 solutions have $\|Ly\|_\infty \le 4\times10^{-13}$; the CGLS solutions have
@@ -4118,6 +4121,7 @@ environment, including its \path{Manifest.toml}, in
 \bibitem{Ostrowski1961} A.~M.~Ostrowski, ``On some metrical properties of operator matrices and matrices partitioned into blocks,'' J.\ Math.\ Anal.\ Appl.\ \textbf{2}, 161 (1961).
 \bibitem{FeingoldVarga1962} D.~G.~Feingold and R.~S.~Varga, ``Block diagonally dominant matrices and generalizations of the Gerschgorin circle theorem,'' Pacific J.\ Math.\ \textbf{12}, 1241 (1962).
 \bibitem{Krylov2023} A.~Montoison and D.~Orban, ``Krylov.jl: A Julia basket of hand-picked Krylov methods,'' J.\ Open Source Softw.\ \textbf{8}, 5187 (2023).
+\bibitem{HestenesStiefel1952} M.~R.~Hestenes and E.~Stiefel, ``Methods of conjugate gradients for solving linear systems,'' J.\ Res.\ Natl.\ Bur.\ Stand.\ \textbf{49}, 409--436 (1952).
 \bibitem{SaadSchultz1986} Y.~Saad and M.~H.~Schultz, ``GMRES: A generalized minimal residual algorithm for solving nonsymmetric linear systems,'' SIAM J.\ Sci.\ Stat.\ Comput.\ \textbf{7}, 856--869 (1986).
 \bibitem{SaadSuchomel2002} Y.~Saad and B.~Suchomel, ``ARMS: An algebraic recursive multilevel solver for general sparse linear systems,'' Numer.\ Linear Algebra Appl.\ \textbf{9}, 359--378 (2002).
 \bibitem{ZhengXiSaad2021} Q.~Zheng, Y.~Xi, and Y.~Saad, ``A power Schur complement low-rank correction preconditioner for general sparse linear systems,'' SIAM J.\ Matrix Anal.\ Appl.\ \textbf{42}, 659--682 (2021).
