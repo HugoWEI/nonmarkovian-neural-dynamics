@@ -70,3 +70,19 @@ _ref(M) = (a = steadystate(M; verbose = false); (Vector(a.data), getRho(a).data)
         @test sw.n_preconditioner < 7
     end
 end
+
+@testset "restricted solver: Neumann smoothing orders" begin
+    HBAR = 0.658211928
+    d_up = tensor(destroy(2), qeye(2)); d_dn = tensor(sigmaz(), destroy(2))
+    n_up = d_up' * d_up; n_dn = d_dn' * d_dn
+    H = (-0.5 / HBAR) * (n_up + n_dn) + (1.0 / HBAR) * n_up * n_dn
+    lead(op) = Fermion_Lorentz_Pade(op, 0.1 / HBAR, 0.0, 10.0 / HBAR, 0.03 / HBAR, 3)
+    M = M_Fermion(H, 4, [lead(d_up), lead(d_dn)]; verbose = false)
+    rho0, i0 = steadystate_restricted(M; dense_bytes = 2^14, neumann_coarse = 0)
+    for (m, mc) in ((1, 0), (2, 0), (1, 1), (2, 2))
+        rho, info = steadystate_restricted(M; dense_bytes = 2^14, neumann = m, neumann_coarse = mc)
+        @test info.converged
+        @test info.iterations <= i0.iterations
+        @test norm(rho - rho0) < 1e-10
+    end
+end
