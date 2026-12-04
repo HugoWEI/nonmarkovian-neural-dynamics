@@ -51,7 +51,7 @@ dimension of the stationary problem without introducing additional
 approximations. We implement this reduction in both sparse direct and
 matrix-free iterative solvers.
 
-The first elimination induces couplings between auxiliary density operators
+The first elimination induces couplings between auxiliary density operators (ADOs)
 within the new deepest tier. We derive convergence bounds for a Neumann
 approximation of the corresponding inverse and use this approximation to
 construct a two-level preconditioner for the iterative solver. By incorporating
@@ -72,7 +72,7 @@ factorisation of large coarse operators.
 Numerical experiments on fermionic and bosonic systems demonstrate speed-ups of
 up to two orders of magnitude relative to sparse direct solves of the full
 hierarchy, with relative errors in the reconstructed hierarchy of at most
-$6.2\times10^{-13}$ in the direct-solver comparisons. Using GMRES without preconditioning, the matrix-free reduction
+$6.2\times10^{-13}$ in the direct-solver comparisons. Using the generalised minimal residual method (GMRES) without preconditioning, the matrix-free reduction
 accelerates stationary-state calculations by factors of 3.7 to 13.6 on
 hierarchies containing up to $3.9\times10^{6}$ unknowns. For an Anderson
 impurity model with $663{,}184$ unknowns, two-level preconditioning reduces the
@@ -321,7 +321,10 @@ correlation functions.
 
 For bosonic environments, the components satisfy $n_k \in \mathbb{N}_0$,
 whereas for fermionic environments, the occupation of each exponent is
-restricted to $n_k \in \{0,1\}$.
+restricted to $n_k \in \{0,1\}$. When both types of environment are present,
+the multi-index contains fermionic and bosonic components, each subject to its
+corresponding occupation constraint. The tier of an ADO is then determined by
+the total occupation of both types of exponent.
 
 The tier of an ADO is defined as
 \begin{equation}
@@ -509,6 +512,7 @@ $e_0 \in \mathbb{R}^{\mathcal N}$ denote the first coordinate vector. Since
 $\tau^{\mathsf T} e_0 = 1$, we define
 \begin{equation}
 L_E = L + e_0 \tau^{\mathsf T}.
+\label{eq:LE}
 \end{equation}
 The stationary problem is then equivalent to the inhomogeneous linear system
 \begin{equation}
@@ -526,11 +530,12 @@ from which $L z = 0$. Since the kernel of $L$ is spanned by the trace-normalised
 stationary solution, $z = c\, y_\star$ for some $c \in \mathbb{C}$, and
 $c = \tau^{\mathsf T} z = 0$. It follows that $z = 0$.
 
-An equivalent formulation, used in our Python implementation and in QuTiP's
-stationary solver, replaces the first equation of $L y = 0$ by the trace
-condition instead of adding the trace functional to it, as does the restricted
-solver of HEOMTierElimination.jl; HierarchicalEOM.jl and the other solvers of
-HEOMTierElimination.jl use the additive form $L_E$. The two formulations have
+An alternative formulation replaces the first equation of $L y = 0$ by the
+trace constraint instead of adding the trace functional to it. This formulation
+is used in our Python implementation, QuTiP's stationary solver and the
+restricted solver of HEOMTierElimination.jl. HierarchicalEOM.jl and the
+remaining stationary solvers of HEOMTierElimination.jl use the additive
+formulation of Eq.~\eqref{eq:LE}. The two formulations have
 the same unique solution. The first coordinate corresponds to the diagonal
 element $\langle 1|\rho_{\mathbf 0}|1\rangle$, so the identity
 $\tau^{\mathsf T} L = 0$ expresses the first row of $L$ as minus the sum of the
@@ -1019,13 +1024,26 @@ Chemical potential $\mu$ & 0.05\,meV \\
 The choice $\varepsilon = -U/2$ places the impurity at the particle--hole
 symmetric point when $\mu = 0$.
 
+The fermionic bath correlation functions depend on the Fermi--Dirac
+distribution,
+\begin{equation}
+f_\beta(\omega-\mu) = \frac{1}{1+\exp[\beta(\omega-\mu)]} ,
+\qquad \beta = T_{\mathrm{bath}}^{-1} .
+\end{equation}
+The Padé decomposition approximates this distribution by a rational function.
+For a Lorentzian spectral density, the resulting frequency-domain expressions
+can be integrated using their poles, yielding a finite sum of exponentially
+decaying terms. Increasing the Padé order improves the representation of the
+Fermi--Dirac distribution but increases the number of bath exponents entering
+the hierarchy.
+
 The fermionic bath correlation functions are represented using a Padé
 decomposition~\cite{HuXuYan2010},
 \begin{equation}
 C^\pm_\sigma(t) \approx
 \sum_{p=0}^{N_{\mathrm P}} \eta^{\pm}_{\sigma,p}\, e^{-\gamma^{\pm}_{\sigma,p} t},
 \end{equation}
-where $p = 0$ corresponds to the Lorentzian pole and the remaining
+where $N_{\mathrm P}$ is the Padé order, $p = 0$ corresponds to the Lorentzian pole and the remaining
 $N_{\mathrm P}$ terms arise from the Padé decomposition of the Fermi
 distribution. Accounting for the two spin states and the two types of fermionic
 correlation functions, the total number of exponential terms entering the
@@ -1860,16 +1878,22 @@ sector only, without any approximation.
 Hermitian observables that are diagonal in the computational basis,
 $F^{(c)}|a\rangle = f^{(c)}_a|a\rangle$, and satisfy $[H_S, F^{(c)}] = 0$. We
 assume that, for every exponent $k$, the superoperator
-$\mathcal{A}_{\mathbf n,k}$ in Eq.~\eqref{eq:heom-general} is a combination of
-left and right multiplications by an operator $X_k$ with
-$[F^{(c)}, X_k] = -q^{(c)}_k X_k$, and that $\mathcal{C}_{\mathbf n,k}$ is a
-combination of left and right multiplications by an operator $Y_k$ with
-$[F^{(c)}, Y_k] = q^{(c)}_k Y_k$. For fermionic baths coupled through creation
-and annihilation operators, $X_k$ and $Y_k$ are the coupling operator and its
-adjoint, and $q^{(c)}_k$ denotes the change in the corresponding system charge
-associated with $Y_k$. For particle-number charges, this change is $+1$ or $-1$
-when the coupling creates or annihilates a particle carrying that charge, and
-zero otherwise. We
+$\mathcal{A}_{\mathbf n,k}$ in Eq.~\eqref{eq:heom-general} consists of left and
+right multiplications by an operator $Y_k$ satisfying
+\begin{equation}
+[F^{(c)}, Y_k] = -q^{(c)}_k Y_k ,
+\end{equation}
+while $\mathcal{C}_{\mathbf n,k}$ consists of left and right multiplications by
+an operator $X_k$ satisfying
+\begin{equation}
+[F^{(c)}, X_k] = q^{(c)}_k X_k .
+\end{equation}
+For fermionic baths coupled through creation and annihilation operators, $X_k$
+and $Y_k$ are adjoints of one another, as defined explicitly in
+Appendix~\ref{app:conjugate}. The quantity $q^{(c)}_k$ denotes the change in the
+corresponding system charge associated with $X_k$. For particle-number charges,
+this change is $+1$ or $-1$ when $X_k$ creates or annihilates a particle
+carrying that charge, and zero otherwise. We
 assign to each ADO the charges
 \begin{equation}
 q^{(c)}(\mathbf n) = \sum_{k=1}^{K} n_k\, q^{(c)}_k
@@ -1896,14 +1920,18 @@ to combinations of $|a'\rangle\langle b'|$ with
 $f^{(c)}_{a'} - f^{(c)}_{b'} = f^{(c)}_a - f^{(c)}_b$, since $H_S$ commutes
 with $F^{(c)}$. An entry $|a\rangle\langle b|$ of $\rho_{\mathbf n+\mathbf e_k}$
 that is allowed by Eq.~\eqref{eq:selection-rule} satisfies
-$f^{(c)}_a - f^{(c)}_b = q^{(c)}(\mathbf n) + q^{(c)}_k$. Left or right
-multiplication by $X_k$ lowers this difference by $q^{(c)}_k$, so
+$f^{(c)}_a - f^{(c)}_b = q^{(c)}(\mathbf n) + q^{(c)}_k$. Left or right multiplication by $Y_k$ lowers this difference by $q^{(c)}_k$, so
 $\mathcal A_{\mathbf n,k}$ maps it to entries of $\rho_{\mathbf n}$ that are
 allowed. The same argument applies to $\mathcal C_{\mathbf n,k}$, which raises
-the difference by $q^{(c)}_k$. The trace condition involves only the diagonal
-entries of $\rho_{\mathbf 0}$, for which $q^{(c)}(\mathbf 0) = 0$, and the
-right-hand side therefore lies in $\mathcal V$. Uniqueness of the stationary
-solution then places it in $\mathcal V$.
+the difference by $q^{(c)}_k$. The trace constraint and its associated right-hand side involve only diagonal
+elements of the zeroth-tier ADO, for which $q^{(c)}(\mathbf 0) = 0$.
+Consequently, the trace-constrained operator $L_E$ also preserves $\mathcal V$,
+and $e_0$ belongs to $\mathcal V$. Since $L_E$ is invertible under the
+uniqueness assumption of Sec.~\ref{sec:stationary}, its restriction to the
+finite-dimensional invariant subspace $\mathcal V$ is also invertible. The
+restricted stationary equations therefore admit a solution in $\mathcal V$,
+which, by uniqueness, coincides with the stationary solution of the full
+hierarchy.
 \end{proof}
 
 Since $\mathcal V$ is a direct sum of subspaces of individual ADOs, it is
@@ -1930,8 +1958,14 @@ $\langle a|H_S|b\rangle$ imposes the constraint $f_a - f_b = 0$, while every
 nonzero matrix element $\langle a|Q|b\rangle$ imposes $f_a - f_b = \delta_Q$.
 These constraints form a homogeneous linear system whose null space describes
 all diagonal charges compatible with the Hamiltonian and the coupling
-operators. We remove the trivial solution corresponding to the identity
-operator.
+operators. Adding a multiple of the identity to a charge operator leaves all charge
+differences unchanged. We therefore remove this redundancy by imposing the
+additional constraint
+\begin{equation}
+\sum_{a=1}^{d} f_a = 0 .
+\end{equation}
+A basis of the remaining solution space represents the independent nontrivial
+diagonal charges.
 
 For the Anderson impurity model of Sec.~\ref{sec:anderson}, this procedure
 identifies the two spin-resolved particle numbers. For two spinless orbitals
@@ -1975,11 +2009,17 @@ unrestricted dimensions are $4{,}816$, $8{,}464$ and $13{,}136$.}
 
 \paragraph{Assembly in the restricted representation.} We assemble the
 restricted generator directly from the ADO labels, without forming the
-unrestricted generator. The ADOs of each tier are enumerated in
-colexicographic order, so that the position of any ADO follows from its occupied
-exponents through the combinatorial number system; the neighbours and
-conjugate partners of all ADOs are therefore located by direct index
-computation, without sorting or searching. When fermionic and bosonic
+unrestricted generator. For a fermionic hierarchy, each ADO in tier $t$ can be
+represented by its occupied exponent indices $k_1 < \cdots < k_t$. We enumerate
+these sets in colexicographic order, in which the position of a set is
+determined by its largest differing index. With exponent indices starting at
+one, the corresponding zero-based rank within the tier is
+\begin{equation}
+r(k_1, \ldots, k_t) = \sum_{j=1}^{t} \binom{k_j - 1}{j} .
+\end{equation}
+This representation allows the indices of neighbouring ADOs and conjugate
+partners to be computed directly from their occupation labels, without
+searching through the hierarchy. When fermionic and bosonic
 exponents are combined, an ADO is a set of fermionic exponents and a multiset
 of bosonic ones, and its position within a tier combines the colexicographic
 ranks of the two parts. ADOs with equal charges form a class, within which the
@@ -2035,7 +2075,9 @@ sequence $(\bar k_1, \ldots, \bar k_t)$ in increasing order.
 Assume that $H_S$ is Hermitian, that $\bar{\bar k} = k$ for every exponent,
 that partners have the same coupling operator and conjugate decay rates,
 $\gamma_{\bar k} = \gamma_k^*$, and that the hierarchy is built for an
-even-parity state. Then the antilinear map $\mathcal J$ defined by
+even-parity state. Assume also that the set of retained ADOs is invariant
+under the partner transformation $\mathbf n \mapsto \bar{\mathbf n}$. Then the
+antilinear map $\mathcal J$ defined by
 \begin{equation}
 (\mathcal J\rho)_{\bar{\mathbf n}} = c(\mathbf n)\, \rho_{\mathbf n}^\dagger ,
 \qquad c(\mathbf n) = (-1)^{t(t-1)/2 + \pi(\mathbf n)} , \quad t = |\mathbf n| ,
@@ -2077,8 +2119,24 @@ extension keep their form. The inverses of the deepest-tier blocks and of the
 block-diagonal part of $T$ are computed in this real-linear form.
 
 \paragraph{Real formulation of the solve.} The folded operator is linear over
-the real numbers but not over the complex numbers, so we solve it in real
-arithmetic, on the interleaved real and imaginary parts of the kept entries.
+the real numbers but is not, in general, complex-linear. To apply standard
+linear solvers, we express it as a real matrix acting on the real and imaginary
+parts of the retained entries.
+
+Writing $x = u + iv$, where $u$ and $v$ are real vectors, gives
+\begin{equation}
+Px + Qx^* = (P+Q)u + i(P-Q)v .
+\end{equation}
+The corresponding real matrix representation is therefore
+\begin{equation}
+\begin{pmatrix}
+\operatorname{Re}(P+Q) & -\operatorname{Im}(P-Q) \\
+\operatorname{Im}(P+Q) & \operatorname{Re}(P-Q)
+\end{pmatrix}
+\begin{pmatrix} u \\ v \end{pmatrix} .
+\end{equation}
+In the implementation, the real and imaginary components are interleaved rather
+than grouped as above.
 For a diagonal entry of a self-conjugate ADO, the component that must vanish
 (the imaginary part for $c(\mathbf n) = 1$ and the real part for
 $c(\mathbf n) = -1$) receives the equation that sets it to zero. The trace
@@ -2092,10 +2150,23 @@ coarsest level. The folded real system contains approximately half as many scala
 freedom as the corresponding complex system expressed in real arithmetic. This
 reduces the storage requirements of the Krylov basis and the coarse factors.
 
+To distinguish the number of retained complex entries from the number of
+independent real degrees of freedom, let $r$ denote the number of retained
+entries belonging to pairs of distinct conjugate-related coordinates, and let
+$s$ denote the number of self-conjugate coordinates. Before folding, these
+coordinates correspond to $2r + s$ complex unknowns. After folding, $r + s$
+entries are retained, but only $2r + s$ independent real scalar components
+remain, since each self-conjugate coordinate has either a vanishing real or a
+vanishing imaginary part. The number of independent real degrees of freedom is
+therefore exactly half that of the unfolded complex representation.
+
+Our implementation retains both real components of every stored complex entry
+and imposes explicit zero constraints on the redundant components of
+self-conjugate coordinates.
+
 \paragraph{Dimensions.} For the Anderson impurity model with $N = 4$ and
 $N_{\mathrm P} = 5, 7, 9$, folding reduces the restricted reduced system from
-$2{,}932$, $6{,}724$ and $12{,}884$ complex unknowns to $1{,}492$, $3{,}396$
-and $6{,}484$. Between 79 and 211 ADOs are self-conjugate. The folded full
+$2{,}932$, $6{,}724$ and $12{,}884$ complex unknowns to $1{,}492$, $3{,}396$ and $6{,}484$ retained complex entries. Between 79 and 211 ADOs are self-conjugate. The folded full
 hierarchy at $N_{\mathrm P} = 9$ contains $52{,}964$ complex unknowns, against
 $93{,}444$ in HEOM-QUICK2's representation of the same hierarchy.
 
@@ -2112,9 +2183,11 @@ maps $\rho^\dagger$ to the conjugate of its image with the partner's
 coefficients, so the argument of Appendix~\ref{app:conjugate} applies with
 $c(\mathbf n) = 1$. Real exponents, such as those of a Drude--Lorentz bath
 with Matsubara terms, are their own partners and every ADO is self-conjugate.
-For the four-spin chain of Sec.~\ref{sec:twolevel-numerics} at $N = 5$, all
-126 ADOs are self-conjugate, and the reduced system of $17{,}920$ complex
-unknowns becomes a real system of the same size, with $9{,}520$ kept entries.
+For the four-spin chain of Sec.~\ref{sec:twolevel-numerics} at $N = 5$, all 126 ADOs of the full hierarchy are self-conjugate. The reduced hierarchy
+contains 70 ADOs, corresponding to $17{,}920$ complex entries before folding.
+Retaining the triangular part of each $16 \times 16$ ADO gives $9{,}520$ stored
+complex entries. Their Hermiticity constraints leave $17{,}920$ independent real
+degrees of freedom.
 The number of GMRES iterations is unchanged (9 at $\lambda = 0.1$, 18 at
 $\lambda = 0.5$), and the solve takes 0.98\,s instead of 1.25\,s at
 $\lambda = 0.1$ and 1.05\,s instead of 1.50\,s at $\lambda = 0.5$ (local
@@ -2161,17 +2234,38 @@ $10^{-10}$.
 An application to vibration-assisted transport is given in
 Sec.~\ref{sec:transport}.
 
-QuTiP limits the total number of excitations of an ADO, fermionic and bosonic
-together. The solver also accepts separate limits $N_{\mathrm f}$ and
-$N_{\mathrm b}$ on the two kinds, applied together with the total limit. The
-truncated hierarchy is then the principal submatrix of the full one on the
-retained ADOs, which we check against a deeper hierarchy to exact agreement.
-The enumeration and indexing are unchanged, because the blocks of a tier with a
-given number of bosonic members are either kept or dropped as a whole. Separate
-limits are useful when the bosonic part requires many more tiers than the
-fermionic part, as for strong vibronic coupling, and they also reproduce
-truncations used elsewhere, such as the single bosonic tier of the heat-bath
-option of HEOM-QUICK2.
+\paragraph{Truncation of mixed hierarchies.} Let $F$ and $B$ denote the sets of
+fermionic and bosonic exponent indices, respectively. We define the
+corresponding occupations of an ADO as
+\begin{equation}
+n_{\mathrm f} = \sum_{k \in F} n_k ,
+\qquad
+n_{\mathrm b} = \sum_{k \in B} n_k .
+\end{equation}
+The conventional total-depth truncation retains ADOs satisfying
+\begin{equation}
+n_{\mathrm f} + n_{\mathrm b} \le N .
+\end{equation}
+Our implementation also allows separate truncation depths for the fermionic and
+bosonic occupations. The retained ADOs then satisfy
+\begin{equation}
+n_{\mathrm f} \le N_{\mathrm f} ,
+\qquad
+n_{\mathrm b} \le N_{\mathrm b} ,
+\qquad
+n_{\mathrm f} + n_{\mathrm b} \le N .
+\end{equation}
+When $N \ge N_{\mathrm f} + N_{\mathrm b}$, the total-depth constraint is
+redundant. The resulting hierarchy is obtained by restricting the original
+generator to the retained ADOs, and its nearest-neighbour tier structure is
+preserved.
+
+Separate truncation depths are particularly useful when the bosonic
+correlations require considerably more hierarchy tiers than the fermionic
+correlations, as occurs in the strong electron--vibration coupling regime
+considered in Sec.~\ref{sec:transport}. They also allow us to reproduce
+truncations such as the single bosonic tier used by the heat-bath option of
+HEOM-QUICK2.
 
 That option couples a bosonic bath to the orbital occupations and keeps one
 bosonic excitation on top of the full fermionic hierarchy, which corresponds to
@@ -2826,10 +2920,23 @@ into its top tier $v$ (tier $p_\ell$) and the remaining tiers $z$,
 S^{(\ell)} = \begin{pmatrix} S^{(\ell)}_{zz} & S^{(\ell)}_{zv} \\
 S^{(\ell)}_{vz} & T^{(\ell)} \end{pmatrix}.
 \end{equation}
-As in Sec.~\ref{sec:neumann}, we split $T^{(\ell)}$ into its ADO-block
-diagonal and off-diagonal parts, define the block-Jacobi matrix $J^{(\ell)}$ and
-the Neumann approximation $P^{(\ell)}$ of order $m_\ell$, and form the next
-coarse operator
+At each level, we decompose the deepest-tier block into its local ADO-block
+diagonal and off-diagonal contributions,
+\begin{equation}
+T^{(\ell)} = T_{\mathrm d}^{(\ell)} + T_{\mathrm{off}}^{(\ell)} .
+\end{equation}
+Assuming that the diagonal blocks are invertible, we define the local iteration
+matrix
+\begin{equation}
+J^{(\ell)} = -\big(T_{\mathrm d}^{(\ell)}\big)^{-1} T_{\mathrm{off}}^{(\ell)}
+\end{equation}
+and the approximate inverse of order $m_\ell$,
+\begin{equation}
+P^{(\ell)} = \sum_{j=0}^{m_\ell} \big(J^{(\ell)}\big)^j
+\big(T_{\mathrm d}^{(\ell)}\big)^{-1} .
+\end{equation}
+The next coarse operator is obtained by replacing the exact inverse of
+$T^{(\ell)}$ by this approximation.
 \begin{equation}
 S^{(\ell+1)} = S^{(\ell)}_{zz} - S^{(\ell)}_{zv} P^{(\ell)} S^{(\ell)}_{vz} .
 \label{eq:ml-coarse}
@@ -2845,6 +2952,18 @@ y_z = \mathcal P^{(\ell+1)}\big(r_z - S^{(\ell)}_{zv} v'\big) , \qquad
 y_v = P^{(\ell)}\big(r_v - S^{(\ell)}_{vz} y_z\big) .
 \label{eq:ml-steps}
 \end{equation}
+The notation distinguishes the approximate inverse $P^{(\ell)}$ of the
+deepest-tier block from the multilevel preconditioner $\mathcal P^{(\ell)}$
+acting on the entire operator $S^{(\ell)}$. The former is a local Neumann
+approximation, whereas the latter incorporates the recursive solution of the
+remaining tiers.
+
+The construction requires the local diagonal blocks at every eliminated level
+and the operator at the coarsest level to be invertible. For the order-zero
+approximation used in our implementation, these conditions also ensure that the
+resulting multilevel preconditioner is invertible.
+
+
 The multilevel preconditioner is $\mathcal P^{(1)}$. It is a fixed linear
 operator, applied once per GMRES iteration, so the outer solver needs no
 flexible variant. With $L = 2$ it reduces to the two-level preconditioner
@@ -2861,11 +2980,12 @@ below the top tier, and the construction can be repeated without changing its
 form. Each level stores the block-diagonal inverse of its top tier and its two
 inter-tier coupling blocks, and only the last level is factorised.
 
-\paragraph{Algebraic interpretation and error propagation.} The multilevel
-preconditioner admits the same interpretation as the two-level one. It is the
-exact inverse of an operator that differs from $\widetilde S_m$ only in its
-coarse block, in which $S^{(\ell+1)}$ is replaced by
-$(\mathcal P^{(\ell+1)})^{-1}$. The residual-correction iteration matrices
+\paragraph{Algebraic interpretation and error propagation.} When the local approximate inverses and the recursive coarse preconditioner
+are invertible, the multilevel preconditioner is the exact inverse of a
+modified stationary operator. At level $\ell$, the modified operator replaces
+$T^{(\ell)}$ by the inverse of its Neumann approximation and replaces the exact
+coarse inverse by its recursive approximation. Its explicit block
+representation is derived in Appendix~\ref{app:multilevel}. The residual-correction iteration matrices
 $E^{(\ell)} = I - \mathcal P^{(\ell)}S^{(\ell)}$ satisfy the recursion
 \begin{equation}
 E^{(\ell)} =
@@ -3297,8 +3417,6 @@ The benchmarks of the restricted solver and the depth-five benchmarks of
 HEOM-QUICK2 were performed in the same measurement session. The depth-four
 HEOM-QUICK2 benchmarks and those of the unrestricted solver were performed in
 separate sessions on the same machine and under the same numerical conditions.
-Additional measurements with four concurrent processes yielded qualitatively
-similar results for the unrestricted solver.
 
 We distinguish the solver phase from the complete stationary calculation. For
 our implementation, the solver phase includes the dimensional reduction,
@@ -3706,20 +3824,52 @@ Table~\ref{tab:transport}. The script is
 environment. We consider a spinless level of energy $\varepsilon_0 = 0.5$\,meV
 between two leads as above, with $\Gamma = 0.02$\,meV, $W = 10$\,meV and
 $k_BT = 0.05$\,meV, coupled through its occupation $n$ to a damped mode of
-frequency $\omega_0 = 0.5$\,meV. The mode enters as an underdamped bosonic bath
+frequency $\omega_0 = 0.5$\,meV. Before including the damping of the vibrational mode, the local
+electron--vibration Hamiltonian can be written as
+\begin{equation}
+H_{\mathrm{loc}} = \varepsilon_0 c^\dagger c + \omega_0 b^\dagger b
++ g\, c^\dagger c\,(b + b^\dagger) ,
+\end{equation}
+where $c$ and $c^\dagger$ are the fermionic annihilation and creation operators
+of the electronic level, $b$ and $b^\dagger$ are the corresponding bosonic
+operators of the vibrational mode, and $g$ is the electron--vibration coupling
+strength. The vibrational environment is represented through an effective
+underdamped spectral density. The mode enters as an underdamped bosonic bath
 with spectral density
 \begin{equation}
 J(\omega) = \frac{2g^2\omega_0\gamma_b\,\omega}{(\omega_0^2-\omega^2)^2 + \gamma_b^2\omega^2},
 \qquad \gamma_b = 0.05\,\mathrm{meV},
 \end{equation}
 which describes a coupling $g\,n(b + b^\dagger)$ to a mode with damping rate
-$\gamma_b$ and reorganisation energy $g^2/\omega_0$. In the polaron picture the
-level is shifted to $\tilde\varepsilon = \varepsilon_0 - g^2/\omega_0$, and for
-$k_BT$, $\Gamma$ and $\gamma_b$ small compared with $\omega_0$ the current rises
-in steps when $\mu_L = V/2$ crosses $\tilde\varepsilon + n\omega_0$, with heights
-set by Franck--Condon factors. Figure~\ref{fig:vibrational} shows the
+$\gamma_b$ and reorganisation energy $g^2/\omega_0$. The origin of the vibrational sidebands can be
+understood from the undamped local Hamiltonian. Since the electronic occupation
+operator $n = c^\dagger c$ satisfies $n^2 = n$, completing the square gives
+\begin{equation}
+H_{\mathrm{loc}} = \Big(\varepsilon_0 - \frac{g^2}{\omega_0}\Big) n
++ \omega_0 \Big(b^\dagger + \frac{g}{\omega_0} n\Big)
+\Big(b + \frac{g}{\omega_0} n\Big) .
+\end{equation}
+The electronic level is therefore shifted to
+\begin{equation}
+\tilde\varepsilon = \varepsilon_0 - \frac{g^2}{\omega_0} .
+\end{equation}
+In the weak-tunnelling, weak-damping and low-temperature regime, transport
+channels involving the excitation of $j$ vibrational quanta become accessible
+when the chemical potential of the injecting reservoir reaches approximately
+$\tilde\varepsilon + j\omega_0$, with $j = 0, 1, 2, \ldots$. Under symmetric
+bias, the corresponding thresholds occur near
+\begin{equation}
+V_j = 2(\tilde\varepsilon + j\omega_0) .
+\end{equation}
+The relative strengths of these channels are governed by Franck--Condon
+factors, which describe the squared overlaps between vibrational states
+associated with different electronic occupations.
+
+In Fig.~\ref{fig:vibrational}, we express the electrical current, obtained by
+multiplying the transmitted particle current by the elementary charge $e$, in
+units of $e\Gamma/\hbar$. Figure~\ref{fig:vibrational} shows the
 current--voltage characteristics for $g/\omega_0 = 0$, $0.5$, $0.7$ and $1$. The
-peaks of $dI/dV$ lie at $V = 2(\tilde\varepsilon + n\omega_0)$ to within the
+peaks of $dI/dV$ lie at $V = 2(\tilde\varepsilon + j\omega_0)$ to within the
 bias step of $0.05$\,meV. For $g/\omega_0 = 1$ the shifted level lies at the
 Fermi energy, so the elastic step is at zero bias and the vibrational side
 peaks appear at $V = 1$, $2$ and $3$\,meV. The current approaches the
@@ -3760,9 +3910,8 @@ at least 18.
 \caption{Vibration-assisted transport through a single level coupled to a damped
 vibrational mode, from the stationary solution of the mixed fermionic and
 bosonic hierarchy. (a)~Current as a function of the symmetric bias $V$ for four
-electron--vibration couplings $g/\omega_0$; the dotted line marks the
-resonant-level limit $\Gamma/4$. (b)~Differential conductance from the same
-data; triangles mark $V = 2(\tilde\varepsilon + n\omega_0)$ with the
+electron--vibration couplings $g/\omega_0$; the dotted line marks the normalised resonant-level current of $1/4$. (b)~Differential conductance from the same
+data; triangles mark $V = 2(\tilde\varepsilon + j\omega_0)$ with the
 polaron-shifted level $\tilde\varepsilon = \varepsilon_0 - g^2/\omega_0$.
 Parameters: $\varepsilon_0 = \omega_0 = 0.5$\,meV, $\Gamma = 0.02$\,meV,
 $W = 10$\,meV, $k_BT = 0.05$\,meV, $\gamma_b = 0.05$\,meV; $N_{\mathrm P} = 5$,
@@ -3803,10 +3952,15 @@ L^{(0)} y(0) = 0, \qquad \tau^{\mathsf T} y(0) = 1 .
 We use the exact reduction to compute this stationary solution and reconstruct
 the eliminated ADOs before propagating the complete hierarchy according to
 \begin{equation}
-\frac{\mathrm{d}y(t)}{\mathrm{d}t} = L^{(1)} y(t), \qquad t \ge 0 ,
+\frac{\mathrm{d}y(t)}{\mathrm{d}t} = L^{(1)} y(t), \qquad t \ge 0 .
 \end{equation}
-with the explicit DOP853 integrator ($\mathrm{rtol} = 10^{-10}$,
-$\mathrm{atol} = 10^{-12}$).
+The time integration is performed using the explicit eighth-order
+Dormand--Prince Runge--Kutta method DOP853, with adaptive step-size control, a
+relative tolerance of $10^{-10}$ and an absolute tolerance of $10^{-12}$. These
+tolerances control the estimated local integration error rather than the global
+error in the propagated hierarchy. We therefore assess the effect of time
+discretisation separately from that of the bath decomposition and hierarchy
+truncation.
 
 \paragraph{Convergence of the time-dependent occupation.} We monitor the
 time-dependent impurity occupation,
@@ -4012,13 +4166,16 @@ occupation relative to the converged numerical reference. Our solver also
 converges across the entire tested parameter grid without problem-specific
 tuning.
 
-The applicability of the method extends beyond fermionic impurity models. In
-particular, the mixed fermionic--bosonic benchmarks demonstrate that
-substantial computational gains can also be obtained for systems coupled
-simultaneously to electronic and vibrational environments. The reduced cost of
-individual stationary calculations, together with the possibility of reusing
-preconditioners and previous solutions, makes systematic investigations of
-transport properties over extended parameter ranges more accessible.
+The methods also apply to purely bosonic and mixed fermionic--bosonic
+hierarchies, subject to the symmetry conditions discussed in
+Sec.~\ref{sec:conjugate}. The mixed-hierarchy benchmarks demonstrate that
+substantial computational gains can be obtained for systems coupled
+simultaneously to electronic and vibrational environments. Reusing the
+hierarchy representation, preconditioner and previous stationary solution
+reduces the computational cost of the chemical-potential and bias sweeps by
+approximately a factor of three. Together, these developments facilitate
+systematic investigations of transport properties over extended parameter
+ranges.
 
 \paragraph{Limitations and future directions.} Despite its shorter computation
 times in the Anderson impurity benchmarks, our implementation consumes more
@@ -4030,8 +4187,9 @@ representations, could further reduce memory consumption. An efficient
 implementation would likely require compiled numerical kernels.
 
 The multilevel preconditioner avoids the factorisation of large coarse
-operators at the expense of introducing additional approximations at
-successive levels. Although the resulting solver converges in all the reported
+operators by introducing successive approximations to their inverses. These
+approximations affect the preconditioner but do not modify the stationary
+equations solved by GMRES. Although the resulting solver converges in all the reported
 multilevel benchmarks, we do not establish a general convergence guarantee.
 The increase in iteration count is particularly noticeable for hierarchies
 containing many bosonic tiers. For the vibronic model of

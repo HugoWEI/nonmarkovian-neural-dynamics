@@ -37,16 +37,16 @@ def make_figure(res=HERE / "results_cloud"):
         b.plot(V, np.gradient(I, V), color=col, marker=mk, ms=2.4, lw=1.2, label=lab)
         eps_t = d["eps0"] - (float(g) * d["omega0"]) ** 2 / d["omega0"]     # polaron-shifted level
         nmax = 4 if float(g) > 0 else 1
-        pos = [p for p in (2 * (eps_t + n * d["omega0"]) for n in range(nmax)) if p <= V[-1] + 1e-9]
+        pos = [p for p in (2 * (eps_t + j * d["omega0"]) for j in range(nmax)) if p <= V[-1] + 1e-9]
         b.plot(pos, [-0.06] * len(pos), ls="none", marker="^", ms=4.5, color=col, clip_on=False,
                markeredgecolor="white", markeredgewidth=0.4)
     a.axhline(0.25, color="#bdbdbd", lw=0.8, ls=":", zorder=0)
-    a.text(3.0, 0.252, r"$\Gamma/4$", ha="right", va="bottom", fontsize=8, color="#6e6e6e")
-    a.set_xlabel("bias voltage $V$ (meV)"); a.set_ylabel(r"current $I$ ($e\Gamma/\hbar$)")
+    a.text(3.0, 0.252, r"$1/4$", ha="right", va="bottom", fontsize=8, color="#6e6e6e")
+    a.set_xlabel("Chemical-potential bias $V$ (meV)"); a.set_ylabel(r"Normalised current $I_{\mathrm{el}}/(e\Gamma/\hbar)$")
     a.set_title("Current rises in vibrational side steps")
     a.legend(loc="lower right"); a.set_ylim(0, 0.27); a.margins(x=0.02)
-    b.set_xlabel("bias voltage $V$ (meV)"); b.set_ylabel(r"$dI/dV$ ($e\Gamma/\hbar$ per meV)")
-    b.set_title(r"Peaks at $V = 2(\tilde\varepsilon + n\omega_0)$ ($\blacktriangle$)")
+    b.set_xlabel("Chemical-potential bias $V$ (meV)"); b.set_ylabel(r"$dI/dV$ ($e\Gamma/\hbar$ per meV)")
+    b.set_title(r"Peaks at $V = 2(\tilde\varepsilon + j\omega_0)$ ($\blacktriangle$)")
     b.set_ylim(-0.06, None); b.margins(x=0.02)
     b.spines["bottom"].set_position(("data", -0.06))
     for ax, l in ((a, "a"), (b, "b")):

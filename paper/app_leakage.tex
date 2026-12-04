@@ -1,10 +1,12 @@
 \section{Leakage out of an invariant subspace in Arnoldi and GMRES}
 \label{app:leakage}
 
-This appendix collects the linear algebra behind
-Secs.~\ref{sec:symmetry} and~\ref{sec:leak-numerics}. Nothing in it is specific to the HEOM. Parts of it
-restate standard facts in the notation we need, and we say so where this is
-the case; the purpose is to make the argument in the main text checkable.
+This appendix provides the linear-algebraic analysis underlying the
+symmetry-leakage mechanism discussed in Secs.~\ref{sec:symmetry}
+and~\ref{sec:leak-numerics}. We formulate the problem for a general linear
+operator with an invariant subspace, derive the propagation of perturbations
+outside that subspace during Arnoldi iteration and examine the effect of
+preserving the invariant subspace on the solution obtained by GMRES.
 
 \subsection{Setting}
 
@@ -17,16 +19,16 @@ QA\Pi = 0, \qquad \Pi b = b,
 \end{equation}
 that is, $\operatorname{range}\Pi$ is an invariant subspace of $A$ that
 contains $b$. We do not need $\Pi AQ=0$, although it holds for the HEOM (see
-below). The implemented operator is
+below). We first consider an idealised model in which the implemented
+operator differs from the exact operator by a fixed linear perturbation,
 \begin{equation}
-\tilde A = A + \Delta A,
+\tilde A = A + \Delta A .
 \end{equation}
-where $\Delta A$ is whatever the implementation adds to $A$. For the spectral
-inverse of the deepest tier, $\Delta A$ is the rounding error committed in
-the dense change to the eigenbasis of $H_S$ and back. It is a
-floating-point error, but it is an error of the \emph{operator
-application}, which we keep separate from the rounding errors of the
-Arnoldi orthogonalisation treated in Sec.~\ref{app:fp}. We write
+This model allows us to isolate the effect of symmetry-breaking perturbations in
+the operator from rounding errors introduced during Arnoldi orthogonalisation.
+Actual floating-point matrix--vector products need not correspond to a single
+fixed linear perturbation. Their iteration-dependent errors are incorporated
+separately in Sec.~\ref{app:fp}. We write
 $A_Q = QAQ$ and, for the Arnoldi vectors $v_j$ of $\tilde A$, define the
 leakage vector
 \begin{equation}
@@ -147,17 +149,20 @@ $\delta=\max_m\|Q\Delta A v_m\|_2$,
 \frac{(\|A_Q\|_2+\|\tilde A\|_2)^{j-m}}{\prod_{i=m}^{j} h_{i+1,i}} .
 \label{eq:app-crude}
 \end{equation}
-Bound~\eqref{eq:app-crude} shows that leakage can grow at most
-geometrically, at a rate set by the ratio of the operator norm to the
-normalisation coefficients, and that a single small $h_{j+1,j}$ multiplies
-all injections made before step $j$ by its inverse. It is
-far from sharp, and we do not use it quantitatively. What~\eqref{eq:app-closed}
-does make clear is the mechanism. The Ritz values that are the roots of $\chi$
-are produced by the part of the problem in $\operatorname{range}\Pi$, and the
-products of $h_{i+1,i}$ decrease as that part is resolved. Nothing in the
-process makes $|\chi|$ small on the spectrum of $A_Q$, because the
-Krylov space has never seen $A_Q$. Leakage injected early is therefore
-amplified relative to the content in $\operatorname{range}\Pi$.
+If the Arnoldi normalisation coefficients remain bounded away from zero,
+Eq.~\eqref{eq:app-crude} provides a geometric-type upper bound on the
+propagation of the injected perturbations. Small normalisation coefficients can
+substantially increase this bound. However, the estimate is generally
+conservative and does not determine the actual amplification of leakage.
+
+Equation~\eqref{eq:app-closed} provides a more detailed characterisation of
+this propagation. Each injected component is acted upon by a polynomial of the
+complementary operator $A_Q$, whose coefficients depend on the Hessenberg
+matrix generated during Arnoldi iteration. When leakage is still small, this
+Hessenberg matrix is determined primarily by the restriction of the operator to
+the physical sector. The resulting polynomials need not suppress components in
+the complementary sector, allowing initially small perturbations to grow during
+subsequent iterations.
 
 Two exact one-step identities are more useful in practice. From
 $\ell_{j+1}=Qw_j/h_{j+1,j}$,
@@ -177,17 +182,19 @@ remains of the in-sector component after orthogonalisation,
 $\|\Pi w_j\|/\|\Pi v_j\|\approx h_{j+1,j}$. The orthogonalisation removes
 the in-sector directions already captured by the Krylov space, but it
 removes almost nothing from the leakage, because the earlier $\ell_i$ that
-it subtracts are smaller. A near breakdown $h_{j+1,j}\ll\|\tilde A\|$
-(the Krylov space almost exhausting the in-sector part of the problem) is
-the extreme case. In such a step the in-sector component is divided by the
-small $h_{j+1,j}$ while the propagated leakage can be of the size of
-$\|\tilde A\|\,\|\ell_j\|$, so the relative leakage can grow by a factor of up to
-order $\|\tilde A\|/h_{j+1,j}$. This describes a possible amplification
-mechanism, not an exact factor; the actual growth depends on
-$\|Qw_j\|/\|Qv_j\|$ in Eq.~\eqref{eq:app-step}. If the in-sector Krylov space becomes exactly
-invariant, the next Arnoldi vector consists of leakage alone. We
-observe the latter in the 60-digit test below, when the Krylov space
-exhausts a five-dimensional invariant subspace.
+it subtracts are smaller. The amplification can become particularly pronounced near an
+Arnoldi breakdown. When the Krylov basis nearly spans an invariant subspace of
+the in-sector operator, the in-sector component remaining after
+orthogonalisation can become very small, while a non-negligible complementary
+component persists. Normalisation can then produce a basis vector dominated by
+leakage.
+
+The actual amplification depends on the ratio of the two components in
+Eq.~\eqref{eq:app-step}, rather than on the normalisation coefficient alone.
+This behaviour is illustrated by the high-precision numerical experiment in
+Sec.~\ref{app:checks}, in which the next Arnoldi vector is dominated by the
+complementary component after the Krylov basis has resolved the
+five-dimensional invariant subspace.
 
 \paragraph{Leakage in the solution versus leakage in the basis.}
 The exact solution of the implemented problem barely leaves the sector. If
@@ -292,15 +299,20 @@ of Sec.~\ref{sec:stationary}; replacing the first row of $S$ by the trace
 condition, as in our Python implementation, gives an invertible operator with
 the same solution. The trace row lies in the
 sector, because the diagonal elements $\langle a|\rho_{\mathbf 0}|a\rangle$
-have zero charge. Condition (ii) is met by the zero-preserving spectral
-inverse used in the main text. That implementation zeroes each
-(ADO, sector) block of the output of $D^{-1}$ whose input block is exactly
-zero. Since $D^{-1}$ maps each sector of each deepest-tier ADO into itself,
-this removes only rounding and keeps exact the action on every vector
-supported in the physical sector. Strictly speaking, it is a
-zero-pattern-dependent rather than a linear map, and it agrees with the
-linear projection $\hat A=\tilde A-Q\tilde A\Pi$ on the
-vectors that occur in the iteration.
+have zero charge. 
+
+In exact arithmetic, the symmetry-preserving spectral inverse leaves the action
+of the original HEOM operator unchanged. In floating-point arithmetic, it
+explicitly restores the symmetry-imposed zeros of each local ADO block after
+inversion. This prevents leakage into sectors that are absent from the input,
+without removing any physically allowed component.
+
+The implemented zero-restoration procedure depends on the exact zero pattern of
+its input and is therefore not, in general, a linear map.
+Proposition~\ref{prop:app-solution} characterises the corresponding idealised
+linear projection. In the actual implementation, rounding errors may remain
+within the retained symmetry sector, but restoring its complementary zeros
+introduces no additional approximation in exact arithmetic.
 
 \subsection{Numerical checks}
 \label{app:checks}

@@ -113,41 +113,33 @@ inverse of
 which differs from $\widetilde S_m$ of Sec.~\ref{sec:twolevel-construction}
 only by $(\mathcal P')^{-1} - M$ in its $zz$ block.
 
-\paragraph{Recursion.} Let $\mathcal P_\star$ denote the operator obtained with
-the exact coarse inverse $M^{-1}$ in place of $\mathcal P'$; it is the
-two-level preconditioner of Sec.~\ref{sec:twolevel-construction} at level
-$\ell$, and $I - \mathcal P_\star S^{(\ell)}$ is given by
-Eq.~\eqref{eq:rc-iteration}. Then
-\begin{equation*}
-I - \mathcal P^{(\ell)}S^{(\ell)} = \big(I - \mathcal P_\star S^{(\ell)}\big)
-+ \big(\mathcal P_\star - \mathcal P^{(\ell)}\big)S^{(\ell)} .
-\end{equation*}
-From the factorisation above,
-\begin{equation*}
-\mathcal P_\star - \mathcal P^{(\ell)} =
-\begin{pmatrix} I & 0 \\ -PS_{vz} & I \end{pmatrix}
-\begin{pmatrix} M^{-1} - \mathcal P' & 0 \\ 0 & 0 \end{pmatrix}
-\begin{pmatrix} I & -S_{zv}P \\ 0 & I \end{pmatrix},
-\end{equation*}
-and, using $I - PT = J^{m+1}$,
+\paragraph{Recursion.} Using the factorisation above and the identity
+$I - PT = J^{m+1}$, we obtain
 \begin{equation*}
 \begin{pmatrix} I & -S_{zv}P \\ 0 & I \end{pmatrix} S^{(\ell)} =
 \begin{pmatrix} M & S_{zv}J^{m+1} \\ S_{vz} & T \end{pmatrix}.
 \end{equation*}
-With $M^{-1} - \mathcal P' = E'M^{-1}$, the correction equals
+Consequently,
 \begin{equation*}
-\begin{pmatrix} E' & E'M^{-1}S_{zv}J^{m+1} \\
--PS_{vz}E' & -PS_{vz}E'M^{-1}S_{zv}J^{m+1} \end{pmatrix}.
+\mathcal P^{(\ell)}S^{(\ell)} =
+\begin{pmatrix} \mathcal P'M & \mathcal P'S_{zv}J^{m+1} \\
+PS_{vz}(I - \mathcal P'M) & PT - PS_{vz}\mathcal P'S_{zv}J^{m+1} \end{pmatrix}.
 \end{equation*}
-Adding Eq.~\eqref{eq:rc-iteration}, in which $K_m = PS_{vz}M^{-1}S_{zv}$, and
-using $(I - E')M^{-1} = \mathcal P'$, gives
+Defining $E' = I - \mathcal P'M$ and subtracting this expression from the
+identity gives
 \begin{equation*}
 E^{(\ell)} =
 \begin{pmatrix} E' & -\mathcal P'S_{zv}J^{m+1} \\
--PS_{vz}E' & \big(I + PS_{vz}\mathcal P'S_{zv}\big)J^{m+1} \end{pmatrix},
+-PS_{vz}E' & \big(I + PS_{vz}\mathcal P'S_{zv}\big)J^{m+1} \end{pmatrix}.
 \end{equation*}
-which is the product in Eq.~\eqref{eq:ml-recursion}. At the last level,
-$\mathcal P^{(L)} = (S^{(L)})^{-1}$ and $E^{(L)} = 0$.
+Equivalently,
+\begin{equation*}
+E^{(\ell)} =
+\begin{pmatrix} I & 0 \\ -PS_{vz} & I \end{pmatrix}
+\begin{pmatrix} E' & -\mathcal P'S_{zv}J^{m+1} \\ 0 & J^{m+1} \end{pmatrix},
+\end{equation*}
+which is Eq.~\eqref{eq:ml-recursion}. At the coarsest level, the operator is
+inverted exactly, so $E^{(L)} = 0$.
 
 \section{Proof of the conjugation symmetry}\label{app:conjugate}
 
