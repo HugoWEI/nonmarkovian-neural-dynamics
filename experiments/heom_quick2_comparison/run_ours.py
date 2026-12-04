@@ -53,7 +53,7 @@ if method == "compressed":
         R = CompressedReducedSystem(h); P = CompressedTwoLevel(R)
     A = R.op(); b = R.rhs()
     t2 = time.perf_counter()
-    x, its, info = _gmres_right(A, b, P.apply, rtol, 1e-14, 30, 50)
+    x, its, info = _gmres_right(A, b, P.apply, rtol, 1e-14, 60, 50)
     y = R.reconstruct(x)
     t3 = time.perf_counter()
     peak = vm("VmHWM:")

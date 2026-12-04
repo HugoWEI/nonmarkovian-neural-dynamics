@@ -1278,7 +1278,7 @@ def _gmres_right(A, b, P, rtol, atol, restart, maxiter, x0=None):
 
 
 def steady_state_compressed(H, exponents, max_depth, *, odd_parity=False, rtol=1e-12,
-                            atol=1e-14, restart=30, maxiter=50, conjugation=None,
+                            atol=1e-14, restart=60, maxiter=50, conjugation=None,
                             max_depth_f=None, max_depth_b=None):
     """Stationary state of a fermionic HEOM on its charge-allowed entries.
 

@@ -39,7 +39,7 @@ class StationarySweep:
     rebuild.  Other options as in steady_state_compressed."""
 
     def __init__(self, max_depth, *, odd_parity=False, conjugation=None, rtol=1e-12,
-                 atol=1e-14, restart=30, maxiter=50, dense_bytes=4 * 2 ** 20,
+                 atol=1e-14, restart=60, maxiter=50, dense_bytes=4 * 2 ** 20,
                  min_extra=2, extrapolate="previous", max_depth_f=None, max_depth_b=None):
         self.max_depth = max_depth; self.odd_parity = odd_parity
         self.max_depth_f = max_depth_f; self.max_depth_b = max_depth_b
