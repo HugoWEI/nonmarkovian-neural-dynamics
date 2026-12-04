@@ -676,28 +676,36 @@ class CompressedHierarchy:
             rf_all = Af.sum(1)
             cAf = np.cumsum(Af, 1) - Af                                  # sums before s
             sBf = np.cumsum(Bf[:, ::-1], 1)[:, ::-1] - Bf                # sums after s
+            if anyb:
+                # members are sorted, so equal exponents form runs; the occupation n_k of
+                # the member at position s is s - (start of its run) + 1
+                pos = np.arange(t)
+                new = np.ones_like(bm); new[:, 1:] = m[:, 1:] != m[:, :-1]
+                run0 = np.maximum.accumulate(np.where(new, pos, 0), axis=1)
+                occ_all = pos - run0 + 1
             for s_ in range(t):
-                kcol = m[:, s_]; isb_s = bm[:, s_]
-                # one removal per distinct bosonic exponent (its last occurrence)
-                last = ~isb_s | (kcol != m[:, s_ + 1]) if anyb and s_ + 1 < t \
-                    else np.ones(len(m), bool)
                 if anyb:
-                    rf = np.where(isb_s, rf_all, cAf[:, s_] + sBf[:, s_])
-                    rb = np.where(isb_s, cAb[:, s_] + sBb[:, s_], rb_all)
-                    tbp = tb - isb_s
+                    # one removal per distinct bosonic exponent (its last occurrence)
+                    sel = np.flatnonzero(~bm[:, s_] | (m[:, s_] != m[:, s_ + 1])) \
+                        if s_ + 1 < t else np.arange(len(m))
+                    kcol = m[sel, s_]; isb_s = bm[sel, s_]
+                    rf = np.where(isb_s, rf_all[sel], cAf[sel, s_] + sBf[sel, s_])
+                    rb = np.where(isb_s, cAb[sel, s_] + sBb[sel, s_], rb_all[sel])
+                    tbp = tb[sel] - isb_s
                     p = self._full2kept[off[t - 1, tbp] + rf * Cb[tbp] + rb]
+                    ok = p >= 0                                           # parent not zero
+                    # fermionic: fermionic members before k (sign); bosonic: occupation n_k
+                    so = sel[ok]
+                    tag = np.where(isb_s[ok], occ_all[so, s_], nf_before[so, s_])
                 else:
+                    kcol = m[:, s_]
                     p = self._full2kept[off[t - 1, 0] + cAf[:, s_] + sBf[:, s_]]
-                ok = (p >= 0) & last                                      # parent not zero
-                # fermionic: fermionic members before k (sign); bosonic: occupation n_k
-                tag = nf_before[ok, s_]
-                if anyb:
-                    occ = (m[ok] == kcol[ok][:, None]).sum(1)
-                    tag = np.where(isb_s[ok], occ, tag)
-                Js.append(child[ok].astype(np.int32)); Ps.append(p[ok].astype(np.int32))
+                    ok = p >= 0
+                    so = np.flatnonzero(ok); tag = nf_before[so, s_]
+                Js.append(child[so].astype(np.int32)); Ps.append(p[ok].astype(np.int32))
                 Ks.append(kcol[ok].astype(np.int16))
-                Ss.append(tag.astype(np.int8)); Ts.append(np.full(int(ok.sum()), t, np.int8))
-                Fs.append(tf[ok].astype(np.int8))
+                Ss.append(tag.astype(np.int8)); Ts.append(np.full(len(so), t, np.int8))
+                Fs.append(tf[so].astype(np.int8))
         cat = lambda L, dt: np.concatenate(L) if L else np.zeros(0, dt)
         return (cat(Js, np.int32), cat(Ps, np.int32), cat(Ks, np.int16), cat(Ss, np.int8),
                 cat(Ts, np.int8), cat(Fs, np.int8))
