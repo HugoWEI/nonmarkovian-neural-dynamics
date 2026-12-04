@@ -562,6 +562,96 @@ class CompressedHierarchy:
         # (exponent, parent class); signs depend on the pair through its tier and position
         Qd = [np.asarray(e.Q, complex) for e in ex]; Qdag = [q.conj().T for q in Qd]
         ncls = len(self.class_idx)
+        isbK = self._isb
+        J, Pp, Kk, S_, T_, TF = self._coupling_pairs()
+        grp = Kk.astype(np.int64) * ncls + self.cls[Pp]
+        o = np.argsort(grp, kind="stable"); cuts = np.flatnonzero(np.diff(grp[o])) + 1; del grp
+        groups = np.split(o, cuts); del o
+        sgn = lambda v: 1.0 - 2.0 * (v % 2)
+        coef2 = self._coef2(ex)
+        Ntot = self.Nc if fold else self.N
+        shapes = {"A": (Nkc, Nkc), "B": (Nkc, Ntot - Nkc), "C": (Ntot - Nkc, Nkc)}
+        self._plan = {}
+
+        def finalize(letter):
+            """Convert the entries of one matrix (A, B or C, both parts when folded) to CSR
+            and free them, so that only one matrix is held as coordinate lists at a time."""
+            for q in [nm for nm in names if nm[0] == letter]:
+                R, Cc, V = quad.pop(q)
+                if R:
+                    r = np.concatenate(R); R.clear(); c = np.concatenate(Cc); Cc.clear()
+                    v = np.concatenate(V); V.clear()
+                else:
+                    r = c = np.zeros(0, np.int32); v = np.zeros(0, complex)
+                shape = shapes[q[0]]
+                if not keep:
+                    M = sp.csr_matrix((v, (r, c)), shape=shape); del r, c, v
+                    M.sum_duplicates(); M.eliminate_zeros(); M.sort_indices()
+                    setattr(self, q, M); continue
+                # keep_plan: CSR built by hand so that every stored entry has one recipe
+                order = np.lexsort((c, r))
+                rs, cs = r[order], c[order]
+                if rs.size > 1 and np.any((rs[1:] == rs[:-1]) & (cs[1:] == cs[:-1])):
+                    raise RuntimeError("duplicate entries: value plan not applicable")
+                indptr = np.r_[0, np.cumsum(np.bincount(rs, minlength=shape[0]))]
+                M = sp.csr_matrix((v[order], cs, indptr), shape=shape)
+                inv = np.empty_like(order); inv[order] = np.arange(order.size)
+                P = plan[q]
+                kind = np.concatenate(P["kind"]) if P["kind"] else np.zeros(0, np.int8)
+                pl = dict(pos1=inv[kind == 1].astype(np.int64), pos2=inv[kind == 2].astype(np.int64))
+                pl["k"] = np.concatenate(P["k"]) if P["k"] else np.zeros(0, np.int16)
+                pl["u1"] = np.concatenate(P["u1"]) if P["u1"] else np.zeros(0, complex)
+                pl["u2"] = np.concatenate(P["u2"]) if P["u2"] else np.zeros(0, complex)
+                for key in ("li", "isd", "ado", "f"):
+                    pl[key] = np.concatenate(P[key]) if P[key] else np.zeros(0)
+                self._plan[q] = pl; plan.pop(q)
+                setattr(self, q, M)
+
+        # one pass over the groups per target matrix: A (tiers < n, with the diagonal blocks
+        # emitted above), then C (tier n rows), then B (tier n columns)
+        for letter in ("A", "C", "B"):
+            for g in groups:
+                kk = int(Kk[g[0]]); cp = int(self.cls[Pp[g[0]]]); cj = int(self.cls[J[g[0]]])
+                deep = T_[g] == n
+                sel = ~deep if letter == "A" else deep
+                if not sel.any():
+                    continue
+                e = ex[kk]; eb = bool(isbK[kk])
+                if eb:
+                    X = Y = Qd[kk]
+                else:
+                    X = Qdag[kk] if e.type == "+" else Qd[kk]     # prev: rho_j <- rho_p
+                    Y = Qd[kk] if e.type == "+" else Qdag[kk]     # next: rho_p <- rho_j
+                gs = g[sel]
+                Sg = S_[gs].astype(np.int64); z = np.zeros(gs.size)
+                Fg = TF[gs].astype(np.int64)                 # fermionic tier of the child
+                if eb:
+                    # prev: n_k [ -i c_k (Q. - .Q) (R, RI) or c_k (Q. + .Q) (I) + c2_k (Q. + .Q) (RI) ]
+                    nk = Sg.astype(float)
+                    a1, b1 = ((nk + 0j, nk + 0j) if e.type == "I" else (-1j * nk, 1j * nk))
+                    a2, b2 = ((nk + 0j, nk + 0j) if e.type == "RI" else (z + 0j, z + 0j))
+                    n1 = np.full(gs.size, -1j); n2 = np.full(gs.size, 1j)   # next: -i [Q, .]
+                else:
+                    s2 = sgn(Sg + odd)
+                    a1, b1 = -1j * s2, z + 0j
+                    a2, b2 = z + 0j, 1j * s2 * sgn(Fg + 1 - odd)
+                    n1 = -1j * s2; n2 = -1j * s2 * sgn(Fg - odd)            # row ADO p (next)
+                jj, pp = J[gs], Pp[gs]
+                if letter in ("A", "C"):                     # prev: rho_j <- rho_p
+                    c1 = a1 * ck[kk] + a2 * coef2[kk]; c2 = b1 * ck[kk] + b2 * coef2[kk]
+                    emit_pair(letter, jj, pp, self._pre(X, cj, cp), self._post(X, cj, cp), c1, c2,
+                              (kk, a1, b1, a2, b2))
+                if letter in ("A", "B"):                     # next: rho_p <- rho_j
+                    emit_pair(letter, pp, jj, self._pre(Y, cp, cj), self._post(Y, cp, cj), n1, n2)
+            finalize(letter)
+        del J, Pp, Kk, S_, T_, TF, groups
+
+    def _coupling_pairs(self):
+        """All (child j, parent p = j - e_k) pairs: arrays J, P, K (exponent), S (fermionic:
+        fermionic members of j before k; bosonic: occupation n_k), T (tier of j), F
+        (fermionic tier of j).  A separate method, so that the large per-tier work arrays
+        are freed before the couplings are emitted."""
+        n = self.max_depth
         isbK = self._isb; Js, Ps, Ks, Ss, Ts, Fs = [], [], [], [], [], []
         Bn = self._binom; loc = self._loc; Cb = self._Cb; off = self._off
         for t in range(1, n + 1):
@@ -608,79 +698,9 @@ class CompressedHierarchy:
                 Ks.append(kcol[ok].astype(np.int16))
                 Ss.append(tag.astype(np.int8)); Ts.append(np.full(int(ok.sum()), t, np.int8))
                 Fs.append(tf[ok].astype(np.int8))
-        J = np.concatenate(Js); Pp = np.concatenate(Ps); Kk = np.concatenate(Ks)
-        S_ = np.concatenate(Ss); T_ = np.concatenate(Ts); TF = np.concatenate(Fs)
-        del Js, Ps, Ks, Ss, Ts, Fs
-        grp = Kk.astype(np.int64) * ncls + self.cls[Pp]
-        o = np.argsort(grp, kind="stable"); cuts = np.flatnonzero(np.diff(grp[o])) + 1; del grp
-        sgn = lambda v: 1.0 - 2.0 * (v % 2)
-        coef2 = self._coef2(ex)
-        for g in np.split(o, cuts):
-            kk = int(Kk[g[0]]); cp = int(self.cls[Pp[g[0]]]); cj = int(self.cls[J[g[0]]])
-            e = ex[kk]; eb = bool(isbK[kk])
-            if eb:
-                X = Y = Qd[kk]
-            else:
-                X = Qdag[kk] if e.type == "+" else Qd[kk]     # prev: rho_j <- rho_p
-                Y = Qd[kk] if e.type == "+" else Qdag[kk]     # next: rho_p <- rho_j
-            preX, postX = self._pre(X, cj, cp), self._post(X, cj, cp)
-            preY, postY = self._pre(Y, cp, cj), self._post(Y, cp, cj)
-            Sg = S_[g].astype(np.int64); Tg = T_[g].astype(np.int64); z = np.zeros(g.size)
-            Fg = TF[g].astype(np.int64)                  # fermionic tier of the child
-            if eb:
-                # prev: n_k [ -i c_k (Q. - .Q) (R, RI) or c_k (Q. + .Q) (I) + c2_k (Q. + .Q) (RI) ]
-                nk = Sg.astype(float)
-                a1, b1 = ((nk + 0j, nk + 0j) if e.type == "I" else (-1j * nk, 1j * nk))
-                a2, b2 = ((nk + 0j, nk + 0j) if e.type == "RI" else (z + 0j, z + 0j))
-                n1 = np.full(g.size, -1j); n2 = np.full(g.size, 1j)   # next: -i [Q, .]
-            else:
-                s2 = sgn(Sg + odd)
-                a1, b1 = -1j * s2, z + 0j
-                a2, b2 = z + 0j, 1j * s2 * sgn(Fg + 1 - odd)
-                n1 = -1j * s2; n2 = -1j * s2 * sgn(Fg - odd)            # row ADO p (next)
-            c1 = a1 * ck[kk] + a2 * coef2[kk]; c2 = b1 * ck[kk] + b2 * coef2[kk]
-            deep = Tg == n
-            for sel, qp, qn in ((~deep, "A", "A"), (deep, "C", "B")):
-                if not sel.any():
-                    continue
-                jj, pp = J[g][sel], Pp[g][sel]
-                emit_pair(qp, jj, pp, preX, postX, c1[sel], c2[sel],
-                          (kk, a1[sel], b1[sel], a2[sel], b2[sel]))
-                emit_pair(qn, pp, jj, preY, postY, n1[sel], n2[sel])
-        del J, Pp, Kk, S_, T_, TF, o
-        Ntot = self.Nc if fold else self.N
-        shapes = {"A": (Nkc, Nkc), "B": (Nkc, Ntot - Nkc), "C": (Ntot - Nkc, Nkc)}
-        self._plan = {}
-        for q in names[::-1]:
-            R, Cc, V = quad.pop(q)
-            if R:
-                r = np.concatenate(R); R.clear(); c = np.concatenate(Cc); Cc.clear()
-                v = np.concatenate(V); V.clear()
-            else:
-                r = c = np.zeros(0, np.int32); v = np.zeros(0, complex)
-            shape = shapes[q[0]]
-            if not keep:
-                M = sp.csr_matrix((v, (r, c)), shape=shape); del r, c, v
-                M.sum_duplicates(); M.eliminate_zeros(); M.sort_indices()
-                setattr(self, q, M); continue
-            # keep_plan: CSR built by hand so that every stored entry has one recipe
-            order = np.lexsort((c, r))
-            rs, cs = r[order], c[order]
-            if rs.size > 1 and np.any((rs[1:] == rs[:-1]) & (cs[1:] == cs[:-1])):
-                raise RuntimeError("duplicate entries: value plan not applicable")
-            indptr = np.r_[0, np.cumsum(np.bincount(rs, minlength=shape[0]))]
-            M = sp.csr_matrix((v[order], cs, indptr), shape=shape)
-            inv = np.empty_like(order); inv[order] = np.arange(order.size)
-            P = plan[q]
-            kind = np.concatenate(P["kind"]) if P["kind"] else np.zeros(0, np.int8)
-            pl = dict(pos1=inv[kind == 1].astype(np.int64), pos2=inv[kind == 2].astype(np.int64))
-            pl["k"] = np.concatenate(P["k"]) if P["k"] else np.zeros(0, np.int16)
-            pl["u1"] = np.concatenate(P["u1"]) if P["u1"] else np.zeros(0, complex)
-            pl["u2"] = np.concatenate(P["u2"]) if P["u2"] else np.zeros(0, complex)
-            for key in ("li", "isd", "ado", "f"):
-                pl[key] = np.concatenate(P[key]) if P[key] else np.zeros(0)
-            self._plan[q] = pl; plan.pop(q)
-            setattr(self, q, M)
+        cat = lambda L, dt: np.concatenate(L) if L else np.zeros(0, dt)
+        return (cat(Js, np.int32), cat(Ps, np.int32), cat(Ks, np.int16), cat(Ss, np.int8),
+                cat(Ts, np.int8), cat(Fs, np.int8))
 
     def _coef2(self, ex):
         """Second coefficient of each exponent in the previous-tier coupling: conj(c of the
@@ -993,13 +1013,12 @@ class CompressedTwoLevel:
         Td = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))),
                            shape=(Nu, Nu))
         self.Tdinv = _batched_block_inverse(Td, st, sz); del Td
-        S2 = Szz.tocsr() - self.Szu @ (self.Tdinv @ self.Suz)
-        self.coarse_size = S2.shape[0]
+        S2 = [Szz.tocsr() - self.Szu @ (self.Tdinv @ self.Suz)]; del Szz
+        self.coarse_size = S2[0].shape[0]
         zado = np.flatnonzero(h.tier < n - 1)
         # the coarse LU fills in almost completely: dense when small, recursive otherwise
         self.lu = MultilevelCoarse(S2, h.offset[zado], h.size[zado], h.tier[zado], dense_bytes)
         self.levels = self.lu.levels + 1
-        del S2
         self.setup_s = time.perf_counter() - t0
 
     def apply(self, r):
@@ -1023,7 +1042,10 @@ class MultilevelCoarse:
     coarse solve of the two-level preconditioner."""
 
     def __init__(self, M, starts, sizes, tiers, dense_bytes=4 * 2 ** 20, level=0):
-        M = sp.csr_matrix(M); n = M.shape[0]; self.level = level; self.size = n
+        # M may be handed over as a one-element list, so that this frame holds the only
+        # reference and the matrix is freed as soon as its blocks have been taken
+        M = sp.csr_matrix(M.pop() if isinstance(M, list) else M); n = M.shape[0]
+        self.level = level; self.size = n
         item = 16 if np.iscomplexobj(M.data) else 8
         top = int(tiers.max()) if tiers.size else 0
         if n * n * item <= dense_bytes or top == 0:
@@ -1043,7 +1065,7 @@ class MultilevelCoarse:
         Td = sp.csr_matrix((Muu.data[k], (Muu.row[k], Muu.col[k])), shape=Muu.shape); del Muu
         self.Tdinv = _batched_block_inverse(Td, ust, usz); del Td
         self.Mzu, self.Muz = Mzu, Muz
-        M2 = (Mzz - Mzu @ (self.Tdinv @ Muz)).tocsr(); del M, Mzz
+        M2 = [(Mzz - Mzu @ (self.Tdinv @ Muz)).tocsr()]; del M, Mzz
         zb = ~u_blk
         self.child = MultilevelCoarse(M2, starts[zb], sizes[zb], tiers[zb], dense_bytes, level + 1)
         self.levels = self.child.levels
@@ -1143,7 +1165,7 @@ class ConjugateTwoLevel:
         sz = h._ccount[h.offset[u_ado] + h.size[u_ado]] - h._ccount[h.offset[u_ado]]
         gid = np.repeat(np.arange(u_ado.size), sz)
         parts = []
-        Auu = Ar[z2:, z2:].tocoo(); g2 = np.repeat(gid, 2)
+        Auu = Ar[z2:, z2:].tocoo(); del Ar; g2 = np.repeat(gid, 2)
         m = g2[Auu.row] == g2[Auu.col]
         parts.append(sp.csr_matrix((Auu.data[m], (Auu.row[m], Auu.col[m])), shape=(2 * Nu,) * 2))
         del Auu
@@ -1174,13 +1196,12 @@ class ConjugateTwoLevel:
             sp.csr_matrix((np.ones(fix_u.size), (fix_u, fix_u)), shape=(2 * Nu,) * 2)
         del parts
         self.Tdinv = _batched_block_inverse(Td, 2 * st, 2 * sz); del Td
-        S2 = Szz.tocsr() - self.Szu @ (self.Tdinv @ self.Suz); del Szz
-        self.coarse_size = S2.shape[0]
+        S2 = [Szz.tocsr() - self.Szu @ (self.Tdinv @ self.Suz)]; del Szz
+        self.coarse_size = S2[0].shape[0]
         za = h.cado[h.tier[h.cado] < n - 1]
         zst = 2 * (h._ccount[h.offset[za]]); zsz = 2 * (h._ccount[h.offset[za] + h.size[za]] - h._ccount[h.offset[za]])
         self.lu = MultilevelCoarse(S2, zst, zsz, h.tier[za], dense_bytes)
         self.levels = self.lu.levels + 1
-        del S2
         self.setup_s = time.perf_counter() - t0
 
     def apply(self, r):
