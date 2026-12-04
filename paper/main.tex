@@ -65,8 +65,8 @@ contains the stationary state, which we identify automatically from the
 charges conserved by the system Hamiltonian and shifted by the system--bath
 coupling, assemble the hierarchy directly on this sector, and keep one ADO of
 each pair related by Hermitian conjugation. We extend the two-level
-preconditioner recursively to a multilevel one and bound its error by the
-truncation errors of its levels.
+preconditioner recursively to a multilevel one, which removes the quadratic
+cost of the coarse factorisation.
 
 Numerical experiments on fermionic and bosonic systems demonstrate speed-ups of
 up to two orders of magnitude relative to sparse direct solves of the full
@@ -2825,42 +2825,20 @@ E^{(\ell)} =
 \qquad E^{(L)} = 0 ,
 \label{eq:ml-recursion}
 \end{equation}
-which for $L = 2$ reproduces Eq.~\eqref{eq:rc-iteration}. The truncation error
-of each level therefore enters through the power $(J^{(\ell)})^{m_\ell+1}$, as
-in the two-level case, and the errors of the levels accumulate as follows.
-
-\begin{theorem}[Multilevel error bound]\label{thm:multilevel}
-For each level $\ell < L$, let $q_\ell$ be the bound $q_w$ of
-Theorem~\ref{thm:neumann} for $J^{(\ell)}$ with weights $w_\ell$, and define the
-norm $\|(z, v)\|_{(\ell)} = \max(\|z\|_{(\ell+1)}, \|v\|_{w_\ell})$, with any
-norm at level $L$. Let
-\begin{equation}
-\beta_\ell = \big\|P^{(\ell)}S^{(\ell)}_{vz}\big\| , \qquad
-\gamma_\ell = \big\|\mathcal P^{(\ell+1)}S^{(\ell)}_{zv}\big\| ,
-\end{equation}
-in the norms induced between tiers $z$ and $v$ of level $\ell$. Then
-\begin{equation}
-\big\|I - \mathcal P^{(1)}S_E\big\|_{(1)} \le \varepsilon_{\mathrm{ML}} \equiv
-\sum_{\ell=1}^{L-1} \Bigg[\prod_{i=1}^{\ell} (1 + \beta_i)\Bigg]
-\max(1, \gamma_\ell)\, q_\ell^{m_\ell+1} .
-\label{eq:ml-bound}
-\end{equation}
-If $\varepsilon_{\mathrm{ML}} < 1$, the residual correction with
-$\mathcal P^{(1)}$ converges for every initial approximation, and the residuals
-of right-preconditioned GMRES satisfy
-$\|e_x - S_Ex_k\|_2 \le C\,\varepsilon_{\mathrm{ML}}^k$, with a constant $C$
-that depends on $S_E$ and on the equivalence between $\|\cdot\|_{(1)}$ and the
-Euclidean norm, but not on $k$.
-\end{theorem}
-
-The proof is given in Appendix~\ref{app:multilevel}. Each level contributes a
-term proportional to its own Neumann truncation error $q_\ell^{m_\ell+1}$,
-amplified by the transfer norms of the levels above it. The orders $m_\ell$ can
-therefore be chosen level by level so that each term remains below a prescribed
-fraction of the total. As for Theorem~\ref{thm:neumann}, the bound is
-sufficient but not necessary. GMRES can converge when $\varepsilon_{\mathrm{ML}}
-\ge 1$, and its iteration count depends on the whole spectrum of
-$S_E\mathcal P^{(1)}$.
+which for $L = 2$ reproduces Eq.~\eqref{eq:rc-iteration} and is derived in
+Appendix~\ref{app:multilevel}. The truncation error of each level therefore
+enters through the power $(J^{(\ell)})^{m_\ell+1}$, as in the two-level case,
+and the error of a coarse level reaches the finer ones only through the
+transfer blocks $P^{(\ell)}S^{(\ell)}_{vz}$ and
+$\mathcal P^{(\ell+1)}S^{(\ell)}_{zv}$. Combining Theorem~\ref{thm:neumann} at
+each level with norms of these blocks gives a bound on
+$\|I - \mathcal P^{(1)}S_E\|$, but not a useful one. The second block contains
+the coarse inverse of a nearly singular stationary problem, and its norm, from
+about $50$ to $10^5$ on our benchmarks, makes such a bound exceed one although
+$q_\ell \le 0.5$ at every level. The observed contraction is much stronger. For
+the Anderson model and the bosonic chain with two to four levels, the spectral
+radius of $I - \mathcal P^{(1)}S_E$ lies between $0.08$ and $0.67$, and GMRES
+converges in 6 to 18 iterations.
 
 \paragraph{Implementation.} We use $m_\ell = 0$ at every level and stop the
 recursion at the first level whose operator can be factorised densely within a
@@ -3911,11 +3889,16 @@ templates without storing them would reduce the remainder, but it requires
 compiled kernels to avoid slowing down each iteration.
 
 The multilevel construction of Sec.~\ref{sec:multilevel} removes the quadratic
-cost of the coarse factorisation, but its convergence guarantee,
-Theorem~\ref{thm:multilevel}, is a sufficient condition whose constants we have
-not evaluated on the benchmarks, and each added level slightly increases the
-number of GMRES iterations. Neumann orders chosen level by level, as the bound
-suggests, are a natural refinement.
+cost of the coarse factorisation, but it has no convergence guarantee that
+applies to our problems, and each added level slightly increases the number of
+GMRES iterations. In hierarchies with many bosonic tiers, the number of levels
+grows with the depth, and so does the number of iterations: 26 at
+$N_b = 10$ and 39 at $N_b = 20$ for the vibrational model of
+Sec.~\ref{sec:applications} with two Padé terms per lead. Blocks that contain
+one fermionic configuration together with its whole bosonic ladder, solved
+exactly, keep the count at 12 and 14, but the block that contains $\rho$ must
+then include the first fermionic tier, and its sparse factorisation costs far
+more than it saves. A cheap solver for this block is left for future work.
 
 The restriction uses only $U(1)$ charges that are diagonal in the
 computational basis, and applies to fermionic baths only, since a charge of a
