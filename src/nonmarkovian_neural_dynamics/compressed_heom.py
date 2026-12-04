@@ -983,7 +983,8 @@ class CompressedTwoLevel:
     factors fill in almost completely).  With n = 1 there is
     no coarse level and the (small) reduced system is factorised directly."""
 
-    def __init__(self, R: CompressedReducedSystem, chunk=2000, dense_bytes=4 * 2 ** 20):
+    def __init__(self, R: CompressedReducedSystem, chunk=2000, dense_bytes=4 * 2 ** 20,
+                 neumann_coarse=0):
         t0 = time.perf_counter()
         h = R.h; n = h.max_depth; self.R = R
         Nz = int(h.size[h.tier < n - 1].sum()); self.Nz = Nz
@@ -1025,7 +1026,8 @@ class CompressedTwoLevel:
         self.coarse_size = S2[0].shape[0]
         zado = np.flatnonzero(h.tier < n - 1)
         # the coarse LU fills in almost completely: dense when small, recursive otherwise
-        self.lu = MultilevelCoarse(S2, h.offset[zado], h.size[zado], h.tier[zado], dense_bytes)
+        self.lu = MultilevelCoarse(S2, h.offset[zado], h.size[zado], h.tier[zado], dense_bytes,
+                                   neumann=neumann_coarse)
         self.levels = self.lu.levels + 1
         self.setup_s = time.perf_counter() - t0
 
@@ -1049,7 +1051,7 @@ class MultilevelCoarse:
     V-cycle), so the outer GMRES needs no flexible variant.  With one level it is the exact
     coarse solve of the two-level preconditioner."""
 
-    def __init__(self, M, starts, sizes, tiers, dense_bytes=4 * 2 ** 20, level=0):
+    def __init__(self, M, starts, sizes, tiers, dense_bytes=4 * 2 ** 20, level=0, neumann=0):
         # M may be handed over as a one-element list, so that this frame holds the only
         # reference and the matrix is freed as soon as its blocks have been taken
         M = sp.csr_matrix(M.pop() if isinstance(M, list) else M); n = M.shape[0]
@@ -1070,21 +1072,32 @@ class MultilevelCoarse:
         ust = starts[u_blk] - nz; usz = sizes[u_blk]
         gid = np.repeat(np.arange(usz.size), usz)
         k = gid[Muu.row] == gid[Muu.col]
-        Td = sp.csr_matrix((Muu.data[k], (Muu.row[k], Muu.col[k])), shape=Muu.shape); del Muu
+        Td = sp.csr_matrix((Muu.data[k], (Muu.row[k], Muu.col[k])), shape=Muu.shape)
+        self.neumann = int(neumann)
+        self.Muu = Muu.tocsr() if self.neumann > 0 else None; del Muu
         self.Tdinv = _batched_block_inverse(Td, ust, usz); del Td
         self.Mzu, self.Muz = Mzu, Muz
         M2 = [(Mzz - Mzu @ (self.Tdinv @ Muz)).tocsr()]; del M, Mzz
         zb = ~u_blk
-        self.child = MultilevelCoarse(M2, starts[zb], sizes[zb], tiers[zb], dense_bytes, level + 1)
+        self.child = MultilevelCoarse(M2, starts[zb], sizes[zb], tiers[zb], dense_bytes, level + 1,
+                                      neumann)
         self.levels = self.child.levels
+
+    def _smooth(self, r):
+        """T_d^{-1} r, or its order-m Neumann refinement towards M_uu^{-1} r (m Richardson
+        steps from T_d^{-1} r)."""
+        x = pmv(self.Tdinv, r)
+        for _ in range(self.neumann):
+            x += pmv(self.Tdinv, r - pmv(self.Muu, x))
+        return x
 
     def solve(self, r):
         if self.child is None:
             return self.lu.solve(r)
         nz = self.nz; rz, ru = r[:nz], r[nz:]
-        u1 = pmv(self.Tdinv, ru)
+        u1 = self._smooth(ru)
         z = self.child.solve(rz - pmv(self.Mzu, u1))
-        return np.concatenate([z, u1 - pmv(self.Tdinv, pmv(self.Muz, z))])
+        return np.concatenate([z, u1 - self._smooth(pmv(self.Muz, z))])
 
 
 class _DenseLU:
@@ -1153,7 +1166,8 @@ class ConjugateTwoLevel:
     T_d block diagonal over the canonical ADOs of tier n-1 (real 2m x 2m blocks), dense real
     LU of the coarse operator on tiers 0..n-2."""
 
-    def __init__(self, R: ConjugateReducedSystem, chunk=1000, dense_bytes=4 * 2 ** 20):
+    def __init__(self, R: ConjugateReducedSystem, chunk=1000, dense_bytes=4 * 2 ** 20,
+                 neumann_coarse=0):
         t0 = time.perf_counter()
         h = R.h; n = h.max_depth; self.R = R
         Nz = int(h._ccount[int(h.size[h.tier < n - 1].sum())]); self.Nz = Nz
@@ -1208,7 +1222,7 @@ class ConjugateTwoLevel:
         self.coarse_size = S2[0].shape[0]
         za = h.cado[h.tier[h.cado] < n - 1]
         zst = 2 * (h._ccount[h.offset[za]]); zsz = 2 * (h._ccount[h.offset[za] + h.size[za]] - h._ccount[h.offset[za]])
-        self.lu = MultilevelCoarse(S2, zst, zsz, h.tier[za], dense_bytes)
+        self.lu = MultilevelCoarse(S2, zst, zsz, h.tier[za], dense_bytes, neumann=neumann_coarse)
         self.levels = self.lu.levels + 1
         self.setup_s = time.perf_counter() - t0
 
