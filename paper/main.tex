@@ -59,7 +59,7 @@ the physical tier and its couplings into the preconditioner, this approach
 overcomes convergence difficulties encountered with conventional block-Jacobi
 preconditioning. We also develop a symmetry-preserving implementation of the
 spectral inverse, preventing the amplification of rounding errors across
-symmetry sectors that can otherwise significantly slow Krylov convergence.
+symmetry sectors that can otherwise slow Krylov convergence.
 Finally, we restrict the stationary problem to the symmetry sector that
 contains the stationary state, which we identify automatically from the
 charges conserved by the system Hamiltonian and shifted by the system--bath
@@ -80,7 +80,7 @@ relative to block-Jacobi preconditioning of the reduced system. It also achieves
 convergence to a residual tolerance of $10^{-12}$ in systems where conventional
 block-Jacobi preconditioning fails.
 
-For the Anderson impurity model, the restriction reduces the reduced system by
+For the Anderson impurity model, the restriction shrinks the reduced system by
 a further factor of about 13 without changing the iteration counts, and the
 conjugate-pair folding halves it again.
 Compared with the specialised stationary solvers of HEOM-QUICK2, the
@@ -91,9 +91,11 @@ smaller. It converges in all 16 tested physical parameter configurations with
 its default settings, whereas with theirs the HEOM-QUICK2 solvers fail in 1
 (TFQMR), 4 (Jacobi) and 14 (BiCG) of them, and the Jacobi solver converges in
 all only after its damping is tuned. Its peak memory remains 3.2 to 3.6 times
-that of HEOM-QUICK2, mostly the Python runtime. The practical benefits of the reduction are further
-demonstrated in steady-state quantum transport and correlated-quench
-simulations.
+that of HEOM-QUICK2, partly owing to the Python runtime. For mixed fermionic and
+bosonic hierarchies, the solver is up to three orders of magnitude faster than
+the direct solver of QuTiP and handles hierarchies for which the latter runs
+out of memory. We apply the methods to steady-state quantum transport,
+including vibration-assisted transport, and to correlated-quench simulations.
 \end{abstract}
 
 \section{Introduction}
@@ -191,7 +193,8 @@ symmetry sectors during Krylov iterations and show how preserving these
 symmetries improves numerical convergence. We then restrict the stationary
 problem to the sector containing the stationary state, using conserved charges
 that are identified automatically, and assemble the hierarchy directly on that
-sector.
+sector. Hermitian conjugation relates pairs of ADOs, and keeping one ADO of each
+pair halves the remaining unknowns.
 
 We then investigate whether the dimensional reduction can be extended to
 subsequent tiers of the hierarchy. Although the couplings introduced by the
@@ -200,14 +203,17 @@ show that the corresponding inverse can be efficiently approximated. We
 establish sufficient conditions for the convergence of this approximation and
 use it to construct a two-level preconditioner that retains the exact stationary
 equations while improving the efficiency and robustness of their numerical
-solution.
+solution. We extend this preconditioner recursively to a multilevel one, which
+avoids factorising the full coarse operator in deeper hierarchies, and reuse its
+components across sequences of related stationary problems, such as parameter
+sweeps.
 
-We assess the performance of these methods on a range of fermionic and bosonic
-systems and compare them with existing stationary solvers, including those
+We assess the performance of these methods on fermionic, bosonic and mixed
+fermionic--bosonic systems and compare them with existing stationary solvers, including those
 implemented in QuTiP, HierarchicalEOM.jl and HEOM-QUICK2. Finally, we examine
-the practical benefits of the reduction in steady-state quantum transport and
-simulations of quantum dynamics starting from correlated system--bath
-equilibrium.
+the reduction in steady-state quantum transport, including vibration-assisted
+transport, and in simulations of quantum dynamics starting from correlated
+system--bath equilibrium.
 
 \section{Mathematical formulation of HEOM}\label{sec:formulation}
 
@@ -1166,7 +1172,7 @@ completed benchmarks; the out-of-memory failure and the run stopped after
 \label{tab:direct-qutip}
 \end{table}
 
-The computational advantage of the reduction increases substantially with the
+The computational advantage of the reduction grows with the
 size of the hierarchy in these benchmarks [Fig.~\ref{fig:speed}(a)]. For the system containing $87{,}824$
 unknowns, the reduced solver is approximately 115 times faster on the local
 machine and 159 times faster on the cloud virtual machine. For larger
@@ -1413,7 +1419,7 @@ $\|Ly\|_\infty \le 2\times10^{-11}$.}
 \label{tab:conv-precond}
 \end{table}
 
-The introduction of block-Jacobi preconditioning substantially improves the
+The introduction of block-Jacobi preconditioning improves the
 convergence of GMRES [Fig.~\ref{fig:speed}(c)], reducing the number of iterations required to solve the
 full hierarchy by approximately a factor of four to five. However, this also
 changes the computational benefits of the dimensional reduction.
@@ -1699,7 +1705,7 @@ We compare three implementations of the local inverse:
 For the number-conserving model, the reduced operators obtained using the
 explicit and spectral inverses agree to a relative difference of approximately
 $8\times10^{-16}$ when applied to random vectors. Nevertheless, their behaviour
-within GMRES differs substantially.
+within GMRES differs markedly.
 
 \begin{table}[!htbp]
 \centering\small
@@ -2103,16 +2109,16 @@ factors and leave the fermionic occupations unchanged, so the map
 $\mathcal J$ of Eq.~\eqref{eq:conjugation}, with $t$ and $\pi(\mathbf n)$
 taken over the fermionic exponents only, commutes with the generator under the
 conditions of Proposition~\ref{prop:conjugate} for the fermionic exponents and
-those stated above for the bosonic ones. The restriction also applies: the
-bosonic coupling operators must conserve the charges, as the occupation of the
-dot does, while the fermionic leads exchange charge with the system and the
+those stated above for the bosonic ones. The restriction also applies when the
+bosonic coupling operators conserve the charges, as the occupation of the dot
+does. The fermionic leads then exchange charge with the system, and the
 stationary state remains unique. For an Anderson impurity with $N_{\mathrm P} = 7$
 and a Drude--Lorentz bath on the dot occupation at $N = 4$, the hierarchy
 contains $54{,}151$ ADOs. The restriction keeps the two charges of the Anderson
 model, and folding reduces the unknowns of the restricted hierarchy from
 $59{,}964$ to $30{,}444$.
 Against the direct sparse solve of QuTiP's \texttt{HEOMSolver} on this model
-with one lead per spin and an underdamped bath, the stationary solution is 4 to
+with one lead per spin and an underdamped bath, our solver is 4 to
 1{,}100 times faster for hierarchies of 500 to $5{,}615$ ADOs, with peak memory
 of 64 to 70\,MiB against 155\,MiB to 1.9\,GiB. At $18{,}609$ ADOs the direct
 factorisation exceeds 6\,GiB, whereas our solver takes 0.08\,s and 81\,MiB,
@@ -2140,11 +2146,12 @@ $N_{\mathrm f} = N$ and $N_{\mathrm b} = 1$. We reproduce its bath exponents to
 all printed digits. In the version compared in Sec.~\ref{sec:hq2}, the option
 requires dense storage and TFQMR without preconditioning. For the Anderson
 model of that section with a Drude heat bath on the dot occupation, TFQMR did
-not reduce the residual within $4\times10^{4}$ iterations at $N = 2$ and $3$,
-nor within $3\times10^{3}$ iterations when the heat-bath coupling is set to zero,
-for which the solution without heat bath is recovered in 200 iterations,
-and the time propagation does not include the heat-bath terms, so we could not
-obtain a stationary reference from HEOM-QUICK2 for a timing comparison. Our
+not reduce the residual within $4\times10^{4}$ iterations at $N = 2$ and $3$.
+It also failed within $3\times10^{3}$ iterations with the heat-bath coupling
+set to zero, a case that the solver without the heat-bath option converges in
+200 iterations. The time propagation of this version does not include the
+heat-bath terms either, so we could not obtain a stationary reference from
+HEOM-QUICK2 for a timing comparison. Our
 solver converges for the same truncation at $N = 3$ in 8 iterations and
 0.03\,s on a cloud virtual machine.
 
@@ -2750,7 +2757,7 @@ the approximation of $T^{-1}$ reduces to
 P_0 = T_{\mathrm d}^{-1} .
 \end{equation}
 Nevertheless, the resulting two-level preconditioner $\mathcal P_0$ differs
-substantially from the conventional block-Jacobi preconditioner introduced in
+markedly from the conventional block-Jacobi preconditioner introduced in
 Sec.~\ref{sec:conv-precond}. Block Jacobi approximates the hierarchy as a
 collection of independent local ADO blocks and leaves the physical tier
 unpreconditioned. In contrast, the two-level approach incorporates the physical
@@ -2761,7 +2768,7 @@ coupling to the remaining hierarchy, independently inverting the local blocks
 cannot fully account for the mechanism determining the stationary state. By including the
 physical tier within a coupled coarse problem, the two-level preconditioner
 avoids the need to invert its local block independently. As we show in the
-following subsection, this modification alone can substantially improve
+following subsection, this modification alone improves
 convergence, even without including higher-order terms in the Neumann
 approximation.
 
@@ -2889,8 +2896,8 @@ is rebuilt and GMRES continues from the current iterate.
 \paragraph{Initial guess.} GMRES starts from the stationary solution of the
 previous parameter value, that is, the reduced vector of all retained ADOs,
 instead of from zero. Linear extrapolation from the two previous points is also
-available, but it reduced the iteration count without reducing the total
-computation time in our tests.
+available; in our tests it reduced the iteration count but changed the total
+computation time by less than 5\%.
 
 The stopping criterion of each solve is the same as for an independent
 calculation, so the reuse of these components changes neither the convergence
@@ -3163,8 +3170,8 @@ demonstrate the reproducibility of the convergence behaviour across the two
 implementations, while illustrating the importance of choosing an appropriate
 representation and factorisation strategy for the coarse problem.
 
-HEOMTierElimination.jl also contains a port of the restricted solver
-(\texttt{steadystate\_restricted}), with the deepest-tier elimination, the
+{\sloppy HEOMTierElimination.jl also contains a port of the restricted solver, the
+function \texttt{steadystate\_restricted}, with the deepest-tier elimination, the
 two-level and multilevel preconditioner and parameter sweeps, applied to the
 generator assembled by HierarchicalEOM.jl for fermionic, bosonic and mixed
 baths. Instead of identifying charges, it takes as the physical sector the
@@ -3179,7 +3186,7 @@ $9/4$ and $5/5$, after the generator has been built (local machine, Windows,
 one thread). In this implementation, one Neumann step on the coarse levels
 ($m_\ell = 1$ for $\ell \ge 2$) reduces the iteration count by 20 to 25\%
 at equal or lower cost and is the default; in the Python implementation the
-same step costs 10 to 40\% more time, and its default remains $m_\ell = 0$.
+same step costs 10 to 40\% more time, and its default remains $m_\ell = 0$.\par}
 
 \subsection{Comparison with HEOM-QUICK2}\label{sec:hq2}
 
@@ -3263,38 +3270,38 @@ therefore different quantities and are not directly comparable. We instead
 compare the physical observable $\langle n_\uparrow\rangle$ of each code with
 a reference converged to the rounding level, obtained with our solver at
 $\|e_x - S_E x\|_2 \le 10^{-18}$ in both representations and, up to
-$N_p = 9$ at depth four, with a sparse LU factorisation of the restricted
+$N_{\mathrm P} = 9$ at depth four, with a sparse LU factorisation of the restricted
 reduced system; the three references agree to within $4\times10^{-15}$. The two
 representations of our solver give the same $\langle n_\uparrow\rangle$ to
 within $10^{-13}$.
 
 \begin{table}[!htbp]
 \centering\footnotesize
-\setlength{\tabcolsep}{2.5pt}
+\setlength{\tabcolsep}{1.7pt}
 \begin{tabular}{lllrrrrrc}
 \toprule
 $N_{\mathrm P}$ & $N$ & method & solver phase (s) & end to end (s) & iter. & memory & unknowns & own residual\\
 \midrule
-5 & 4 & \textbf{two-level{,} restricted} & \textbf{0.02 (0.02--0.02)} & \textbf{0.05 (0.05--0.06)} & 6 & 75 MiB & 1{,}492 & $1.5\times10^{-15}$\\
- &  & two-level{,} unrestricted & 0.39 (0.36--0.40) & 1.21 (1.17--1.28) & 6 & 400 MiB & 37{,}200 & $1.5\times10^{-15}$\\
+5 & 4 & \textbf{two-level, restricted} & \textbf{0.02 (0.02--0.02)} & \textbf{0.05 (0.05--0.06)} & 6 & 75 MiB & 1{,}492 & $1.5\times10^{-15}$\\
+ &  & two-level, unrestricted & 0.39 (0.36--0.40) & 1.21 (1.17--1.28) & 6 & 400 MiB & 37{,}200 & $1.5\times10^{-15}$\\
  &  & HEOM-QUICK2 TFQMR & 0.89 (0.86--0.92) & 1.47 (1.47--1.52) & 200 & 22 MiB & 13{,}492 & $2.5\times10^{-11}$\\
  &  & HEOM-QUICK2 Jacobi & 0.74 (0.73--0.75) & 1.32 (1.32--1.37) & 150 & 21 MiB & 13{,}492 & $3.0\times10^{-12}$\\
 \midrule
-7 & 4 & \textbf{two-level{,} restricted} & \textbf{0.04 (0.03--0.04)} & \textbf{0.10 (0.09--0.10)} & 8 & 83 MiB & 3{,}396 & $7.2\times10^{-16}$\\
- &  & two-level{,} unrestricted & 1.23 (1.11--1.27) & 3.83 (3.38--4.04) & 6 & 891 MiB & 87{,}824 & $2.8\times10^{-15}$\\
+7 & 4 & \textbf{two-level, restricted} & \textbf{0.04 (0.03--0.04)} & \textbf{0.10 (0.09--0.10)} & 8 & 83 MiB & 3{,}396 & $7.2\times10^{-16}$\\
+ &  & two-level, unrestricted & 1.23 (1.11--1.27) & 3.83 (3.38--4.04) & 6 & 891 MiB & 87{,}824 & $2.8\times10^{-15}$\\
  &  & HEOM-QUICK2 TFQMR & 3.14 (3.13--3.17) & 3.93 (3.88--3.93) & 250 & 28 MiB & 39{,}844 & $2.5\times10^{-12}$\\
  &  & HEOM-QUICK2 Jacobi & 2.81 (2.79--2.83) & 3.58 (3.57--3.62) & 200 & 25 MiB & 39{,}844 & $9.9\times10^{-13}$\\
 \midrule
-9 & 4 & \textbf{two-level{,} restricted} & \textbf{0.07 (0.06--0.07)} & \textbf{0.18 (0.17--0.19)} & 8 & 104 MiB & 6{,}484 & $8.2\times10^{-16}$\\
- &  & two-level{,} unrestricted & 3.28 (3.05--4.02) & 10.05 (8.87--10.93) & 6 & 2032 MiB & 171{,}216 & $1.5\times10^{-15}$\\
+9 & 4 & \textbf{two-level, restricted} & \textbf{0.07 (0.06--0.07)} & \textbf{0.18 (0.17--0.19)} & 8 & 104 MiB & 6{,}484 & $8.2\times10^{-16}$\\
+ &  & two-level, unrestricted & 3.28 (3.05--4.02) & 10.05 (8.87--10.93) & 6 & 2032 MiB & 171{,}216 & $1.5\times10^{-15}$\\
  &  & HEOM-QUICK2 TFQMR & 7.34 (7.25--7.71) & 8.49 (8.39--8.90) & 250 & 42 MiB & 93{,}444 & $1.9\times10^{-11}$\\
  &  & HEOM-QUICK2 Jacobi & 4.96 (4.94--5.10) & 6.08 (6.08--6.24) & 150 & 32 MiB & 93{,}444 & $1.1\times10^{-11}$\\
 \midrule
-5 & 5 & \textbf{two-level{,} restricted} & \textbf{0.05 (0.05--0.05)} & \textbf{0.12 (0.11--0.12)} & 6 & 100 MiB & 7{,}276 & $7.0\times10^{-16}$\\
+5 & 5 & \textbf{two-level, restricted} & \textbf{0.05 (0.05--0.05)} & \textbf{0.12 (0.11--0.12)} & 6 & 100 MiB & 7{,}276 & $7.0\times10^{-16}$\\
  &  & HEOM-QUICK2 TFQMR & 5.04 (5.03--5.07) & 6.13 (6.08--6.18) & 250 & 34 MiB & 46{,}924 & $6.4\times10^{-12}$\\
  &  & HEOM-QUICK2 Jacobi & 3.49 (3.47--3.51) & 4.58 (4.53--4.58) & 150 & 30 MiB & 46{,}924 & $2.9\times10^{-12}$\\
 \midrule
-7 & 5 & \textbf{two-level{,} restricted} & \textbf{0.18 (0.17--0.20)} & \textbf{0.40 (0.39--0.43)} & 8 & 192 MiB & 22{,}132 & $7.2\times10^{-16}$\\
+7 & 5 & \textbf{two-level, restricted} & \textbf{0.18 (0.17--0.20)} & \textbf{0.40 (0.39--0.43)} & 8 & 192 MiB & 22{,}132 & $7.2\times10^{-16}$\\
  &  & HEOM-QUICK2 TFQMR & 18.86 (18.67--19.16) & 21.54 (21.38--21.88) & 250 & 77 MiB & 172{,}324 & $9.1\times10^{-11}$\\
  &  & HEOM-QUICK2 Jacobi & 17.20 (17.13--17.23) & 19.88 (19.78--19.93) & 200 & 59 MiB & 172{,}324 & $6.6\times10^{-12}$\\
 \bottomrule
@@ -3519,7 +3526,7 @@ Fig.~\ref{fig:speed}(d).
 For the spinful model, the inversion of the local blocks accounts for most of
 the reduction cost at depth $N = 2$: 0.80 of 0.93\,s for $N_{\mathrm P} = 1$ and
 2.05 of 2.38\,s for $N_{\mathrm P} = 2$. The reduced solve nevertheless remains
-substantially cheaper than the full factorisation. This provides a practical
+much cheaper than the full factorisation. This provides a practical
 motivation for the spectral inversion approach developed in
 Sec.~\ref{sec:spectral}.
 
@@ -3665,7 +3672,7 @@ $V = 1.0$ and $1.6$\,meV by at most $0.12\%$. Each sweep of 61 bias points
 converges at every point and takes 16 to 17\,s (6\,s without the mode) with a
 peak memory of 0.43\,GiB (local machine, one thread).
 
-With a single depth limit, stronger vibronic coupling is costly: at
+With a single depth limit, stronger vibronic coupling is costly. At
 $g/\omega_0 = 1$ the current still changes by about $1\%$ between $N = 8$ and
 $N = 9$, where the hierarchy already contains $6.6\times10^5$ ADOs for
 $N_{\mathrm P} = 3$. The fermionic exponents converge at a much smaller depth
@@ -3917,11 +3924,11 @@ retaining the couplings neglected by conventional block Jacobi.
 The numerical comparison with HEOM-QUICK2 also illustrates how the
 representation of the hierarchy influences the overall performance of
 stationary solvers. Restricting our solver to the physical sector, as
-HEOM-QUICK2 does through its symmetry-adapted storage, reduced its end-to-end
-time by factors of 15 to 23 with unchanged iteration counts. Combined with the
-reduction and the two-level preconditioner, this makes our solver faster than
-HEOM-QUICK2 in all tested configurations. Folding conjugate pairs of ADOs, as
-HEOM-QUICK2 also does, halves the remaining unknowns. HEOM-QUICK2 still
+HEOM-QUICK2 does through its symmetry-adapted storage, and folding conjugate
+pairs of ADOs, as HEOM-QUICK2 also does, together with the multilevel coarse
+solve, reduced its end-to-end time by factors of 24 to 56 at $N = 4$.
+Combined with the reduction and the two-level preconditioner, this makes our
+solver faster than HEOM-QUICK2 in all tested configurations. HEOM-QUICK2 still
 requires less memory, owing to its generator-free implementation and its
 compiled runtime.
 
@@ -3936,9 +3943,9 @@ The multilevel construction of Sec.~\ref{sec:multilevel} removes the quadratic
 cost of the coarse factorisation, but it has no convergence guarantee that
 applies to our problems, and each added level slightly increases the number of
 GMRES iterations. In hierarchies with many bosonic tiers, the number of levels
-grows with the depth, and so does the number of iterations: 26 at
-$N_b = 10$ and 39 at $N_b = 20$ for the vibrational model of
-Sec.~\ref{sec:applications} with two Padé terms per lead. Blocks that contain
+grows with the depth, and so does the number of iterations, from 26 at
+$N_{\mathrm b} = 10$ to 39 at $N_{\mathrm b} = 20$ for the vibronic model of
+Sec.~\ref{sec:transport} with $N_{\mathrm P} = 2$ and $N_{\mathrm f} = 2$. Blocks that contain
 one fermionic configuration together with its whole bosonic ladder, solved
 exactly, keep the count at 12 and 14, but the block that contains $\rho$ must
 then include the first fermionic tier, and its sparse factorisation costs far
@@ -4001,7 +4008,7 @@ within 5,000 iterations. In these experiments, the simplest Neumann
 approximation provides the best overall computational performance.
 
 We also showed that mathematically equivalent implementations of the HEOM
-operator can exhibit substantially different Krylov convergence behaviour due
+operator can exhibit different Krylov convergence behaviour due
 to the amplification of rounding errors outside the physical symmetry sector.
 Explicitly preserving symmetry-imposed zeros resolves this discrepancy without
 introducing additional approximations.
@@ -4017,7 +4024,11 @@ parameter configurations with its default settings. Folding conjugate pairs of A
 remaining unknowns, and the recursive multilevel coarse solve removes the
 quadratic cost of the coarse factorisation for deeper hierarchies.
 HEOM-QUICK2 still requires 3.2 to 3.6 times less memory, which
-generator-free operator applications could reduce.
+generator-free operator applications could reduce. The same solver applies to
+bosonic and mixed fermionic--bosonic hierarchies, for which it is up to three
+orders of magnitude faster than the direct solver of QuTiP, and its components
+can be reused across parameter sweeps, which reduced the cost of bias and
+chemical-potential sweeps by a factor of about three.
 
 The applications to stationary quantum transport and correlated quantum
 dynamics demonstrate how the proposed reduction can facilitate physical
