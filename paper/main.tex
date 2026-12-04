@@ -3913,9 +3913,12 @@ numerical benchmarks.
 The benefits of dimensional reduction become less pronounced when an effective
 preconditioner is introduced. However, the induced couplings within the new
 deepest tier provide a natural starting point for constructing a more effective
-preconditioner. In the systems considered here, incorporating the physical tier
-and its couplings into the coarse problem proves more beneficial than
-increasing the accuracy of the Neumann approximation. The order-zero two-level
+preconditioner. The convergence bounds of Sec.~\ref{sec:neumann-bounds}
+certify that the Neumann approximation of their inverse converges in all 52
+tested configurations, but the decisive step is elsewhere. Incorporating the
+physical tier and its couplings into the coarse problem allows convergence
+where block Jacobi fails, whereas increasing the Neumann order reduces the
+iteration count without reducing the total cost. The order-zero two-level
 preconditioner consequently offers the best overall performance among the
 configurations tested.
 
@@ -3928,10 +3931,13 @@ equations and investigating its computational benefits within sparse direct and
 matrix-free iterative solvers.
 
 Our two-level preconditioner goes beyond this first elimination by exploiting
-the structure of the induced intra-tier couplings. We derive quantitative
-convergence bounds for the Neumann approximation of the new deepest-tier inverse
-and combine this approximation with a direct solution of the coarse problem,
-retaining the couplings neglected by conventional block Jacobi.
+the structure of the induced intra-tier couplings, and combines an approximate
+inverse of the new deepest tier with a direct solution of the coarse problem,
+retaining the couplings neglected by conventional block Jacobi. Its recursive
+extension belongs to the family of algebraic multilevel Schur-complement
+preconditioners~\cite{SaadSuchomel2002,ZhengXiSaad2021}; here, the levels are
+the tiers of the hierarchy, whose nearest-neighbour coupling keeps the
+structure of every coarse operator unchanged.
 
 The numerical comparison with HEOM-QUICK2 also illustrates how the
 representation of the hierarchy influences the overall performance of
@@ -3941,9 +3947,20 @@ pairs of ADOs, as HEOM-QUICK2 also does, account together with the multilevel
 coarse solve for most of the gain of the restricted version over the
 unrestricted one (Sec.~\ref{sec:hq2-performance}). Combined with the reduction
 and the two-level preconditioner, they make our solver faster than HEOM-QUICK2
-in all tested configurations. HEOM-QUICK2 still
-requires less memory, owing to its generator-free implementation and its
-compiled runtime.
+in all tested configurations, with a comparable or smaller error in the
+computed occupation. The preconditioner also changes the robustness of the
+solve. Our solver converges with the same settings across the tested parameter
+grid, whereas the convergence of the HEOM-QUICK2 solvers depends on the
+parameters and, for the self-consistent iteration, on a damping parameter that
+must be adjusted. HEOM-QUICK2 still requires less memory, owing to its
+generator-free implementation and its compiled runtime.
+
+The methods are not specific to fermionic impurity models. The reduction, the
+folding and the preconditioners apply unchanged to bosonic and mixed
+fermionic--bosonic hierarchies, for which the advantage over a direct solve of
+the full hierarchy grows with its size, and the reuse of their components
+across sequences of stationary problems lowers the cost of parameter sweeps by
+a factor of about three with standard techniques.
 
 \paragraph{Limitations and future directions.} The restricted implementation
 stores the inter-tier coupling blocks $B$ and $C$ on the kept entries, and its
@@ -3966,9 +3983,9 @@ then include the first fermionic tier, and its sparse factorisation costs far
 more than it saves. A cheap solver for this block is left for future work.
 
 The restriction uses only $U(1)$ charges that are diagonal in the
-computational basis, and applies to fermionic baths only, since a charge of a
-bosonic hierarchy with Hermitian coupling operators makes the stationary state
-non-unique. The folding requires conjugate partner rates and, for fermionic
+computational basis and transferred by fermionic exponents. Bosonic coupling
+operators must conserve them, since a charge of a purely bosonic hierarchy with
+Hermitian coupling operators makes the stationary state non-unique. The folding requires conjugate partner rates and, for fermionic
 baths, an even-parity hierarchy. Conserved quantities that are
 not diagonal in the occupation basis, such as total spin, would require a
 symmetry-adapted basis. Systems that conserve only fermionic parity, such as
