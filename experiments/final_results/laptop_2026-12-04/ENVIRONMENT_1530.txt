@@ -1,0 +1,5 @@
+host LAPTOP-LFCDSSFQ, 20 cores, 15 GiB, Fri Dec  4 15:30:38 CET 2026
+model name	: 13th Gen Intel(R) Core(TM) i7-13650HX
+commit 368eb25 7 uncommitted changes
+python 3.14.4 numpy 2.5.3 scipy 1.18.1
+qutip 5.3.1

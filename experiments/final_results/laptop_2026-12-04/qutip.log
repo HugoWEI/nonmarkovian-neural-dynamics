@@ -1,0 +1,43 @@
+done 2:0:3
+done 3:0:3
+done 5:0:3
+done 2:0:4
+done 3:0:4
+Can't expand MemType 1: jcol 221331
+Traceback (most recent call last):
+  File "/mnt/c/Users/hugow/Documents/nonmarkovian-neural-dynamics/experiments/mixed_baths/bench_vs_qutip.py", line 98, in <module>
+    main()
+    ~~~~^^
+  File "/mnt/c/Users/hugow/Documents/nonmarkovian-neural-dynamics/experiments/mixed_baths/bench_vs_qutip.py", line 85, in main
+    rho_q, _ = solver.steady_state(use_mkl=False)        # SciPy SuperLU, as in the paper
+               ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/hugow/hq2cmp/venv/lib/python3.14/site-packages/qutip/solver/heom/bofin_solvers.py", line 1044, in steady_state
+    solution = spsolve(L, b_mat)
+  File "/home/hugow/hq2cmp/venv/lib/python3.14/site-packages/scipy/sparse/linalg/_dsolve/linsolve.py", line 297, in spsolve
+    raise MemoryError("Out of memory during gssv")
+MemoryError: Out of memory during gssv
+done 5:0:4
+done 3:1:4
+Can't expand MemType 0: jcol 300513
+Traceback (most recent call last):
+  File "/mnt/c/Users/hugow/Documents/nonmarkovian-neural-dynamics/experiments/mixed_baths/bench_vs_qutip.py", line 98, in <module>
+    main()
+    ~~~~^^
+  File "/mnt/c/Users/hugow/Documents/nonmarkovian-neural-dynamics/experiments/mixed_baths/bench_vs_qutip.py", line 85, in main
+    rho_q, _ = solver.steady_state(use_mkl=False)        # SciPy SuperLU, as in the paper
+               ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/hugow/hq2cmp/venv/lib/python3.14/site-packages/qutip/solver/heom/bofin_solvers.py", line 1044, in steady_state
+    solution = spsolve(L, b_mat)
+  File "/home/hugow/hq2cmp/venv/lib/python3.14/site-packages/scipy/sparse/linalg/_dsolve/linsolve.py", line 297, in spsolve
+    raise MemoryError("Out of memory during gssv")
+MemoryError: Out of memory during gssv
+done 7:0:4
+case            ADOs  ours unk  its   ours s   QuTiP s speed-up  ours MiB  QuTiP MiB  |dn_up|
+AH:2:0:3         500       414   14    0.018      0.08       4x        64        155    5e-13
+AH:3:0:3        1026       776   14    0.021      0.26      13x        65        207    3e-14
+AH:5:0:3        3006      2064   14    0.030      6.76     222x        65        685    8e-13
+AH:2:0:4        1686      1272   17    0.026      1.34      51x        66        305    2e-12
+AH:3:0:4        4395      2956   17    0.040     19.71     488x        68       1107    9e-12
+AH:5:0:4       18609     11076   18    0.076    failed                81            
+AH:3:1:4        5615      3936   17    0.043     49.36    1139x        70       1939    1e-10
+AH:7:0:4       54151     30292   21    0.140    failed                91            

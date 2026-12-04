@@ -1,0 +1,6 @@
+7:4, 49 points, step 0.025 meV: independent solves 7.82 s
+  guess=None     2.49 s (3.1x)  max|dn_up| 3.8e-11  total its 646  P builds 12  conv True
+  guess=previous 2.70 s (2.9x)  max|dn_up| 2.7e-11  total its 669  P builds 11  conv True
+  guess=linear   2.61 s (3.0x)  max|dn_up| 1.1e-10  total its 728  P builds 8  conv True
+{"model": "two-lead Anderson U=1.0 meV", "nk": 3, "depth": 4, "points": 41, "vmax": 0.4, "independent_s": 6.801, "sweep_s": 2.744, "speedup": 2.48, "its_independent": 306, "its_sweep": 618, "preconditioners": 3, "hierarchies": 1, "all_converged": true, "max_rel_current_diff": 1.4056238408818414e-08, "current_at_vmax": 0.005361282850886338}
+{"model": "two-lead Anderson U=1.0 meV", "nk": 3, "depth": 5, "points": 41, "vmax": 0.4, "independent_s": 28.052, "sweep_s": 8.456, "speedup": 3.32, "its_independent": 307, "its_sweep": 656, "preconditioners": 2, "hierarchies": 1, "all_converged": true, "max_rel_current_diff": 1.8186896428968394e-08, "current_at_vmax": 0.005362506629627162}

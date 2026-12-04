@@ -1,0 +1,1 @@
+{"model": "two-lead Anderson U=1.0 meV", "nk": 3, "depth": 5, "points": 41, "vmax": 0.4, "independent_s": 28.052, "sweep_s": 8.456, "speedup": 3.32, "its_independent": 307, "its_sweep": 656, "preconditioners": 2, "hierarchies": 1, "all_converged": true, "max_rel_current_diff": 1.8186896428968394e-08, "current_at_vmax": 0.005362506629627162}
