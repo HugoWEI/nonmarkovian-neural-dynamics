@@ -1154,32 +1154,33 @@ sparse direct solve of the reduced stationary equations.
 
 \begin{table}[!htbp]
 \centering\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{rrrrrrr}
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{rrrrr}
 \toprule
-$N_{\mathrm P}$ & $N$ & Full dimension & QuTiP (local) & Reduced (local) & QuTiP (cloud) & Reduced (cloud) \\
+$N_{\mathrm P}$ & $N$ & Full dimension & QuTiP & Reduced \\
 \midrule
-3 & 3 & 11{,}152 & 0.25 s & 0.046 s & 0.20 s & 0.035 s \\
-3 & 4 & 40{,}272 & 6.5 s & 0.55 s & 7.5 s & 0.62 s \\
-7 & 3 & 87{,}824 & 71.0 s & 0.62 s & 94.1 s & 0.59 s \\
-5 & 4 & 207{,}216 & $> 25$ min & 7.1 s & Out of memory & 14.1 s \\
-7 & 4 & 663{,}184 & --- & 153 s & --- & 193 s \\
+3 & 3 & 11{,}152 & 0.25 s & 0.046 s \\
+3 & 4 & 40{,}272 & 6.5 s & 0.55 s \\
+7 & 3 & 87{,}824 & 71.0 s & 0.62 s \\
+5 & 4 & 207{,}216 & $> 25$ min & 7.1 s \\
+7 & 4 & 663{,}184 & --- & 153 s \\
 \bottomrule
 \end{tabular}
 \caption{Stationary-solution times for QuTiP's direct solver and the reduced
-direct solver, on the local machine (32\,GB) and a cloud virtual machine
-(2 cores, 7\,GB), with one BLAS thread. Medians of three measurements for
-completed benchmarks; the out-of-memory failure and the run stopped after
-25 minutes were each observed in a single run.}
+direct solver on the local machine (32\,GB), with one BLAS thread. Medians of
+three measurements for completed benchmarks; the run stopped after 25 minutes
+was a single run.}
 \label{tab:direct-qutip}
 \end{table}
 
 The computational advantage of the reduction grows with the
 size of the hierarchy in these benchmarks [Fig.~\ref{fig:speed}(a)]. For the system containing $87{,}824$
-unknowns, the reduced solver is approximately 115 times faster on the local
-machine and 159 times faster on the cloud virtual machine. For larger
+unknowns, the reduced solver is approximately 115 times faster. For larger
 hierarchies, the reduction makes stationary calculations possible in cases
-where the full direct solve becomes prohibitively expensive.
+where the full direct solve becomes prohibitively expensive. At $207{,}216$
+unknowns, QuTiP's direct solve also runs out of memory on the cloud virtual
+machine (7\,GB), where the reduced solve takes 14\,s; the other cloud timings
+lie within about a third of the local ones.
 
 However, this comparison involves two different implementations. To isolate the
 effect of the dimensional reduction more precisely, we apply the same sparse LU
