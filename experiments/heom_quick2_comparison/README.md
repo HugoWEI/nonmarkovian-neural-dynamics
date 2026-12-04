@@ -33,6 +33,10 @@ Findings with commit 45f92ac (cloud, gfortran + MKL, 1 thread; `results_cloud/he
 - The heat bath requires `lsparse=F` and TFQMR (`solve_jacobi` stops when `lhb=T`).
 - TFQMR does not reduce the residual: at Nk=2, depth 3 it stays at 2.86 for 40,000
   iterations (195 s); at depth 2 likewise (2.69). Ours: 8 iterations, 0.03 s.
+- Decisive check, HEOM-QUICK2 alone: with the heat bath switched on at exactly zero coupling
+  (Gamma_hb = 0, Nk=2, depth 3), TFQMR does not converge (residual 2.14 -> 3.02 in 3,000
+  iterations, n_up = 0.5007), whereas without the heat bath it converges in 200 iterations to
+  n_up = 0.4959948 (= ours). The failure is in its heat-bath stationary solve.
 - Time propagation (`init=4`) does not call the heat-bath terms (`lhb` appears in `td/`
   only in `resumejob.f90`): it relaxes to the steady state without the bath (n_up equal to
   ours without the bath in all six digits it prints).

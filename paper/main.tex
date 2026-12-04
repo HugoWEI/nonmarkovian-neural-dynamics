@@ -2135,6 +2135,8 @@ all printed digits. In the version compared in Sec.~\ref{sec:hq2}, the option
 requires dense storage and TFQMR without preconditioning. For the Anderson
 model of that section with a Drude heat bath on the dot occupation, TFQMR did
 not reduce the residual within $4\times10^{4}$ iterations at $N = 2$ and $3$,
+nor within $3\times10^{3}$ iterations when the heat-bath coupling is set to zero,
+for which the solution without heat bath is recovered in 200 iterations,
 and the time propagation does not include the heat-bath terms, so we could not
 obtain a stationary reference from HEOM-QUICK2 for a timing comparison. Our
 solver converges for the same truncation at $N = 3$ in 8 iterations and
