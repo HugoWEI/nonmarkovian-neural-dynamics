@@ -87,11 +87,13 @@ Compared with the specialised stationary solvers of HEOM-QUICK2, the
 restricted solver is faster by factors of 37 to 96 in the solver
 phase and 26 to 49 end to end, while its error in the dot occupation relative
 to a fully converged reference is comparable or up to two orders of magnitude
-smaller. It converges in all 16 tested physical parameter configurations with
-its default settings, whereas with theirs the HEOM-QUICK2 solvers fail in 1
-(TFQMR), 4 (Jacobi) and 14 (BiCG) of them, and the Jacobi solver converges in
-all only after its damping is tuned. Its peak memory remains 3.2 to 3.6 times
-that of HEOM-QUICK2, partly owing to the Python runtime. For mixed fermionic and
+smaller. Our solver converges in all 16 tested physical parameter
+configurations without problem-specific tuning, whereas the HEOM-QUICK2
+solvers, with their default settings, fail in 1 (TFQMR), 4 (Jacobi) and 14
+(BiCG) of them. The Jacobi solver requires adjustment of its damping parameter
+to achieve convergence in all cases. However, the peak memory consumption of
+our implementation is 3.2 to 3.6 times higher than that of HEOM-QUICK2, partly
+owing to the Python runtime. For mixed fermionic and
 bosonic hierarchies, the solver is up to three orders of magnitude faster than
 the direct solver of QuTiP and handles hierarchies for which the latter runs
 out of memory. We apply the methods to steady-state quantum transport,
