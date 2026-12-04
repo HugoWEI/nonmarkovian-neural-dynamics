@@ -60,13 +60,14 @@ overcomes convergence difficulties encountered with conventional block-Jacobi
 preconditioning. We also develop a symmetry-preserving implementation of the
 spectral inverse, preventing the amplification of rounding errors across
 symmetry sectors that can otherwise slow Krylov convergence.
-Finally, we restrict the stationary problem to the symmetry sector that
-contains the stationary state, which we identify automatically from the
-charges conserved by the system Hamiltonian and shifted by the system--bath
-coupling, assemble the hierarchy directly on this sector, and keep one ADO of
-each pair related by Hermitian conjugation. We extend the two-level
-preconditioner recursively to a multilevel one, which avoids the direct
-factorisation of large coarse operators and its associated memory requirements.
+We exploit the symmetries of the hierarchy to further reduce the dimension of
+the stationary problem. The physical symmetry sector is identified
+automatically from the charges conserved by the system Hamiltonian and
+transferred through the system--bath coupling. We assemble the hierarchy
+directly within this sector and further reduce the number of unknowns by
+exploiting Hermitian-conjugate relationships between ADOs. We extend the two-level preconditioner to a recursive multilevel formulation,
+avoiding the computational and memory costs associated with the direct
+factorisation of large coarse operators.
 
 Numerical experiments on fermionic and bosonic systems demonstrate speed-ups of
 up to two orders of magnitude relative to sparse direct solves of the full
@@ -91,9 +92,8 @@ smaller. Our solver converges in all 16 tested physical parameter
 configurations without problem-specific tuning, whereas the HEOM-QUICK2
 solvers, with their default settings, fail in 1 (TFQMR), 4 (Jacobi) and 14
 (BiCG) of them. The Jacobi solver requires adjustment of its damping parameter
-to achieve convergence in all cases. However, the peak memory consumption of
-our implementation is 3.2 to 3.6 times higher than that of HEOM-QUICK2, partly
-owing to the Python runtime. For mixed fermionic and
+to achieve convergence in all cases. However, our implementation requires 3.2 to 3.6 times as much peak memory as
+HEOM-QUICK2, partly owing to the Python runtime. For mixed fermionic and
 bosonic hierarchies, the solver is up to three orders of magnitude faster than
 the direct solver of QuTiP and handles hierarchies for which the latter runs
 out of memory. We apply the methods to steady-state quantum transport,
@@ -179,43 +179,38 @@ both the computational cost of solving the equations and the difficulties
 associated with their numerical convergence, without introducing additional
 approximations to the stationary solution.
 
-We first formulate the elimination of the deepest tier as an exact
-Schur-complement reduction of the stationary HEOM and establish its validity for
-arbitrary finite-dimensional Hermitian system Hamiltonians under standard
-hierarchy truncation. We implement the reduction in both sparse direct and
-matrix-free iterative solvers and investigate its impact on computation time,
-memory requirements and numerical convergence. By comparing different solvers
-under equivalent numerical settings, we distinguish the benefits of dimensional
-reduction from those of preconditioning.
+To reduce the dimension of the stationary problem, we formulate the
+elimination of the deepest tier as an exact Schur-complement reduction and
+establish its validity for arbitrary finite-dimensional Hermitian system
+Hamiltonians under standard hierarchy truncation. We implement this reduction
+in sparse direct and matrix-free iterative solvers. Comparisons under
+equivalent numerical settings allow us to distinguish the computational
+benefits of dimensional reduction from those of preconditioning.
 
-For non-diagonal system Hamiltonians, we exploit the spectral and symmetry
-structures of the local operators to reduce the cost of their inversion. We
-examine how finite-precision arithmetic can break the invariance of physical
-symmetry sectors during Krylov iterations and show how preserving these
-symmetries improves numerical convergence. We then restrict the stationary
-problem to the sector containing the stationary state, using conserved charges
-that are identified automatically, and assemble the hierarchy directly on that
-sector. Hermitian conjugation relates pairs of ADOs, and keeping one ADO of each
-pair halves the remaining unknowns.
+We exploit the spectral structure of the local HEOM operators to reduce the
+cost of their inversion for non-diagonal system Hamiltonians. We investigate
+how rounding errors introduced during these inversions can violate physical
+symmetries and affect the convergence of Krylov methods. By identifying the
+conserved charges automatically, we construct a representation of the
+hierarchy restricted to the symmetry sector containing the stationary state.
+Hermitian-conjugate relationships between ADOs provide a further reduction in
+the number of independent unknowns.
 
-We then investigate whether the dimensional reduction can be extended to
-subsequent tiers of the hierarchy. Although the couplings introduced by the
-first elimination make a second exact elimination computationally expensive, we
-show that the corresponding inverse can be efficiently approximated. We
-establish sufficient conditions for the convergence of this approximation and
-use it to construct a two-level preconditioner that retains the exact stationary
-equations while improving the efficiency and robustness of their numerical
-solution. We extend this preconditioner recursively to a multilevel one, which
-avoids factorising the full coarse operator in deeper hierarchies, and reuse its
-components across sequences of related stationary problems, such as parameter
-sweeps.
+To improve the convergence of iterative solvers, we exploit the couplings
+induced by the elimination of the deepest tier. We derive sufficient
+conditions for the convergence of a Neumann approximation of the
+corresponding inverse and use this approximation to construct a two-level
+preconditioner. A recursive multilevel extension avoids the direct
+factorisation of large coarse operators in deeper hierarchies. We also
+investigate the reuse of computational components across sequences of
+related stationary problems.
 
-We assess the performance of these methods on fermionic, bosonic and mixed
-fermionic--bosonic systems and compare them with existing stationary solvers, including those
-implemented in QuTiP, HierarchicalEOM.jl and HEOM-QUICK2. Finally, we examine
-the reduction in steady-state quantum transport, including vibration-assisted
-transport, and in simulations of quantum dynamics starting from correlated
-system--bath equilibrium.
+We evaluate these methods on fermionic, bosonic and mixed fermionic--bosonic
+systems, comparing their performance with existing stationary solvers
+implemented in QuTiP, HierarchicalEOM.jl and HEOM-QUICK2. Their practical
+applications are illustrated through steady-state quantum transport,
+including vibration-assisted transport, and simulations of quantum dynamics
+starting from correlated system--bath equilibrium.
 
 \section{Mathematical formulation of HEOM}\label{sec:formulation}
 
@@ -1871,7 +1866,10 @@ $[F^{(c)}, X_k] = -q^{(c)}_k X_k$, and that $\mathcal{C}_{\mathbf n,k}$ is a
 combination of left and right multiplications by an operator $Y_k$ with
 $[F^{(c)}, Y_k] = q^{(c)}_k Y_k$. For fermionic baths coupled through creation
 and annihilation operators, $X_k$ and $Y_k$ are the coupling operator and its
-adjoint, and $q^{(c)}_k = \pm 1$ is the charge transferred by exponent $k$. We
+adjoint, and $q^{(c)}_k$ denotes the change in the corresponding system charge
+associated with $Y_k$. For particle-number charges, this change is $+1$ or $-1$
+when the coupling creates or annihilates a particle carrying that charge, and
+zero otherwise. We
 assign to each ADO the charges
 \begin{equation}
 q^{(c)}(\mathbf n) = \sum_{k=1}^{K} n_k\, q^{(c)}_k
@@ -1919,25 +1917,37 @@ arithmetic, GMRES started in $\mathcal V$ produces the same iterates in both
 representations. Removing the coordinates outside $\mathcal V$ also removes
 the mechanism of symmetry leakage described in Sec.~\ref{sec:symmetry}.
 
-\paragraph{Automatic identification of the charges.} The conserved charges do
-not have to be specified. We treat the values $f_a$ and, for each distinct
-coupling operator $Q$, the shift $\delta_Q$ as unknowns. Every off-diagonal
-element $\langle a|H_S|b\rangle \neq 0$ imposes $f_a - f_b = 0$, and every
-element $\langle a|Q|b\rangle \neq 0$ imposes $f_a - f_b = \delta_Q$. The null
-space of this homogeneous linear system, from which the constant solution
-$f_a = 1$, $\delta_Q = 0$ is removed, spans all charges that are diagonal in
-the computational basis and compatible with the coupling. For the Anderson
-impurity model of Sec.~\ref{sec:anderson}, it yields the two spin-resolved
-particle numbers. With hopping between two spinless orbitals, only the total
-particle number remains, and with a pairing term the null space is empty. In
-the last case, the representation reduces to the unrestricted one.
+\paragraph{Automatic identification of the charges.} The preceding
+construction requires knowledge of the conserved charges of the system. Rather
+than requiring the user to specify these charges, we identify them directly
+from the matrix representations of the system Hamiltonian and the coupling
+operators.
+
+We treat the eigenvalues $f_a$ of a diagonal charge operator and the
+corresponding charge shift $\delta_Q$ associated with each distinct coupling
+operator $Q$ as unknowns. Every nonzero off-diagonal matrix element
+$\langle a|H_S|b\rangle$ imposes the constraint $f_a - f_b = 0$, while every
+nonzero matrix element $\langle a|Q|b\rangle$ imposes $f_a - f_b = \delta_Q$.
+These constraints form a homogeneous linear system whose null space describes
+all diagonal charges compatible with the Hamiltonian and the coupling
+operators. We remove the trivial solution corresponding to the identity
+operator.
+
+For the Anderson impurity model of Sec.~\ref{sec:anderson}, this procedure
+identifies the two spin-resolved particle numbers. For two spinless orbitals
+coupled through a hopping term, only the total particle number is conserved.
+When a pairing term is also introduced in this model, no nontrivial compatible
+diagonal charge remains, and the symmetry-restricted representation reduces to
+the unrestricted one.
 
 \paragraph{Dimensions.} Table~\ref{tab:restricted-dims} compares the
-unrestricted and restricted dimensions for the Anderson impurity model with
-$N = 4$. Between 42\% and 45\% of the ADOs vanish identically, because their
-charges cannot be produced by any pair of states. The reduced system shrinks by
-a factor of about 13 in all three cases, and the coarse problem by a factor of
-about 10.
+dimensions of the unrestricted and symmetry-restricted hierarchies for the
+Anderson impurity model at depth $N = 4$. Between 42\% and 45\% of the ADOs
+vanish identically because their associated charges cannot be realised by any
+pair of system states. The remaining ADOs generally contain fewer than $d^2$
+independent matrix elements. Together, these two effects reduce the dimension
+of the stationary Schur-complement system by a factor of approximately 13 and
+that of the coarse problem by a factor of approximately 10.
 
 \begin{table}[!htbp]
 \centering\small
@@ -2007,15 +2017,19 @@ Sec.~\ref{sec:transport}.
 
 \subsection{Conjugate pairs of ADOs}\label{sec:conjugate}
 
-The hierarchy has a second exact symmetry, which relates each ADO to
-the Hermitian conjugate of another. It halves the number of independent
-unknowns again and is used by HEOM-QUICK2. In the convention of QuTiP's
-\texttt{HEOMSolver}~\cite{Lambert2023}, each fermionic exponent $k$ has a
-partner $\bar k$ of the opposite type, with the same coupling operator. For a
-multi-index $\mathbf n$ with occupied exponents $k_1 < \cdots < k_t$, we denote
-by $\bar{\mathbf n}$ the multi-index with occupied exponents
-$\bar k_1, \ldots, \bar k_t$, and by $\pi(\mathbf n)$ the parity of the
-permutation that sorts the sequence $(\bar k_1, \ldots, \bar k_t)$.
+In addition to the selection rules derived in Sec.~\ref{sec:compression}, the
+hierarchy contains redundancies arising from Hermitian conjugation. When two
+ADOs are related by conjugation, their matrix elements do not need to be
+treated as independent unknowns. This symmetry is also exploited in
+HEOM-QUICK2.
+
+In the convention of QuTiP's \texttt{HEOMSolver}~\cite{Lambert2023}, each
+fermionic exponent $k$ has a partner $\bar k$ of the opposite type, associated
+with the same coupling operator. For a multi-index $\mathbf n$ with occupied
+exponents $k_1 < \cdots < k_t$, we denote by $\bar{\mathbf n}$ the multi-index
+obtained by replacing each occupied exponent with its conjugate partner. We
+define $\pi(\mathbf n)$ as the parity of the permutation required to arrange the
+sequence $(\bar k_1, \ldots, \bar k_t)$ in increasing order.
 
 \begin{proposition}\label{prop:conjugate}
 Assume that $H_S$ is Hermitian, that $\bar{\bar k} = k$ for every exponent,
@@ -2040,13 +2054,14 @@ fermionic parity, such as the parity-only double dot of
 Sec.~\ref{sec:leak-numerics}, also benefit. When a condition fails, the solver
 uses the representation of Sec.~\ref{sec:compression} unchanged.
 
-\paragraph{Folded representation.} We keep one entry of each pair related by
-Eq.~\eqref{eq:conjugation}: all entries of $\rho_{\mathbf n}$ when
-$\bar{\mathbf n} \ne \mathbf n$ and $\mathbf n$ precedes $\bar{\mathbf n}$, and
-one of each pair $(a, b)$, $(b, a)$ in a self-conjugate ADO,
-$\bar{\mathbf n} = \mathbf n$. The diagonal entries of a self-conjugate ADO are
-real for $c(\mathbf n) = 1$ and imaginary for $c(\mathbf n) = -1$; the reduced
-density matrix belongs to this case. A column of the generator that refers to a
+\paragraph{Folded representation.} Equation~\eqref{eq:conjugation} allows us
+to retain only one representative of each pair of matrix elements related by
+Hermitian conjugation. When two distinct ADOs are related by conjugation, we
+retain the entries of the ADO that appears first in the hierarchy ordering. For
+a self-conjugate ADO, we retain one entry from each off-diagonal pair $(a, b)$
+and $(b, a)$. Its diagonal entries are real when $c(\mathbf n) = 1$ and purely
+imaginary when $c(\mathbf n) = -1$. In particular, the reduced density matrix
+is self-conjugate with $c(\mathbf 0) = 1$. A column of the generator that refers to a
 discarded entry is folded onto the conjugate of the kept entry, with the factor
 $c(\mathbf n)$. Each block of the generator then acts as the real-linear map
 \begin{equation}
@@ -2073,10 +2088,9 @@ equations, so the system is nonsingular whenever the stationary state is
 unique. The preconditioner is built from the same real blocks: real
 $2m \times 2m$ blocks for the block-diagonal inverses, which include the
 equations of the vanishing components, and a real dense factorisation at the
-coarsest level. The number of real unknowns of the folded system is close to the
-number of complex unknowns of the restricted system, so the Krylov vectors and
-the coarse factors occupy about half the memory, and each stored coupling is
-kept once instead of twice.
+coarsest level. The folded real system contains approximately half as many scalar degrees of
+freedom as the corresponding complex system expressed in real arithmetic. This
+reduces the storage requirements of the Krylov basis and the coarse factors.
 
 \paragraph{Dimensions.} For the Anderson impurity model with $N = 4$ and
 $N_{\mathrm P} = 5, 7, 9$, folding reduces the restricted reduced system from
@@ -2114,17 +2128,24 @@ $H_S$ and with every coupling operator, so it is conserved by the full dynamics
 and the stationary state is not unique unless $F$ is a multiple of the
 identity. The solver issues a warning in this case.
 
-\paragraph{Mixed hierarchies.} When a hierarchy contains both fermionic and
-bosonic exponents, as for a quantum dot coupled to electronic leads and to a
-vibrational mode, the two symmetries combine. The bosonic terms carry no sign
-factors and leave the fermionic occupations unchanged, so the map
-$\mathcal J$ of Eq.~\eqref{eq:conjugation}, with $t$ and $\pi(\mathbf n)$
-taken over the fermionic exponents only, commutes with the generator under the
-conditions of Proposition~\ref{prop:conjugate} for the fermionic exponents and
-those stated above for the bosonic ones. The restriction also applies when the
-bosonic coupling operators conserve the charges, as the occupation of the dot
-does. The fermionic leads then exchange charge with the system, and the
-stationary state remains unique. For an Anderson impurity with $N_{\mathrm P} = 7$
+\paragraph{Mixed hierarchies.} Both symmetry reductions can be applied to
+hierarchies containing fermionic and bosonic exponents, such as those
+describing a quantum dot coupled to electronic leads and a vibrational
+environment.
+
+The bosonic terms introduce no additional fermionic sign factors.
+Consequently, the conjugation symmetry of Eq.~\eqref{eq:conjugation} extends to
+the mixed hierarchy by evaluating $t$ and $\pi(\mathbf n)$ over the fermionic
+exponents only, provided that the respective conjugation conditions hold for
+both types of exponent.
+
+The charge selection rules of Sec.~\ref{sec:compression} also remain valid
+when the bosonic coupling operators commute with the corresponding charge
+operators. This is the case, for example, when a vibrational mode couples to
+the occupation of a quantum dot. Unlike in a purely bosonic hierarchy with
+these conserved charges, exchange of particles with the fermionic reservoirs
+allows the system to relax between different charge sectors.
+For an Anderson impurity with $N_{\mathrm P} = 7$
 and a Drude--Lorentz bath on the dot occupation at $N = 4$, the hierarchy
 contains $54{,}151$ ADOs. The restriction keeps the two charges of the Anderson
 model, and folding reduces the unknowns of the restricted hierarchy from
@@ -2786,13 +2807,16 @@ approximation.
 
 \subsection{Recursive multilevel extension}\label{sec:multilevel}
 
-The coarse operator $M_m$ acts on tiers $0, \ldots, N-2$ and is factorised
-directly. Its LU factors fill in almost completely, because the ADOs of tier
-$N-2$ are coupled through the induced intra-tier couplings, so that the storage
-of the factors grows with the square of the number of coarse unknowns and the
-arithmetic cost of the factorisation with its cube. For deeper hierarchies it
-dominates the construction of the preconditioner. We
-therefore apply the two-level construction recursively to the coarse operator.
+The two-level preconditioner requires the direct solution of a coarse problem
+containing tiers $0$ to $N-2$. As the hierarchy depth increases, this coarse
+problem can itself become too large to factorise efficiently. In our
+restricted representation, the LU factors of the coarse operator are nearly
+dense, resulting in approximately quadratic storage requirements and cubic
+arithmetic costs for dense factorisation.
+
+Since the coarse operator retains the tier structure of the original
+stationary equations, we can apply the approximate elimination recursively
+until the remaining system is sufficiently small for direct factorisation.
 
 \paragraph{Construction.} Let $S^{(1)} = S_E$, acting on tiers
 $0, \ldots, p_1$ with $p_1 = N-1$. At level $\ell$, the operator $S^{(\ell)}$
@@ -2856,15 +2880,20 @@ Appendix~\ref{app:multilevel}. The truncation error of each level therefore
 enters through the power $(J^{(\ell)})^{m_\ell+1}$, as in the two-level case,
 and the error of a coarse level reaches the finer ones only through the
 transfer blocks $P^{(\ell)}S^{(\ell)}_{vz}$ and
-$\mathcal P^{(\ell+1)}S^{(\ell)}_{zv}$. Combining Theorem~\ref{thm:neumann} at
-each level with norms of these blocks gives a bound on
-$\|I - \mathcal P^{(1)}S_E\|$, but not a useful one. The second block contains
-the coarse inverse of a nearly singular stationary problem, and its norm, from
-about $50$ to $10^5$ on our benchmarks, makes such a bound exceed one although
-$q_\ell \le 0.5$ at every level. The observed contraction is much stronger. For
-the Anderson model and the bosonic chain with two to four levels, the spectral
-radius of $I - \mathcal P^{(1)}S_E$ lies between $0.08$ and $0.67$, and GMRES
-converges in 6 to 18 iterations.
+$\mathcal P^{(\ell+1)}S^{(\ell)}_{zv}$. Combining Theorem~\ref{thm:neumann} with bounds on the operators transferring
+errors between successive levels yields an upper bound on the norm of the
+multilevel residual-correction iteration matrix. However, the resulting
+estimate is too conservative to certify convergence for the systems considered
+here. In particular, the large norms of the coarse inverses, ranging from
+approximately $50$ to $10^5$ in our benchmarks, cause the upper bound to exceed
+one even when the local contraction bounds satisfy $q_\ell \le 0.5$ at every
+level.
+
+The measured spectral radii indicate substantially stronger contraction than
+these estimates suggest. For the Anderson impurity model and the bosonic chain
+with two to four levels, the spectral radius of the multilevel
+residual-correction iteration matrix lies between $0.08$ and $0.67$.
+Preconditioned GMRES converges in 6 to 18 iterations in these configurations.
 
 \paragraph{Implementation.} We use $m_\ell = 0$ at every level and stop the
 recursion at the first level whose operator can be factorised densely within a
@@ -2875,12 +2904,15 @@ arithmetic of the conjugate-pair representation of Sec.~\ref{sec:conjugate}.
 
 \subsection{Sequences of stationary problems}\label{sec:sweeps}
 
-Transport curves, temperature or interaction scans and convergence studies
-require stationary states at many nearby parameter values. Because GMRES
-always solves the exact reduced equations of the current parameter value,
-everything that only accelerates the solution can be carried over from one
-value to the next without affecting the result. We reuse three such components,
-using standard warm-start and preconditioner-reuse techniques.
+Calculating transport characteristics, investigating the dependence of
+stationary states on physical parameters and performing convergence studies
+generally require solving sequences of related stationary HEOM problems. When
+successive problems have similar numerical structure, information from
+previous calculations can be reused to reduce the computational cost.
+
+We consider three forms of reuse: the hierarchy representation, the
+preconditioner and the initial approximation supplied to GMRES. None modifies
+the stationary equations associated with the current parameter value.
 
 \paragraph{Hierarchy structure.} When only the bath parameters or the entries
 of $H_S$ change, and the off-diagonal sparsity pattern of $H_S$, the coupling
@@ -2895,16 +2927,18 @@ $g_{\mathbf n}$ (the diagonal blocks). We record this form for each entry during
 the first assembly and refresh all values in a single vectorised pass at the
 following points. The structure is rebuilt automatically when it changes.
 
-\paragraph{Preconditioner.} The two-level or multilevel preconditioner of the
-previous point remains a valid right preconditioner for the next one. Its
-quality decreases as the parameters move away from the point at which it was
-built, which increases the number of iterations but not the error of the
-converged solution. We therefore keep it as long as this is cheaper than
-rebuilding it. A solve with an older preconditioner is given an iteration
-budget equal to the iteration count of the last solve with a freshly built
-preconditioner, plus the number of iterations whose measured cost equals that
-of a rebuild. If GMRES has not converged within this budget, the preconditioner
-is rebuilt and GMRES continues from the current iterate.
+\paragraph{Preconditioner.} A preconditioner constructed for one parameter
+value can also be used for subsequent stationary problems. However, its
+effectiveness may deteriorate as the parameters change, increasing the number
+of GMRES iterations required to reach convergence. Reusing the preconditioner
+is therefore beneficial only when the cost of the additional iterations is
+smaller than the cost of constructing a new preconditioner.
+
+We determine an iteration budget from the iteration count of the most recent
+solve with a newly constructed preconditioner and the estimated number of
+additional iterations that can be performed at the cost of rebuilding it. If
+GMRES does not converge within this budget, we construct a new preconditioner
+and restart the iteration from the current approximation.
 
 \paragraph{Initial guess.} GMRES starts from the stationary solution of the
 previous parameter value, that is, the reduced vector of all retained ADOs,
@@ -2912,9 +2946,9 @@ instead of from zero. Linear extrapolation from the two previous points is also
 available; in our tests it reduced the iteration count but changed the total
 computation time by less than 5\%.
 
-The stopping criterion of each solve is the same as for an independent
-calculation, so the reuse of these components changes neither the convergence
-test nor the accuracy of the results. In a sweep of the chemical potential of
+Each stationary problem is solved using the same convergence criterion as in
+an independent calculation. Reusing these components therefore introduces no
+additional approximation to the stationary equations. In a sweep of the chemical potential of
 the Anderson impurity model ($N_{\mathrm P} = 7$, $N = 4$, 49 points), the
 total computation time was reduced from 4.1\,s for independent calculations to
 1.3 to 1.4\,s, depending on the initial guess, and the occupations of the two
@@ -3254,22 +3288,30 @@ comparisons and include paths), with no numerical modifications. The build
 reproduces the package's own stationary benchmark, with the same 150 iterations
 and $\langle n_\uparrow\rangle$ to $2\times10^{-12}$.
 
-Both implementations are executed in the same Linux environment (WSL2) on the
-local machine, using one computational thread and a fresh process for each run,
-with one run executing at a time. The reported times are medians of five runs,
-with the range in parentheses. The restricted runs, at all five configurations,
-and the HEOM-QUICK2 runs at depth five were made in a final session on the same
-machine and environment, with the folding and the multilevel coarse solve in
-place; the HEOM-QUICK2 runs at depth four and the unrestricted runs are those of
-earlier sessions. We distinguish the solver phase, which includes the reduction and
-preconditioner construction in our implementation, from the end-to-end
-calculation, which additionally includes the preparation of the hierarchy
-(generator assembly with QuTiP for the unrestricted version, and our own
-computation of the bath exponents and restricted assembly, without QuTiP, for
-the restricted version). Our
-solver-phase times are wall-clock times, whereas HEOM-QUICK2 reports the CPU time
-of its solver routine; with a single thread the two are comparable but not
-identical. End-to-end times are wall-clock times for both codes.
+Both implementations are benchmarked on the same local machine in a Linux
+environment (WSL2), using a single computational thread. Each measurement is
+performed in a separate process, without concurrent benchmark calculations. We
+report the median and range of five measurements for each configuration.
+
+The benchmarks of the restricted solver and the depth-five benchmarks of
+HEOM-QUICK2 were performed in the same measurement session. The depth-four
+HEOM-QUICK2 benchmarks and those of the unrestricted solver were performed in
+separate sessions on the same machine and under the same numerical conditions.
+Additional measurements with four concurrent processes yielded qualitatively
+similar results for the unrestricted solver.
+
+We distinguish the solver phase from the complete stationary calculation. For
+our implementation, the solver phase includes the dimensional reduction,
+construction of the preconditioner and iterative solution. The complete
+calculation additionally includes preparation of the hierarchy. The
+unrestricted implementation uses QuTiP to assemble the hierarchy generator,
+whereas the restricted implementation computes the bath exponents and
+assembles the symmetry-restricted hierarchy directly.
+
+Our solver-phase measurements are wall-clock times, while HEOM-QUICK2 reports
+the CPU time of its solver routine. These measurements are comparable,
+although not identical, for single-threaded calculations. The end-to-end
+measurements are wall-clock times for both implementations.
 
 The convergence criteria differ. HEOM-QUICK2 stops when the Euclidean norm of
 the residual of its own compressed real system, with $\|b\|_2 = 1$, falls below
@@ -3366,22 +3408,29 @@ five configurations, during the solver phase and end to end
 HEOM-QUICK2 solver, the solver phase is shorter by factors of 37, 77 and 73 for
 Padé orders five, seven and nine at $N = 4$, and of 66 and 96 for Padé orders
 five and seven at $N = 5$. The end-to-end time is shorter by factors of 26, 37
-and 34 at $N = 4$ and of 39 and 49 at $N = 5$. The slowest of our runs is faster
-than the fastest HEOM-QUICK2 run by factors of 32 to 87 in the solver phase and
-23 to 46 end to end. The gain grows with the size of the hierarchy. From $N_{\mathrm P} = 5$,
+and 34 at $N = 4$ and of 39 and 49 at $N = 5$. For each benchmark configuration, the performance advantage persists when
+comparing the longest measured runtime of our solver with the shortest measured
+runtime of HEOM-QUICK2. Under this comparison, the speed-ups range from 32 to 87
+during the solver phase and from 23 to 46 for the complete stationary
+calculation. The gain grows with the size of the hierarchy. From $N_{\mathrm P} = 5$,
 $N = 4$ to $N_{\mathrm P} = 7$, $N = 5$, the solver phase of HEOM-QUICK2
 lengthens by a factor of 23 and ours by a factor of 9, while our iteration count
 stays at six to eight. The unrestricted version is
 faster than HEOM-QUICK2 in the solver phase by factors of 1.5 to 2.3, but its
 end-to-end time exceeds that of HEOM-QUICK2 at Padé orders seven and nine.
 
-These timings refer to each code run to its own default stopping criterion.
-Relative to the converged reference, the error of our
-$\langle n_\uparrow\rangle$ lies between $10^{-14}$ and $1.3\times10^{-12}$, and
-that of the more accurate HEOM-QUICK2 solver between $3\times10^{-13}$ and
-$4\times10^{-12}$. The two are comparable at $N_{\mathrm P} = 5$ and $N = 4$,
-and ours is smaller by factors of 3.5 to 240 in the other configurations, so
-the speed-up is not obtained at the cost of accuracy. Our solver requires six to
+The two implementations are benchmarked using their respective stopping
+criteria. To assess the accuracy achieved under these criteria, we compare the
+computed impurity occupations with the converged numerical reference. The
+absolute occupation error of our solver ranges from $10^{-14}$ to
+$1.3\times10^{-12}$, while that of the more accurate HEOM-QUICK2 solver ranges
+from $3\times10^{-13}$ to $4\times10^{-12}$.
+
+The occupation errors are comparable at Padé order five and hierarchy depth
+four. In the remaining configurations, the error obtained with our solver is
+smaller by factors of 3.5 to 240. The computational acceleration is therefore
+achieved without a loss of accuracy in the physical observable considered
+here. Our solver requires six to
 eight GMRES iterations in each configuration. HEOM-QUICK2 requires between 150
 and 250 matrix--vector products or self-consistent sweeps, depending on the
 algorithm. These counts are not directly comparable, since the individual
@@ -3465,15 +3514,14 @@ cannot be configured in the tested HEOM-QUICK2 implementation without
 modifying its source code. We therefore make no direct performance comparison
 on those models.
 
-\paragraph{Perspectives arising from the comparison.} With the restricted
-representation, our solver is faster than HEOM-QUICK2 in every tested
-configuration and converges across the tested parameter grid, whereas
-HEOM-QUICK2 retains a memory advantage. Part of this advantage comes from the
-Python runtime. The conjugate-pair folding of Sec.~\ref{sec:conjugate} halves
-the stored couplings and the coarse factors, and applying the coupling blocks
-without storing them, as HEOM-QUICK2 does, would reduce the remainder. These
-developments are complementary to the reduction and preconditioning methods
-introduced in this work.
+The comparison demonstrates the computational benefits of combining a
+symmetry-adapted hierarchy representation with exact dimensional reduction and
+hierarchical preconditioning. For the Anderson impurity benchmarks, our solver
+achieves shorter computation times and converges over the entire tested
+parameter grid without problem-specific tuning. HEOM-QUICK2 nevertheless has
+lower memory requirements. Further reductions in memory consumption could be
+obtained by applying the inter-tier coupling operators directly from their
+local representations, rather than storing their matrix elements.
 
 \section{Physical applications}\label{sec:applications}
 
@@ -3631,10 +3679,11 @@ The agreement between the full and reduced solutions concerns the solution of
 the same truncated hierarchy; it does not imply convergence with respect to the
 hierarchy depth. At $U/\Gamma = 10$, the current changes by a factor of about
 two between depths two and three, and by a further 3--10\% between depths three
-and four. The successive differences decrease by a factor of five to seven per
-tier, so that depth five or more would be required for percent-level
-convergence at this coupling, a regime in which the full direct solve is no
-longer feasible on our hardware. By making calculations at larger hierarchy
+and four. The differences between successive hierarchy depths decrease by factors of
+approximately five to seven in these calculations. This suggests that
+hierarchy depths of at least five may be necessary to achieve percent-level
+convergence at this coupling strength, a regime in which the full direct solve
+is no longer feasible on our hardware. By making calculations at larger hierarchy
 depths computationally accessible, the reduction facilitates these convergence
 studies without introducing an additional approximation into the stationary
 equations.
@@ -3677,26 +3726,33 @@ peaks appear at $V = 1$, $2$ and $3$\,meV. The current approaches the
 resonant-level limit $\Gamma/4$ at large bias, more slowly for stronger
 coupling.
 
-The calculations use $N_{\mathrm P} = 5$, one Matsubara term for the mode and
-$N = 6$, a hierarchy of $462{,}440$ ADOs, of which the restricted and folded
-representation keeps $172{,}284$ unknowns. Increasing $N$ to 7, $N_{\mathrm P}$
+For coupling strengths $g/\omega_0 \le 0.7$, the calculations use Padé order
+five, one Matsubara term for the vibrational environment and hierarchy depth
+six. The resulting hierarchy contains $462{,}440$ ADOs, while the restricted and
+folded stationary system contains $172{,}284$ retained complex entries. Increasing $N$ to 7, $N_{\mathrm P}$
 to 7 or the number of Matsubara terms to 2 changes the current at
 $V = 1.0$ and $1.6$\,meV by at most $0.12\%$. Each sweep of 61 bias points
 converges at every point and takes 16 to 17\,s (6\,s without the mode) with a
 peak memory of 0.43\,GiB (local machine, one thread).
 
-With a single depth limit, stronger vibronic coupling is costly. At
-$g/\omega_0 = 1$ the current still changes by about $1\%$ between $N = 8$ and
-$N = 9$, where the hierarchy already contains $6.6\times10^5$ ADOs for
-$N_{\mathrm P} = 3$. The fermionic exponents converge at a much smaller depth
-than the bosonic ones, so we use separate limits on the two kinds of
-excitation, $N_{\mathrm f} = 2$ and $N_{\mathrm b} = 16$
-(Sec.~\ref{sec:conjugate}). Increasing $N_{\mathrm f}$ to 3 or $N_{\mathrm b}$
-to 24 changes the current by at most $6\times10^{-5}$ relative, and the
-remaining error, from the Padé and Matsubara truncations, is at most $0.3\%$.
-The hierarchy contains $291{,}669$ ADOs, and the 61-point sweep takes 38\,s
-with a peak memory of 0.45\,GiB. A single
-depth limit with the same bosonic depth would require $N = 18$.
+At stronger electron--vibration coupling, convergence with respect to the
+hierarchy depth becomes more demanding. For $g/\omega_0 = 1$ and Padé order
+three, the current changes by approximately 1\% between hierarchy depths eight
+and nine, with the latter hierarchy already containing $6.6\times10^5$ ADOs.
+
+Since convergence requires fewer fermionic excitations than bosonic excitations
+in this regime, we impose separate truncation depths of $N_{\mathrm f} = 2$ and
+$N_{\mathrm b} = 16$, as described in Sec.~\ref{sec:conjugate}. Increasing the
+fermionic depth to three or the bosonic depth to 24 changes the current by at
+most $6\times10^{-5}$ relative in the reported convergence tests. The
+convergence tests with respect to the Padé and Matsubara decompositions suggest
+a remaining numerical uncertainty of approximately 0.3\%.
+
+The hierarchy contains $291{,}669$ ADOs, and the calculation of the current at
+all 61 bias points takes 38 seconds, with a peak memory consumption of
+0.45\,GiB. Retaining all combinations of up to two fermionic and 16 bosonic
+excitations using only a single total hierarchy depth would require a depth of
+at least 18.
 
 \begin{figure}[t]
 \centering
@@ -3896,179 +3952,154 @@ subsequent time evolution.
 
 \subsection{Discussion}
 
-The combinatorial growth of HEOM makes the computation of stationary states
-particularly challenging when a large number of exponential terms is required to
-represent the bath correlation functions. The results presented in this work
-show that the structure of the hierarchy can be exploited at several levels to
-reduce this computational cost.
+\paragraph{Computational benefits of the proposed methods.} The computational
+cost of stationary HEOM calculations depends on both the dimension of the
+hierarchy and the numerical properties of the stationary equations. The
+methods developed in this work address these two aspects separately.
 
-The exact elimination of the deepest tier is particularly beneficial when the
-number of bath exponents is large relative to the hierarchy depth. For sparse
-direct solvers, the reduction in the size of the LU factors can substantially
-exceed the dimensional reduction itself. For iterative solvers, the main benefit
-arises from reducing the cost of constructing and storing the Krylov basis.
-These two mechanisms explain the different accelerations observed across the
-numerical benchmarks.
+The elimination of the deepest tier reduces the dimension of the stationary
+problem without changing its solution. This reduction is particularly
+beneficial when the number of bath exponents is large relative to the
+hierarchy depth, as can occur at low temperatures. For sparse direct solvers,
+eliminating the deepest tier before factorisation substantially reduces the
+size of the LU factors. For iterative solvers, the reduction decreases the cost
+of constructing and storing the Krylov basis. Its benefits are therefore less
+pronounced when an effective preconditioner already ensures convergence in a
+small number of iterations.
 
-The benefits of dimensional reduction become less pronounced when an effective
-preconditioner is introduced. However, the induced couplings within the new
-deepest tier provide a natural starting point for constructing a more effective
-preconditioner. The convergence bounds of Sec.~\ref{sec:neumann-bounds}
-certify that the Neumann approximation of their inverse converges in all 52
-tested configurations, but the decisive step is elsewhere. Incorporating the
-physical tier and its couplings into the coarse problem allows convergence
-where block Jacobi fails, whereas increasing the Neumann order reduces the
-iteration count without reducing the total cost. The order-zero two-level
-preconditioner consequently offers the best overall performance among the
-configurations tested.
+The two-level preconditioner addresses a different difficulty. Conventional
+block-Jacobi preconditioning treats individual ADOs independently and does not
+account for the couplings that determine the stationary state of the physical
+system. By including the physical tier and its couplings to the higher tiers
+in the coarse problem, the two-level preconditioner achieves convergence in
+several configurations where conventional block Jacobi fails. Although
+increasing the Neumann order improves the approximation of the inverse of the
+penultimate-tier block, the associated computational cost outweighs the
+reduction in iteration count in the benchmarks considered here. The
+order-zero approximation therefore provides the most efficient two-level
+preconditioner among the tested configurations.
 
-\paragraph{Relation to existing stationary solvers.} The first step of our
-method, namely the exact elimination of the deepest tier, is algebraically
-equivalent to the hierarchy closure used in
-Refs.~\cite{Hou2015,KasparThoss2021}. We build on this established approach by
-formulating the elimination as a Schur-complement reduction of the stationary
-equations and investigating its computational benefits within sparse direct and
-matrix-free iterative solvers.
+Further computational gains are obtained by exploiting the symmetries of the
+hierarchy. Restricting the stationary equations to the physical symmetry
+sector removes identically vanishing matrix elements, while conjugate folding
+avoids storing redundant information. Both operations preserve the stationary
+solution. For deeper hierarchies, the recursive multilevel preconditioner
+additionally avoids the need to factorise a large coarse operator.
 
-Our two-level preconditioner goes beyond this first elimination by exploiting
-the structure of the induced intra-tier couplings, and combines an approximate
-inverse of the new deepest tier with a direct solution of the coarse problem,
-retaining the couplings neglected by conventional block Jacobi. Its recursive
-extension belongs to the family of algebraic multilevel Schur-complement
-preconditioners~\cite{SaadSuchomel2002,ZhengXiSaad2021}; here, the levels are
-the tiers of the hierarchy, whose nearest-neighbour coupling keeps the
-structure of every coarse operator unchanged.
+\paragraph{Relation to existing stationary solvers.} The exact elimination of
+the deepest tier is algebraically equivalent to the hierarchy closure employed
+in Refs.~\cite{Hou2015,KasparThoss2021}. Our work establishes its validity
+under general conditions and investigates how the resulting Schur-complement
+structure can be exploited in direct and iterative solvers. In particular, we
+derive quantitative convergence bounds for the approximate inversion of the
+new deepest-tier block and use this approximation to construct a two-level
+preconditioner.
 
-The numerical comparison with HEOM-QUICK2 also illustrates how the
-representation of the hierarchy influences the overall performance of
-stationary solvers. Restricting our solver to the physical sector, as
-HEOM-QUICK2 does through its symmetry-adapted storage, and folding conjugate
-pairs of ADOs, as HEOM-QUICK2 also does, account together with the multilevel
-coarse solve for most of the gain of the restricted version over the
-unrestricted one (Sec.~\ref{sec:hq2-performance}). Combined with the reduction
-and the two-level preconditioner, they make our solver faster than HEOM-QUICK2
-in all tested configurations, with a comparable or smaller error in the
-computed occupation. The preconditioner also changes the robustness of the
-solve. Our solver converges with the same settings across the tested parameter
-grid, whereas the convergence of the HEOM-QUICK2 solvers depends on the
-parameters and, for the self-consistent iteration, on a damping parameter that
-must be adjusted. HEOM-QUICK2 still requires less memory, owing to its
-generator-free implementation and its compiled runtime.
+The recursive extension belongs to the family of algebraic multilevel
+Schur-complement preconditioners~\cite{SaadSuchomel2002,ZhengXiSaad2021}. In
+the present formulation, the levels follow directly from the tier structure of
+HEOM. Since the couplings between distinct tiers involve only adjacent tiers,
+each approximate elimination preserves the structure required to repeat the
+procedure.
 
-The methods are not specific to fermionic impurity models. The reduction, the
-folding and the preconditioners apply unchanged to bosonic and mixed
-fermionic--bosonic hierarchies, for which the advantage over a direct solve of
-the full hierarchy grows with its size, and the reuse of their components
-across sequences of stationary problems lowers the cost of parameter sweeps by
-a factor of about three with standard techniques.
+HEOM-QUICK2 already exploits charge conservation and Hermitian-conjugate
+relationships between ADOs. Our implementation combines these established
+symmetry reductions with exact deepest-tier elimination and multilevel
+preconditioning. In the Anderson impurity benchmarks, this combination reduces
+the end-to-end computation time by factors of 26 to 49 relative to the faster
+HEOM-QUICK2 solver, with comparable or smaller errors in the impurity
+occupation relative to the converged numerical reference. Our solver also
+converges across the entire tested parameter grid without problem-specific
+tuning.
 
-\paragraph{Limitations and future directions.} The restricted implementation
-stores the inter-tier coupling blocks $B$ and $C$ on the kept entries, and its
-peak memory remains 3.2 to 3.6 times that of HEOM-QUICK2, of which about
-58\,MiB is the Python runtime with NumPy and SciPy. Applying the coupling blocks from their per-class
-templates without storing them would reduce the remainder, but it requires
-compiled kernels to avoid slowing down each iteration.
+The applicability of the method extends beyond fermionic impurity models. In
+particular, the mixed fermionic--bosonic benchmarks demonstrate that
+substantial computational gains can also be obtained for systems coupled
+simultaneously to electronic and vibrational environments. The reduced cost of
+individual stationary calculations, together with the possibility of reusing
+preconditioners and previous solutions, makes systematic investigations of
+transport properties over extended parameter ranges more accessible.
 
-The multilevel construction of Sec.~\ref{sec:multilevel} avoids the direct
-factorisation of large coarse operators and its associated memory
-requirements, but it has no convergence guarantee that
-applies to our problems, and each added level slightly increases the number of
-GMRES iterations. In hierarchies with many bosonic tiers, the number of levels
-grows with the depth, and so does the number of iterations, from 26 at
-$N_{\mathrm b} = 10$ to 39 at $N_{\mathrm b} = 20$ for the vibronic model of
-Sec.~\ref{sec:transport} with $N_{\mathrm P} = 2$ and $N_{\mathrm f} = 2$. Blocks that contain
-one fermionic configuration together with its whole bosonic ladder, solved
-exactly, keep the count at 12 and 14, but the block that contains $\rho$ must
-then include the first fermionic tier, and its sparse factorisation costs far
-more than it saves. A cheap solver for this block is left for future work.
+\paragraph{Limitations and future directions.} Despite its shorter computation
+times in the Anderson impurity benchmarks, our implementation consumes more
+memory than HEOM-QUICK2. Part of this difference arises from the Python
+runtime, while the remainder includes the explicit storage of the inter-tier
+coupling matrices and the preconditioner. Applying the coupling operators
+directly from their local templates, rather than assembling their matrix
+representations, could further reduce memory consumption. An efficient
+implementation would likely require compiled numerical kernels.
 
-The restriction uses only $U(1)$ charges that are diagonal in the
-computational basis and transferred by fermionic exponents. Bosonic coupling
-operators must conserve them, since a charge of a purely bosonic hierarchy with
-Hermitian coupling operators makes the stationary state non-unique. The folding requires conjugate partner rates and, for fermionic
-baths, an even-parity hierarchy. Conserved quantities that are
-not diagonal in the occupation basis, such as total spin, would require a
-symmetry-adapted basis. Systems that conserve only fermionic parity, such as
-the parity-only double dot of Sec.~\ref{sec:leak-numerics}, are folded but not
-restricted.
+The multilevel preconditioner avoids the factorisation of large coarse
+operators at the expense of introducing additional approximations at
+successive levels. Although the resulting solver converges in all the reported
+multilevel benchmarks, we do not establish a general convergence guarantee.
+The increase in iteration count is particularly noticeable for hierarchies
+containing many bosonic tiers. For the vibronic model of
+Sec.~\ref{sec:transport}, increasing the bosonic truncation depth from 10 to 20
+increases the iteration count from 26 to 39. Grouping ADOs with identical
+fermionic occupations into blocks that include their complete bosonic ladders
+improves convergence, but introduces expensive block factorisations.
+Developing an efficient preconditioner for this structure is a direction for
+future work.
 
-The timing comparison with HEOM-QUICK2 is limited to the Anderson impurity model, since the other models
-cannot be configured in the tested HEOM-QUICK2 implementation without modifying
-its source code.
+The convergence bounds derived in Sec.~\ref{sec:neumann-bounds} can also become
+pessimistic at low temperatures. Sharper estimates that account for the
+relationship between the decay rates and the corresponding system--bath
+coupling coefficients may provide a better characterisation of the regimes in
+which low-order Neumann approximations are effective. Further investigation of
+the conditioning of the stationary operator and the computational scaling with
+the number of bath exponents, hierarchy depth and system Hilbert-space
+dimension would complement this analysis.
 
-The convergence bounds established in Sec.~\ref{sec:neumann-bounds} are
-sufficient conditions and can become pessimistic at low temperatures. Developing
-sharper analytical bounds that account for the relationship between bath decay
-rates and coupling coefficients would provide a better understanding of the
-regimes in which low-order Neumann approximations are effective.
+The symmetry restriction is currently limited to conserved charges that are
+diagonal in the computational basis and compatible with the system--bath
+coupling. Extending the construction to non-diagonal conserved observables and
+discrete symmetries, such as fermionic parity, would allow further reductions
+in more general systems. Conjugate folding also requires the bath exponents and
+hierarchy to satisfy the symmetry conditions established in
+Sec.~\ref{sec:conjugate}.
 
-A more systematic investigation of the conditioning of the trace-constrained
-stationary operator, its dependence on the physical parameters, and the scaling
-of the computational cost with $K$, $N$ and $d$ would also be valuable.
-
-Finally, the amplification of rounding errors outside symmetry sectors observed
-in Sec.~\ref{sec:nondiag} shows that numerical implementations involving
-changes of basis should explicitly account for the invariant subspaces of the
-hierarchy. The restriction of Sec.~\ref{sec:compression} removes this
-mechanism for charges that are diagonal in the occupation basis, and extending
-it to discrete symmetries such as parity would cover the remaining cases.
+Finally, our comparison with HEOM-QUICK2 is restricted to the Anderson impurity
+model. Broader comparisons across physical models, temperatures and coupling
+regimes would help establish the relative advantages of the different
+stationary solvers and identify the configurations for which each approach is
+most appropriate.
 
 \subsection{Conclusion}\label{sec:conclusion}
 
-We have investigated how the mathematical structure of the hierarchical
-equations of motion can be exploited to construct efficient and robust
-stationary solvers.
+In this work, we have developed a framework for the efficient computation of
+stationary states of open quantum systems described by hierarchical equations
+of motion.
 
-Building on established hierarchy closure techniques, we formulated the exact
-elimination of the deepest tier as a Schur-complement reduction and established
-its validity under general conditions on the system Hamiltonian and bath
-decomposition. Sparse direct and matrix-free iterative implementations
-reproduce the full stationary hierarchy to numerical precision. The reduction
-accelerates sparse direct calculations by up to two orders of magnitude and
-unpreconditioned GMRES by factors of 3.7 to 13.6 for hierarchies containing up
-to 3.9 million unknowns.
+By combining exact Schur-complement reduction with symmetry restriction and
+conjugate folding, we substantially reduce the number of unknowns required to
+represent the stationary problem. The couplings induced by the elimination of
+the deepest tier are exploited to construct a two-level preconditioner, which
+we subsequently extend to a recursive multilevel formulation. We also
+establish quantitative convergence bounds for the Neumann approximation
+underlying the preconditioner and identify a mechanism by which rounding errors
+outside physical symmetry sectors can degrade Krylov convergence.
 
-The couplings induced by this elimination provide the basis for a second
-methodological development. By deriving quantitative convergence bounds for a
-Neumann approximation of the new deepest-tier inverse, we constructed a
-two-level preconditioner that incorporates the physical tier and its couplings
-into a smaller coarse problem. The resulting solver converges in 6 to 15
-iterations across the principal fermionic and bosonic benchmarks, including
-systems for which conventional block-Jacobi preconditioning fails to converge
-within 5,000 iterations. In these experiments, the simplest Neumann
-approximation provides the best overall computational performance.
+These methods are complementary and can be combined without introducing
+additional approximations to the stationary solution of the truncated
+hierarchy. Their combination improves both computational efficiency and
+numerical robustness across the fermionic, bosonic and mixed hierarchies
+considered in this work.
 
-We also showed that mathematically equivalent implementations of the HEOM
-operator can exhibit different Krylov convergence behaviour due
-to the amplification of rounding errors outside the physical symmetry sector.
-Explicitly preserving symmetry-imposed zeros resolves this discrepancy without
-introducing additional approximations.
+For the Anderson impurity model, our solver achieves end-to-end speed-ups of 26
+to 49 relative to the specialised stationary solvers of HEOM-QUICK2, with
+comparable or smaller errors in the impurity occupation. It converges across
+all 16 tested parameter configurations without problem-specific tuning,
+although its memory consumption is higher. For mixed fermionic--bosonic
+hierarchies, the method accelerates stationary calculations by up to three
+orders of magnitude relative to the direct solver of QuTiP.
 
-Restricting the problem to the symmetry sector containing the stationary
-state, identified automatically from the conserved charges, reduces the reduced
-system of the Anderson impurity model by a further factor of about 13 with
-unchanged iteration counts. Compared with the specialised stationary solvers of
-HEOM-QUICK2, the restricted solver is faster by factors of 37 to 96
-during the solver phase and 26 to 49 end to end, with a comparable or smaller
-error in the dot occupation, and converges across all 16 tested physical
-parameter configurations with its default settings. Folding conjugate pairs of ADOs halves the
-remaining unknowns, and the recursive multilevel coarse solve avoids the direct
-factorisation of large coarse operators and its associated memory requirements
-in deeper hierarchies.
-HEOM-QUICK2 still requires 3.2 to 3.6 times less memory, which
-generator-free operator applications could reduce. The same solver applies to
-bosonic and mixed fermionic--bosonic hierarchies, for which it is up to three
-orders of magnitude faster than the direct solver of QuTiP, and its components
-can be reused across parameter sweeps, which reduced the cost of bias and
-chemical-potential sweeps by a factor of about three.
-
-The applications to stationary quantum transport and correlated quantum
-dynamics demonstrate how the proposed reduction can facilitate physical
-calculations requiring increasingly large hierarchies. Combining exact
-dimensional reduction with symmetry-adapted representations and hierarchical
-preconditioning may provide a route towards stationary HEOM calculations for
-systems that remain computationally inaccessible with current methods.
-
+The reduced computational cost makes it possible to investigate larger
+hierarchies, explore wider ranges of physical parameters and prepare correlated
+initial states for dynamical simulations. These capabilities are particularly
+relevant to the study of open quantum systems at low temperatures and of
+systems interacting simultaneously with electronic and vibrational
+environments.
 
 \paragraph{Use of AI tools.}
 Generative AI tools (Anthropic's Claude and OpenAI's ChatGPT) were used to help
