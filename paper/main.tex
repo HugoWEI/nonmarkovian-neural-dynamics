@@ -2151,9 +2151,9 @@ That option couples a bosonic bath to the orbital occupations and keeps one
 bosonic excitation on top of the full fermionic hierarchy, which corresponds to
 $N_{\mathrm f} = N$ and $N_{\mathrm b} = 1$. We reproduce its bath exponents to
 all printed digits. In the version compared in Sec.~\ref{sec:hq2}, the option
-requires dense storage and TFQMR without preconditioning. For the Anderson
-model of that section with a Drude heat bath on the dot occupation, TFQMR did
-not reduce the residual within $4\times10^{4}$ iterations at $N = 2$ and $3$.
+requires dense storage and HEOM-QUICK2's TFQMR solver without
+preconditioning. For the Anderson model of that section with a Drude heat bath
+on the dot occupation, this solver did not reduce the residual within $4\times10^{4}$ iterations at $N = 2$ and $3$.
 It also failed within $3\times10^{3}$ iterations with the heat-bath coupling
 set to zero, a case that the solver without the heat-bath option converges in
 200 iterations. The time propagation of this version does not include the
