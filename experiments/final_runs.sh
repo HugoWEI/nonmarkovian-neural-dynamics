@@ -31,7 +31,7 @@ export PYTHONWARNINGS=ignore OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_TH
 HQ=$REPO/experiments/heom_quick2_comparison; MB=$REPO/experiments/mixed_baths
 
 {
-  echo "host $(hostname), $(nproc) cores, $(free -g | awk '/Mem/{print $2}') GiB, $(date)"
+  echo "host $(hostname), $(nproc --all) cores, $(free -g | awk '/Mem/{print $2}') GiB, $(date)"
   grep -m1 "model name" /proc/cpuinfo
   echo "commit $(git rev-parse --short HEAD) $(git status --porcelain | wc -l) uncommitted changes"
   $PY -c "import sys, numpy, scipy; print('python', sys.version.split()[0], 'numpy', numpy.__version__, 'scipy', scipy.__version__)"
@@ -90,7 +90,7 @@ run_vib() {
 run_threads() {
   local f=$OUT/threads.jsonl
   for c in anderson:7:5 vib:5:2:20; do for kind in pool blas both; do for n in $THREADS_LIST; do
-    [ "$n" -gt "$(nproc)" ] && continue
+    [ "$n" -gt "$(nproc --all)" ] && continue
     $PY experiments/threads/bench_threads.py "$c" "$n" "$kind" "$f" 3
   done; done; done
   $PY experiments/threads/summarize_threads.py "$f" | tee "$OUT/TABLE_threads.md"

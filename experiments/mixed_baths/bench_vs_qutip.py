@@ -82,7 +82,7 @@ def main():
         H, baths = qutip_model(nk, nb)
         solver = HEOMSolver(H, baths, max_depth=depth, options={"progress_bar": ""})
         t1 = time.perf_counter()
-        rho_q, _ = solver.steady_state()
+        rho_q, _ = solver.steady_state(use_mkl=False)        # SciPy SuperLU, as in the paper
         t2 = time.perf_counter()
         rho = rho_q.full()
         rec.update(build_s=t1 - t0, solve_s=t2 - t1, total_s=t2 - t0, ados=len(solver.ados.labels),
