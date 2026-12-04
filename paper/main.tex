@@ -86,8 +86,7 @@ a further factor of about 13 without changing the iteration counts, and the
 conjugate-pair folding halves it again.
 Compared with the specialised stationary solvers of HEOM-QUICK2, the
 restricted solver is faster by factors of 37 to 96 in the solver
-phase and 26 to 49 end to end, while its error in the dot occupation relative
-to a fully converged reference is comparable or up to two orders of magnitude
+phase and 26 to 49 end to end, while its error in the dot occupation relative to a converged numerical solution of the same truncated hierarchy is comparable or up to two orders of magnitude
 smaller. Our solver converges in all 16 tested physical parameter
 configurations without problem-specific tuning, whereas the HEOM-QUICK2
 solvers, with their default settings, fail in 1 (TFQMR), 4 (Jacobi) and 14
@@ -2111,9 +2110,10 @@ x \mapsto Px + Q\,x^* ,
 \label{eq:real-linear}
 \end{equation}
 which we store as the two complex sparse matrices $P$ and $Q$, only on the rows
-of kept entries. Because the generator commutes with $\mathcal J$, the rows of
-discarded entries are the conjugates of kept rows and carry no further
-information. The folding acts within each tier, so the reduction of
+of kept entries. Because the generator commutes with $\mathcal J$, the equations associated with discarded entries follow from those
+associated with retained entries through the conjugation relation of
+Eq.~\eqref{eq:conjugation}, including its sign factor. They therefore provide
+no additional independent equations. The folding acts within each tier, so the reduction of
 Sec.~\ref{sec:elimination}, the two-level preconditioner and its multilevel
 extension keep their form. The inverses of the deepest-tier blocks and of the
 block-diagonal part of $T$ are computed in this real-linear form.
@@ -2146,8 +2146,8 @@ equations, so the system is nonsingular whenever the stationary state is
 unique. The preconditioner is built from the same real blocks: real
 $2m \times 2m$ blocks for the block-diagonal inverses, which include the
 equations of the vanishing components, and a real dense factorisation at the
-coarsest level. The folded real system contains approximately half as many scalar degrees of
-freedom as the corresponding complex system expressed in real arithmetic. This
+coarsest level. The dimension of the folded real system is approximately half that of the
+unfolded complex system expressed in real arithmetic. This
 reduces the storage requirements of the Krylov basis and the coarse factors.
 
 To distinguish the number of retained complex entries from the number of
@@ -2257,8 +2257,9 @@ n_{\mathrm f} + n_{\mathrm b} \le N .
 \end{equation}
 When $N \ge N_{\mathrm f} + N_{\mathrm b}$, the total-depth constraint is
 redundant. The resulting hierarchy is obtained by restricting the original
-generator to the retained ADOs, and its nearest-neighbour tier structure is
-preserved.
+generator to the retained ADOs, and its nearest-neighbour tier structure is preserved. We verify this
+construction by comparing the resulting generator with the corresponding
+principal submatrix of a deeper hierarchy, obtaining exact agreement.
 
 Separate truncation depths are particularly useful when the bosonic
 correlations require considerably more hierarchy tiers than the fermionic
@@ -3833,9 +3834,8 @@ H_{\mathrm{loc}} = \varepsilon_0 c^\dagger c + \omega_0 b^\dagger b
 where $c$ and $c^\dagger$ are the fermionic annihilation and creation operators
 of the electronic level, $b$ and $b^\dagger$ are the corresponding bosonic
 operators of the vibrational mode, and $g$ is the electron--vibration coupling
-strength. The vibrational environment is represented through an effective
-underdamped spectral density. The mode enters as an underdamped bosonic bath
-with spectral density
+strength. In the HEOM formulation, the damped vibrational mode is represented by the
+bosonic spectral density
 \begin{equation}
 J(\omega) = \frac{2g^2\omega_0\gamma_b\,\omega}{(\omega_0^2-\omega^2)^2 + \gamma_b^2\omega^2},
 \qquad \gamma_b = 0.05\,\mathrm{meV},
@@ -3872,9 +3872,9 @@ current--voltage characteristics for $g/\omega_0 = 0$, $0.5$, $0.7$ and $1$. The
 peaks of $dI/dV$ lie at $V = 2(\tilde\varepsilon + j\omega_0)$ to within the
 bias step of $0.05$\,meV. For $g/\omega_0 = 1$ the shifted level lies at the
 Fermi energy, so the elastic step is at zero bias and the vibrational side
-peaks appear at $V = 1$, $2$ and $3$\,meV. The current approaches the
-resonant-level limit $\Gamma/4$ at large bias, more slowly for stronger
-coupling.
+peaks appear at $V = 1$, $2$ and $3$\,meV. At large bias, the normalised current approaches the resonant-level limit of
+$1/4$, with stronger electron--vibration coupling requiring larger biases to
+approach this limit.
 
 For coupling strengths $g/\omega_0 \le 0.7$, the calculations use Padé order
 five, one Matsubara term for the vibrational environment and hierarchy depth
@@ -4126,10 +4126,10 @@ block-Jacobi preconditioning treats individual ADOs independently and does not
 account for the couplings that determine the stationary state of the physical
 system. By including the physical tier and its couplings to the higher tiers
 in the coarse problem, the two-level preconditioner achieves convergence in
-several configurations where conventional block Jacobi fails. Although
-increasing the Neumann order improves the approximation of the inverse of the
-penultimate-tier block, the associated computational cost outweighs the
-reduction in iteration count in the benchmarks considered here. The
+several configurations where conventional block Jacobi fails. Increasing the Neumann order accounts for progressively more intra-tier
+couplings and reduces the number of GMRES iterations in the benchmarks
+considered here. However, the additional computational cost outweighs this
+reduction in iteration count. The
 order-zero approximation therefore provides the most efficient two-level
 preconditioner among the tested configurations.
 
@@ -4166,9 +4166,10 @@ occupation relative to the converged numerical reference. Our solver also
 converges across the entire tested parameter grid without problem-specific
 tuning.
 
-The methods also apply to purely bosonic and mixed fermionic--bosonic
-hierarchies, subject to the symmetry conditions discussed in
-Sec.~\ref{sec:conjugate}. The mixed-hierarchy benchmarks demonstrate that
+The Schur-complement reduction and hierarchical preconditioners also apply to
+purely bosonic and mixed fermionic--bosonic hierarchies. Symmetry compression
+provides further computational savings when the conditions discussed in
+Secs.~\ref{sec:compression} and~\ref{sec:conjugate} are satisfied. The mixed-hierarchy benchmarks demonstrate that
 substantial computational gains can be obtained for systems coupled
 simultaneously to electronic and vibrational environments. Reusing the
 hierarchy representation, preconditioner and previous stationary solution
@@ -4287,7 +4288,7 @@ elimination in Appendix~\ref{app:twolevel}
 (\path{experiments/second_elimination/}); the Julia--Python validation
 (\path{experiments/julia_validation/}); and the HEOM-QUICK2 comparison with its
 build and run scripts (\path{experiments/heom_quick2_comparison/}). The version
-used for this paper is tagged \texttt{v0.4.0-paper}. The exact Python
+used for this paper is tagged \texttt{v0.5.0-paper}. The exact Python
 environment of the cloud-VM runs is pinned in
 \path{benchmarks/heom_steady_state/requirements-cloudvm.lock.txt}, and the Julia
 environment, including its \path{Manifest.toml}, in
