@@ -59,7 +59,8 @@ _ref(M) = (a = steadystate(M; verbose = false); (Vector(a.data), getRho(a).data)
     end
 
     @testset "sweep: reuse and warm start give the independent solutions" begin
-        sw = RestrictedSweep()
+        # a fixed reuse budget (min_extra), so that the test does not depend on timings
+        sw = RestrictedSweep(min_extra = 100)
         for mu in range(-0.3, 0.3; length = 7)
             M = M_Fermion(H, 3, [lead(d_up, mu, 2), lead(d_dn, mu, 2)]; verbose = false)
             rho, info = solve!(sw, M)
@@ -67,7 +68,7 @@ _ref(M) = (a = steadystate(M; verbose = false); (Vector(a.data), getRho(a).data)
             @test info.converged
             @test rho ≈ rho0 atol = 1e-10
         end
-        @test sw.n_preconditioner < 7
+        @test sw.n_preconditioner == 1
     end
 end
 
