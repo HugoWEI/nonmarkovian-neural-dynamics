@@ -85,9 +85,12 @@ a further factor of about 13 without changing the iteration counts, and the
 conjugate-pair folding halves it again.
 Compared with the specialised stationary solvers of HEOM-QUICK2, the
 restricted two-level solver is faster by factors of 21 to 34 in the solver
-phase and 14 to 20 end to end, with each code run to its own convergence
-criterion, and converges across all 16 tested physical parameter configurations
-without problem-specific tuning. Its peak memory remains \pending{(factor from
+phase and 14 to 20 end to end, while its error in the dot occupation relative
+to a fully converged reference is comparable or up to two orders of magnitude
+smaller. It converges in all 16 tested physical parameter configurations with
+its default settings, whereas with theirs the HEOM-QUICK2 solvers fail in 1
+(TFQMR), 4 (Jacobi) and 14 (BiCG) of them, and the Jacobi solver converges in
+all only after its damping is tuned. Its peak memory remains \pending{(factor from
 the final runs)} that of HEOM-QUICK2. The practical benefits of the reduction are further
 demonstrated in steady-state quantum transport and correlated-quench
 simulations.
@@ -3238,8 +3241,11 @@ the residual of its own compressed real system, with $\|b\|_2 = 1$, falls below
 $\mathtt{crit} = 10^{-10}$, checked every 50 iterations; we stop when
 $\|e_x - S_E x\|_2 \le 10^{-12}$. The residuals reported by the two codes are
 therefore different quantities and are not directly comparable. We instead
-compare the physical observable $\langle n_\uparrow\rangle$, which agrees to
-within $6\times10^{-12}$ across all three configurations. The two
+compare the physical observable $\langle n_\uparrow\rangle$ of each code with
+a reference converged to the rounding level, obtained with our solver at
+$\|e_x - S_E x\|_2 \le 10^{-18}$ in both representations and, up to
+$N_p = 9$ at depth four, with a sparse LU factorisation of the restricted
+reduced system; the three references agree to within $4\times10^{-15}$. The two
 representations of our solver give the same $\langle n_\uparrow\rangle$ to
 within $10^{-13}$.
 
@@ -3318,11 +3324,14 @@ unrestricted version is faster in the solver phase by factors of 1.5 to 2.3,
 but its end-to-end time exceeds that of HEOM-QUICK2 at Padé orders seven and
 nine. These
 timings refer to each code run to
-its own default stopping criterion. We did not evaluate a common residual or
-error measure for the two codes, so the speed-up is not a comparison at equal
-accuracy; the agreement of $\langle n_\uparrow\rangle$ to within
-$6\times10^{-12}$ establishes agreement for that observable, not the accuracy of
-the full hierarchy. Our solver requires six GMRES iterations in
+its own default stopping criterion. Relative to the converged reference, the
+error of our $\langle n_\uparrow\rangle$ lies between $10^{-14}$ and
+$1.3\times10^{-12}$, and that of the more accurate HEOM-QUICK2 solver between
+$3\times10^{-13}$ and $4\times10^{-12}$. The two are comparable at $N_p = 5$
+and depth four, and ours is smaller by factors of 3.5 to 240 in the other
+configurations, so the speed-up is not obtained at the cost of accuracy
+\pending{(laptop runs of 4 Dec 2026, depths four and five; Table~\ref{tab:hq2}
+to be updated with the same runs)}. Our solver requires six GMRES iterations in
 each configuration. HEOM-QUICK2 requires between 150 and 250 matrix--vector
 products or self-consistent sweeps, depending on the algorithm. These counts are
 not directly comparable, since the individual iterations involve different
@@ -3967,8 +3976,8 @@ state, identified automatically from the conserved charges, reduces the reduced
 system of the Anderson impurity model by a further factor of about 13 with
 unchanged iteration counts. Compared with the specialised stationary solvers of
 HEOM-QUICK2, the restricted two-level solver is faster by factors of 21 to 34
-during the solver phase and 14 to 20 end to end, under each code's own stopping
-criterion, and converges across all 16 tested physical parameter configurations
+during the solver phase and 14 to 20 end to end, with an equal or smaller error
+in the dot occupation, and converges across all 16 tested physical parameter configurations
 without problem-specific tuning. Folding conjugate pairs of ADOs halves the
 remaining unknowns, and the recursive multilevel coarse solve removes the
 quadratic cost of the coarse factorisation for deeper hierarchies.
