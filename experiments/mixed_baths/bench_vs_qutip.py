@@ -16,6 +16,8 @@ for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 import json, pickle, sys, time
 from pathlib import Path
 import numpy as np
+# the pickled exponents are package objects: the package must be importable in every mode
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 HBAR = 0.658211928                                  # meV ps
 U, GAMMA, W, KT = 1.0, 0.1, 10.0, 0.03              # as the HEOM-QUICK2 Anderson benchmark
